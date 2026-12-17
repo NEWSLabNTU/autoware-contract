@@ -1,136 +1,207 @@
-# autoware_external_cmd_selector/external_cmd_selector.launch.py
-# Namespace: /control
-#
-# Sources:
-#   source: autoware_universe/control/autoware_external_cmd_selector/src/external_cmd_selector/external_cmd_selector_node.cpp
-version: 1
+# Contract for autoware_external_cmd_selector/launch/external_cmd_selector.launch.py
+# (scope ns /control): relays the local or the remote operator command to
+# /external/selected/*. A standalone process (single-threaded executor; the
+# target_container argument it receives is ignored). Subscriptions and the timer share
+# one MutuallyExclusive callback group; the service has its own.
+# Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
+rlm: ">=0.3.45"
 
 nodes:
-  # Selects between local and remote manual control inputs
   external_cmd_selector:
+    params:
+      update_rate: { type: double }
     sub:
-      local_pedals_cmd:                         # ~/input/local/pedals_cmd → /external/local/pedals_cmd
-        state: true
-      local_steering_cmd:                       # ~/input/local/steering_cmd → /external/local/steering_cmd
-        state: true
-      local_heartbeat:                          # ~/input/local/heartbeat → /external/local/heartbeat
-        state: true
-      remote_pedals_cmd:                        # ~/input/remote/pedals_cmd → /external/remote/pedals_cmd
-        state: true
-      remote_steering_cmd:                      # ~/input/remote/steering_cmd → /external/remote/steering_cmd
-        state: true
-      remote_heartbeat:                         # ~/input/remote/heartbeat → /external/remote/heartbeat
-        state: true
-      local_gear_cmd:                           # ~/input/local/gear_cmd → /external/local/gear_cmd
-        state: true
-      local_turn_indicators_cmd:                # ~/input/local/turn_indicators_cmd → /external/local/turn_indicators_cmd
-        state: true
-      local_hazard_lights_cmd:                  # ~/input/local/hazard_lights_cmd → /external/local/hazard_lights_cmd
-        state: true
-      remote_gear_cmd:                          # ~/input/remote/gear_cmd → /external/remote/gear_cmd
-        state: true
-      remote_turn_indicators_cmd:               # ~/input/remote/turn_indicators_cmd → /external/remote/turn_indicators_cmd
-        state: true
-      remote_hazard_lights_cmd:                 # ~/input/remote/hazard_lights_cmd → /external/remote/hazard_lights_cmd
-        state: true
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L58 ""~/input/local/pedals_cmd", 1,"
+      local_pedals_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L62 ""~/input/local/steering_cmd", 1,"
+      local_steering_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L66 ""~/input/local/heartbeat", 1,"
+      local_heartbeat:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L70 ""~/input/local/gear_cmd", 1,"
+      local_gear_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L74 ""~/input/local/turn_indicators_cmd", 1,"
+      local_turn_indicators_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L79 ""~/input/local/hazard_lights_cmd", 1,"
+      local_hazard_lights_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L85 ""~/input/remote/pedals_cmd", 1,"
+      remote_pedals_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L89 ""~/input/remote/steering_cmd", 1,"
+      remote_steering_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L93 ""~/input/remote/heartbeat", 1,"
+      remote_heartbeat:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L97 ""~/input/remote/gear_cmd", 1,"
+      remote_gear_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L101 ""~/input/remote/turn_indicators_cmd", 1,"
+      remote_turn_indicators_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L106 ""~/input/remote/hazard_lights_cmd", 1,"
+      remote_hazard_lights_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands; an unbounded
+        #   event input cannot be scheduled
+        arrival_curve: { rate: 50Hz, burst: 5 }
     pub:
-      current_selector_mode: {}                 # ~/output/current_selector_mode → ~/current_selector_mode (node-relative)
-      selected_pedals_cmd: {}                   # ~/output/pedals_cmd → /external/selected/pedals_cmd
-      selected_steering_cmd: {}                 # ~/output/steering_cmd → /external/selected/steering_cmd
-      selected_heartbeat: {}                    # ~/output/heartbeat → /external/selected/heartbeat
-      selected_gear_cmd: {}                     # ~/output/gear_cmd → /external/selected/gear_cmd
-      selected_turn_indicators_cmd: {}          # ~/output/turn_indicators_cmd → /external/selected/turn_indicators_cmd
-      selected_hazard_lights_cmd: {}            # ~/output/hazard_lights_cmd → /external/selected/hazard_lights_cmd
+      # [AWF-CTL-037] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L39 ""~/output/pedals_cmd", 1);"
+      pedals_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-037] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L40 ""~/output/steering_cmd", 1);"
+      steering_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-037] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L41 ""~/output/heartbeat", 1);"
+      heartbeat: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-037] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L42 ""~/output/gear_cmd", 1);"
+      gear_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-037] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L44 ""~/output/turn_indicators_cmd", 1);"
+      turn_indicators_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-037] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L45 ""~/output/hazard_lights_cmd", 1);"
+      hazard_lights_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-037] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L38 "create_publisher<CommandSourceMode>("~/output/current_selector_mode", 1);"
+      current_selector_mode: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      diagnostics: {}
     srv:
-      select_external_command: {}               # ~/service/select_external_command → ~/select_external_command
+      select_external_command: {}
+    paths:
+      relay_pedals_cmd:
+        trigger: { input: [local_pedals_cmd, remote_pedals_cmd] }
+        output: [pedals_cmd]
+        # [GAP-CTL-019] relay share of the external command chain
+        max_latency: { duration: 2ms, source: requirement }
+      relay_steering_cmd:
+        trigger: { input: [local_steering_cmd, remote_steering_cmd] }
+        output: [steering_cmd]
+        # [GAP-CTL-019] relay share of the external command chain
+        max_latency: { duration: 2ms, source: requirement }
+      relay_heartbeat:
+        trigger: { input: [local_heartbeat, remote_heartbeat] }
+        output: [heartbeat]
+        # [GAP-CTL-019] relay share of the external command chain
+        max_latency: { duration: 2ms, source: requirement }
+      relay_gear_cmd:
+        trigger: { input: [local_gear_cmd, remote_gear_cmd] }
+        output: [gear_cmd]
+        # [GAP-CTL-019] relay share of the external command chain
+        max_latency: { duration: 2ms, source: requirement }
+      relay_turn_indicators_cmd:
+        trigger: { input: [local_turn_indicators_cmd, remote_turn_indicators_cmd] }
+        output: [turn_indicators_cmd]
+        # [GAP-CTL-019] relay share of the external command chain
+        max_latency: { duration: 2ms, source: requirement }
+      relay_hazard_lights_cmd:
+        trigger: { input: [local_hazard_lights_cmd, remote_hazard_lights_cmd] }
+        output: [hazard_lights_cmd]
+        # [GAP-CTL-019] relay share of the external command chain
+        max_latency: { duration: 2ms, source: requirement }
+      status:
+        # [AWF-CTL-036] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/external_cmd_selector/external_cmd_selector.param.yaml:L16 "update_rate: 10.0"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [current_selector_mode, diagnostics]
+        # [GAP-CTL-020] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
 
 topics:
-  # Cross-scope absolute paths (after launch remap)
   /external/local/pedals_cmd:
-    type: autoware_adapi_v1_msgs/msg/PedalsCommand  # source: external_cmd_selector_node.hpp
+    type: autoware_adapi_v1_msgs/msg/PedalsCommand
     sub: [external_cmd_selector/local_pedals_cmd]
   /external/local/steering_cmd:
-    type: autoware_adapi_v1_msgs/msg/SteeringCommand  # source: external_cmd_selector_node.hpp
+    type: autoware_adapi_v1_msgs/msg/SteeringCommand
     sub: [external_cmd_selector/local_steering_cmd]
   /external/local/heartbeat:
-    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat  # source: external_cmd_selector_node.hpp
+    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat
     sub: [external_cmd_selector/local_heartbeat]
-  /external/remote/pedals_cmd:
-    type: autoware_adapi_v1_msgs/msg/PedalsCommand  # source: external_cmd_selector_node.hpp
-    sub: [external_cmd_selector/remote_pedals_cmd]
-  /external/remote/steering_cmd:
-    type: autoware_adapi_v1_msgs/msg/SteeringCommand  # source: external_cmd_selector_node.hpp
-    sub: [external_cmd_selector/remote_steering_cmd]
-  /external/remote/heartbeat:
-    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat  # source: external_cmd_selector_node.hpp
-    sub: [external_cmd_selector/remote_heartbeat]
-  # Node-relative output → /control/external_cmd_selector/current_selector_mode
-  /control/external_cmd_selector/current_selector_mode:
-    type: tier4_control_msgs/msg/ExternalCommandSelectorMode  # confirmed by Phase 36 runtime enforcement
-    pub: [external_cmd_selector/current_selector_mode]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
-  /external/selected/pedals_cmd:
-    type: autoware_adapi_v1_msgs/msg/PedalsCommand  # source: external_cmd_selector_node.hpp
-    pub: [external_cmd_selector/selected_pedals_cmd]
-  /external/selected/steering_cmd:
-    type: autoware_adapi_v1_msgs/msg/SteeringCommand  # source: external_cmd_selector_node.hpp
-    pub: [external_cmd_selector/selected_steering_cmd]
-  /external/selected/heartbeat:
-    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat  # source: pub_heartbeat_<OperatorHeartbeat>
-    pub: [external_cmd_selector/selected_heartbeat]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
-  # ~/output/gear_cmd → /external/selected/gear_cmd — QoS(1)
-  /external/selected/gear_cmd:
-    type: autoware_vehicle_msgs/msg/GearCommand
-    pub: [external_cmd_selector/selected_gear_cmd]
-    qos:
-      reliability: reliable
-      depth: 1
-  # ~/output/turn_indicators_cmd → /external/selected/turn_indicators_cmd — QoS(1)
-  /external/selected/turn_indicators_cmd:
-    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
-    pub: [external_cmd_selector/selected_turn_indicators_cmd]
-    qos:
-      reliability: reliable
-      depth: 1
-  # ~/output/hazard_lights_cmd → /external/selected/hazard_lights_cmd — QoS(1)
-  /external/selected/hazard_lights_cmd:
-    type: autoware_vehicle_msgs/msg/HazardLightsCommand
-    pub: [external_cmd_selector/selected_hazard_lights_cmd]
-    qos:
-      reliability: reliable
-      depth: 1
-  # ~/input/local/gear_cmd → /external/local/gear_cmd
   /external/local/gear_cmd:
     type: autoware_vehicle_msgs/msg/GearCommand
     sub: [external_cmd_selector/local_gear_cmd]
-  # ~/input/local/turn_indicators_cmd → /external/local/turn_indicators_cmd
   /external/local/turn_indicators_cmd:
     type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
     sub: [external_cmd_selector/local_turn_indicators_cmd]
-  # ~/input/local/hazard_lights_cmd → /external/local/hazard_lights_cmd
   /external/local/hazard_lights_cmd:
     type: autoware_vehicle_msgs/msg/HazardLightsCommand
     sub: [external_cmd_selector/local_hazard_lights_cmd]
-  # ~/input/remote/gear_cmd → /external/remote/gear_cmd
+  /external/remote/pedals_cmd:
+    type: autoware_adapi_v1_msgs/msg/PedalsCommand
+    sub: [external_cmd_selector/remote_pedals_cmd]
+  /external/remote/steering_cmd:
+    type: autoware_adapi_v1_msgs/msg/SteeringCommand
+    sub: [external_cmd_selector/remote_steering_cmd]
+  /external/remote/heartbeat:
+    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat
+    sub: [external_cmd_selector/remote_heartbeat]
   /external/remote/gear_cmd:
     type: autoware_vehicle_msgs/msg/GearCommand
     sub: [external_cmd_selector/remote_gear_cmd]
-  # ~/input/remote/turn_indicators_cmd → /external/remote/turn_indicators_cmd
   /external/remote/turn_indicators_cmd:
     type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
     sub: [external_cmd_selector/remote_turn_indicators_cmd]
-  # ~/input/remote/hazard_lights_cmd → /external/remote/hazard_lights_cmd
   /external/remote/hazard_lights_cmd:
     type: autoware_vehicle_msgs/msg/HazardLightsCommand
     sub: [external_cmd_selector/remote_hazard_lights_cmd]
+  /external/selected/pedals_cmd:
+    type: autoware_adapi_v1_msgs/msg/PedalsCommand
+    pub: [external_cmd_selector/pedals_cmd]
+  /external/selected/steering_cmd:
+    type: autoware_adapi_v1_msgs/msg/SteeringCommand
+    pub: [external_cmd_selector/steering_cmd]
+  /external/selected/heartbeat:
+    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat
+    pub: [external_cmd_selector/heartbeat]
+  /external/selected/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    pub: [external_cmd_selector/gear_cmd]
+  /external/selected/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    pub: [external_cmd_selector/turn_indicators_cmd]
+  /external/selected/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    pub: [external_cmd_selector/hazard_lights_cmd]
+  external_cmd_selector/current_selector_mode:
+    type: tier4_control_msgs/msg/ExternalCommandSelectorMode
+    pub: [external_cmd_selector/current_selector_mode]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [external_cmd_selector/diagnostics]
 
 services:
-  # ~/service/select_external_command → ~/select_external_command (node-relative)
-  select_external_command:
+  external_cmd_selector/select_external_command:
     type: tier4_control_msgs/srv/ExternalCommandSelect
     server: [external_cmd_selector/select_external_command]

@@ -1,0 +1,65 @@
+# Contract: autoware_imu_corrector/launch/gyro_bias_estimator.launch.xml
+# Scope namespace: /sensing/imu.
+#
+# Validates the gyro bias and estimates the gyro scale against localization
+# (its node calls itself gyro_bias_scale_validator). It closes a loop
+# localization -> IMU -> localization: its outputs reach imu_corrector only as
+# cached values (sampled there), and with correct_for_dynamic_bias: false (the
+# default) the bias is diagnostic only.
+# Node key: the launch file does not name the node (ROS name: gyro_bias_scale_validator).
+# Register: docs/requirements/localization.md (SEN entries).
+rlm: ">=0.3.45"
+
+nodes:
+  gyro_bias_estimator_node:
+    sub:
+      imu_raw:
+        # [AWF-SEN-003] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/gyro_bias_estimator.cpp:L73 "\"~/input/imu_raw\", rclcpp::SensorDataQoS(),"
+        qos: { reliability: best_effort }
+      odom:
+        # [AWF-SEN-003] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/gyro_bias_estimator.cpp:L78 "\"~/input/odom\", rclcpp::SensorDataQoS(),"
+        qos: { reliability: best_effort }
+        # [AWF-SEN-003] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/gyro_bias_estimator.cpp:L309 "pose_buf_.push_back(pose);" (drained by the timer)
+        sampled: true
+        buffer: queue
+      pose_ndt:
+        # [AWF-SEN-003] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/gyro_bias_estimator.cpp:L85 "\"~/input/pose_ndt\", rclcpp::SensorDataQoS(),"
+        qos: { reliability: best_effort }
+    pub:
+      gyro_bias:
+        # [AWF-SEN-003] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/gyro_bias_estimator.cpp:L83 "\"~/output/gyro_bias\", rclcpp::SensorDataQoS());"
+        qos: { reliability: best_effort }
+      gyro_scale:
+        # [AWF-SEN-003] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/gyro_bias_estimator.cpp:L90 "\"~/output/gyro_scale\", rclcpp::SensorDataQoS());"
+        qos: { reliability: best_effort }
+      imu_scaled:
+        # [AWF-SEN-003] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/gyro_bias_estimator.cpp:L91 "(\"~/output/imu_scaled\", rclcpp::QoS{1});"
+        qos: { depth: 1 }
+    paths:
+      on_imu:
+        trigger: { input: [imu_raw] }
+        output: [gyro_bias, imu_scaled]
+      on_pose:
+        trigger: { input: [pose_ndt] }
+        output: [gyro_scale]
+
+topics:
+  /sensing/imu/tamagawa/imu_raw:
+    type: sensor_msgs/msg/Imu
+    sub: [gyro_bias_estimator_node/imu_raw]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [gyro_bias_estimator_node/odom]
+  /localization/pose_estimator/pose_with_covariance:
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    sub: [gyro_bias_estimator_node/pose_ndt]
+  /sensing/imu/gyro_bias:
+    type: geometry_msgs/msg/Vector3Stamped
+    pub: [gyro_bias_estimator_node/gyro_bias]
+  /sensing/imu/gyro_scale:
+    type: geometry_msgs/msg/Vector3Stamped
+    pub: [gyro_bias_estimator_node/gyro_scale]
+  /sensing/imu/imu_scaled:
+    type: sensor_msgs/msg/Imu
+    pub: [gyro_bias_estimator_node/imu_scaled]
+    external: sub

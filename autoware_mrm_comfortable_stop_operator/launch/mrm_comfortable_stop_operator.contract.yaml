@@ -1,51 +1,84 @@
-# autoware_mrm_comfortable_stop_operator/mrm_comfortable_stop_operator.launch.py
-# Namespace: /system
+# mrm_comfortable_stop_operator — the graded MRM level: a zero velocity limit to planning.
+# Scope: autoware_mrm_comfortable_stop_operator/launch/mrm_comfortable_stop_operator.launch.py under /system.
+# Register: docs/requirements/system.md.
 #
-# Sources:
-#   source: autoware_universe/system/autoware_mrm_comfortable_stop_operator/src/mrm_comfortable_stop_operator.cpp
-version: 1
+# The OperateMrm callback publishes the velocity limit itself (autoware_universe@0.53.2:system/autoware_mrm_comfortable_stop_operator/src/mrm_comfortable_stop_operator_core.cpp:L71-L84),
+# so the request triggers the path; the status is published by the timer.
+rlm: ">=0.3.45"
+use: { vehicle.braking: "^1" }
 
 nodes:
   mrm_comfortable_stop_operator:
-    pub:
-      mrm_status: {}                            # ~/output/mrm/comfortable_stop/status — QoS(1)
-      velocity_limit: {}                        # ~/output/velocity_limit — QoS(1).transient_local()
-      velocity_limit_clear: {}                  # ~/output/velocity_limit/clear — QoS(1).transient_local()
+    params:
+      update_rate: { type: integer }
+      min_acceleration: { type: double }
+      max_jerk: { type: double }
+      min_jerk: { type: double }
+    sub:
+      # [AWF-SYS-042] autoware_universe@0.53.2:system/autoware_mrm_comfortable_stop_operator/src/mrm_comfortable_stop_operator_core.cpp:L64 "\"~/input/driving_mode_request\", 1,"
+      driving_mode_request: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-SYS-042] autoware_universe@0.53.2:system/autoware_mrm_comfortable_stop_operator/src/mrm_comfortable_stop_operator_core.cpp:L67 "\"~/input/driving_mode_info\", rclcpp::QoS(1).transient_local(),"
+      driving_mode_info: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
     srv:
-      operate:                                  # ~/input/mrm/comfortable_stop/operate — OperateMrm
-        # safety-critical — no documented response time requirement
+      operate: {}
+    pub:
+      status: {}
+      # [AWF-SYS-017] autoware_universe@0.53.2:system/autoware_mrm_comfortable_stop_operator/src/mrm_comfortable_stop_operator_core.cpp:L43 "\"~/output/velocity_limit\", rclcpp::QoS{1}.transient_local());"
+      velocity_limit: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-SYS-017] autoware_universe@0.53.2:system/autoware_mrm_comfortable_stop_operator/src/mrm_comfortable_stop_operator_core.cpp:L46 "\"~/output/velocity_limit/clear\", rclcpp::QoS{1}.transient_local());"
+      velocity_limit_clear: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      mrm_state: {}
+      driving_mode_active: {}
+    paths:
+      # [AWF-SYS-017] autoware_universe@0.53.2:system/autoware_mrm_comfortable_stop_operator/src/mrm_comfortable_stop_operator_core.cpp:L75-L76 "if (request->operate == true) { publishVelocityLimit();"
+      operate:
+        trigger: { input: [operate] }
+        output: [velocity_limit, velocity_limit_clear]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 5ms
+        safe_state:
+          emits: velocity_limit
+          # [GAP-SYS-009] derived by vehicle.braking from the hazard's entry_speed (the ODD
+          #   speed) and this node's min_acceleration / min_jerk (AWF-SYS-008); Autoware's
+          #   sample: 4.17 m/s, -1.0 m/s^2, -0.3 m/s^3 = 5.837 s. Response 330 ms = Autoware's
+          #   planning 100 + control 30 + vehicle-interface 200 ms offsets ([AWF-SYS-039])
+          settle: { decel: min_acceleration, jerk: min_jerk, response: 330ms }
+      on_timer:
+        # [AWF-SYS-008] autoware_launch@0.53.0:autoware_launch/config/system/mrm_comfortable_stop_operator/mrm_comfortable_stop_operator.param.yaml:L16 "update_rate: 10               # Node Parameters"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [status, driving_mode_active, mrm_state]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 5ms
 
 topics:
-  # relative → /system/mrm/comfortable_stop/status
-  mrm/comfortable_stop/status:
-    type: tier4_system_msgs/msg/MrmBehaviorStatus  # declared from upstream msg pkg / cross-leaf consistency
-    pub: [mrm_comfortable_stop_operator/mrm_status]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
-
-  # relative → /system/velocity_limit (consumed by external_velocity_limit_selector)
-  # Source: autoware_universe/system/autoware_mrm_comfortable_stop_operator/src/mrm_comfortable_stop_operator_core.cpp
-  velocity_limit:
+  /planning/scenario_planning/max_velocity_candidates:
     type: autoware_internal_planning_msgs/msg/VelocityLimit
     pub: [mrm_comfortable_stop_operator/velocity_limit]
-    qos:
-      reliability: reliable
-      durability: transient_local
-      depth: 1
-
-  # relative → /system/velocity_limit/clear
-  velocity_limit/clear:
+  /planning/scenario_planning/clear_velocity_limit:
     type: autoware_internal_planning_msgs/msg/VelocityLimitClearCommand
     pub: [mrm_comfortable_stop_operator/velocity_limit_clear]
-    qos:
-      reliability: reliable
-      durability: transient_local
-      depth: 1
+  /system/mrm/comfortable_stop/status:
+    type: tier4_system_msgs/msg/MrmBehaviorStatus
+    pub: [mrm_comfortable_stop_operator/status]
+  # Dormant driving-mode interface (no driving_mode_manager at default args).
+  /system/driving_mode/request:
+    type: tier4_system_msgs/msg/DrivingModeRequest
+    sub: [mrm_comfortable_stop_operator/driving_mode_request]
+    external: pub
+  /system/driving_mode/info:
+    type: tier4_system_msgs/msg/DrivingModeInfo
+    sub: [mrm_comfortable_stop_operator/driving_mode_info]
+    external: pub
+  /system/driving_mode/active:
+    type: tier4_system_msgs/msg/DrivingModeFlag
+    pub: [mrm_comfortable_stop_operator/driving_mode_active]
+    external: sub
+  /system/driving_mode/mrm_state:
+    type: tier4_system_msgs/msg/DrivingModeMrmState
+    pub: [mrm_comfortable_stop_operator/mrm_state]
+    external: sub
 
 services:
-  # relative → /system/mrm/comfortable_stop/operate
-  mrm/comfortable_stop/operate:
+  /system/mrm/comfortable_stop/operate:
     type: tier4_system_msgs/srv/OperateMrm
     server: [mrm_comfortable_stop_operator/operate]
-    # client is mrm_handler (cross-scope, declared in tier4_system_launch/system.yaml)

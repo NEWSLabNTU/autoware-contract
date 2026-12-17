@@ -1,0 +1,199 @@
+# Contract for autoware_control_launch/launch/trajectory_follower/trajectory_follower.launch.xml
+# (scope ns /control): the trajectory follower (MPC lateral + PID longitudinal, one
+# composable node in /control/control_container) and the lane departure checker.
+# Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
+rlm: ">=0.3.45"
+use: { vehicle.braking: "^1" }
+
+args:
+  trajectory_follower_mode: { choices: [trajectory_follower_node, smart_mpc_trajectory_follower, none] }
+  launch_lane_departure_checker: { type: bool }
+
+nodes:
+  controller_node_exe:
+    if: $(var trajectory_follower_mode) == 'trajectory_follower_node'
+    params:
+      ctrl_period: { type: double }
+      timeout_thr_sec: { type: double }
+      cyclic_message_timeout_thr_sec: { type: double }
+    sub:
+      # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L82-L83 "InterProcessPollingSubscriber<autoware_planning_msgs::msg::Trajectory>"
+      reference_trajectory:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-CTL-007] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/src/controller_node.cpp:L162 "if (elapsed > cyclic_message_timeout_thr_sec_) {"
+        max_age: { duration: 900ms, param: cyclic_message_timeout_thr_sec, source: requirement }
+      # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L85-L86 "InterProcessPollingSubscriber<nav_msgs::msg::Odometry> sub_odometry_{"
+      current_odometry:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-004] the controller never checks odometry age; a dead localizer
+        #   leaves the last pose in the polling cache and MPC/PID keep steering on it
+        max_age: { duration: 100ms, source: requirement }
+        # [GAP-CTL-004] stale odometry must stop the vehicle, not be tracked
+        fault_reaction: { on: [omission, late], reaction: odometry_fault_stop, within: 30ms }
+      # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L88-L89 "InterProcessPollingSubscriber<autoware_vehicle_msgs::msg::SteeringReport>"
+      current_steering:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-006] MPC takes the measured steer as its initial state and nobody
+        #   checks the report's age (AWF documents this as a known weakness)
+        max_age: { duration: 300ms, source: requirement }
+      # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L91-L92 "InterProcessPollingSubscriber<geometry_msgs::msg::AccelWithCovarianceStamped>"
+      current_accel:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-CTL-003] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L95 "this, "~/input/current_operation_mode", rclcpp::QoS{1}.transient_local()};"
+      current_operation_mode:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-CTL-004] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/src/controller_node.cpp:L111 ""~/input/steering_offset_update", rclcpp::QoS{1}.transient_local(),"
+      steering_offset_update:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      control_cmd:
+        # [AWF-CTL-005] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/src/controller_node.cpp:L105 ""~/output/control_cmd", rclcpp::QoS{1}.transient_local());"
+        qos:
+          reliability: reliable
+          durability: transient_local
+          depth: 1
+          # [GAP-CTL-008] offered so the gate can detect a silent or skipping controller
+          #   (GAP-CTL-007); 2 x ctrl_period + controller path budget = 67ms -> 70ms
+          deadline: 70ms
+          liveliness: manual_by_topic
+          lease_duration: 70ms
+      # [AWF-CTL-006] autoware_universe@0.53.2:control/autoware_mpc_lateral_controller/src/mpc_lateral_controller_node.cpp:L169 "create_publisher<Trajectory>("~/output/predicted_trajectory", 1);"
+      predicted_trajectory: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-006] autoware_universe@0.53.2:control/autoware_mpc_lateral_controller/src/mpc_lateral_controller_node.cpp:L178 "create_publisher<Float32MultiArrayStamped>("~/output/lateral_diagnostic", 1);"
+      lateral_diagnostic: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      slope_angle: {}
+      longitudinal_diagnostic: {}
+      diagnostics: {}
+    # [AWF-CTL-043] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/src/controller_node.cpp:L125-L126 "rclcpp::create_timer(this, get_clock(), period_ns, std::bind(&Controller::callbackTimerControl, this));"
+    concurrency:
+      exclusive:
+        - [control, odometry_fault_stop]
+    paths:
+      control:
+        # [AWF-CTL-001] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/trajectory_follower/trajectory_follower_node.param.yaml:L20 "ctrl_period: 0.03"
+        trigger: { timer: { period: $(param ctrl_period) s } }
+        output: [control_cmd, predicted_trajectory, lateral_diagnostic, slope_angle, longitudinal_diagnostic, diagnostics]
+        # [GAP-CTL-001] share of AWF's 10ms cycle-start-to-command bound (AWF-CTL-029)
+        #   left to the controller after the gate (GAP-CTL-002) and two local hops
+        max_latency: { duration: 7ms, source: requirement }
+        # [GAP-CTL-003] PID clamps dt to 2 x ctrl_period: two skipped cycles in a row
+        #   are silently mis-integrated
+        miss: { max_consecutive: 1 }
+      odometry_fault_stop:
+        trigger: { input: [current_odometry] }
+        output: [control_cmd]
+        # [GAP-CTL-005] the stop is computed in the next control cycle, same budget as control
+        max_latency: { duration: 7ms, source: requirement }
+        # [GAP-CTL-005] derived by vehicle.braking from the hazard's entry_speed (the ODD
+        #   speed, docs/odd.md) and the PID emergency profile this node runs
+        #   (emergency_acc, emergency_jerk); Autoware's sample: 4.17 m/s, -5.0 m/s^2,
+        #   -3.0 m/s^3 = 1.67 s, plus the 0.1 s modelled actuation delay
+        # [AWF-CTL-021] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/trajectory_follower/longitudinal/pid.param.yaml:L73-L74 "emergency_acc: -5.0 # denotes acceleration"
+        safe_state:
+          emits: control_cmd
+          settle: { decel: emergency_acc, jerk: emergency_jerk, response: 100ms }
+
+  lane_departure_checker_node:
+    if: $(var launch_lane_departure_checker)
+    params:
+      update_rate: { type: double }
+    sub:
+      # [AWF-CTL-009] autoware_universe@0.53.2:control/autoware_lane_departure_checker/include/autoware/lane_departure_checker/lane_departure_checker_node.hpp:L63-L64 "create_polling_subscriber<nav_msgs::msg::Odometry>(this, "~/input/odometry");"
+      odometry:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-CTL-010] autoware_universe@0.53.2:control/autoware_lane_departure_checker/src/lane_departure_checker_node/lane_departure_checker_node.cpp:L220 "constexpr double th_pose_timeout = 1.0;"
+        max_age: { duration: 1s, source: requirement }
+      # [AWF-CTL-009] autoware_universe@0.53.2:control/autoware_lane_departure_checker/include/autoware/lane_departure_checker/lane_departure_checker_node.hpp:L69 "this, "~/input/lanelet_map_bin", rclcpp::QoS{1}.transient_local());"
+      lanelet_map_bin:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-CTL-009] autoware_universe@0.53.2:control/autoware_lane_departure_checker/include/autoware/lane_departure_checker/lane_departure_checker_node.hpp:L72 "this, "~/input/route", rclcpp::QoS{1}.transient_local());"
+      route:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-CTL-009] autoware_universe@0.53.2:control/autoware_lane_departure_checker/include/autoware/lane_departure_checker/lane_departure_checker_node.hpp:L75-L76 "create_polling_subscriber<Trajectory>(this, "~/input/reference_trajectory");"
+      reference_trajectory:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-CTL-009] autoware_universe@0.53.2:control/autoware_lane_departure_checker/include/autoware/lane_departure_checker/lane_departure_checker_node.hpp:L79-L80 "create_polling_subscriber<Trajectory>(this, "~/input/predicted_trajectory");"
+      predicted_trajectory:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-CTL-009] autoware_universe@0.53.2:control/autoware_lane_departure_checker/include/autoware/lane_departure_checker/lane_departure_checker_node.hpp:L84 "autoware_adapi_v1_msgs::msg::OperationModeState>(this, "/api/operation_mode/state");"
+      operation_mode:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-CTL-009] autoware_universe@0.53.2:control/autoware_lane_departure_checker/include/autoware/lane_departure_checker/lane_departure_checker_node.hpp:L88 "autoware_vehicle_msgs::msg::ControlModeReport>(this, "/vehicle/status/control_mode");"
+      control_mode:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    pub:
+      diagnostics: {}
+    paths:
+      check:
+        # [AWF-CTL-008] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/lane_departure_checker/lane_departure_checker.param.yaml:L22 "update_rate: 10.0"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-CTL-020] implicit deadline: a periodic monitor must finish within its period
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  /planning/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [controller_node_exe/reference_trajectory, lane_departure_checker_node/reference_trajectory]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [controller_node_exe/current_odometry, lane_departure_checker_node/odometry]
+  /vehicle/status/steering_status:
+    type: autoware_vehicle_msgs/msg/SteeringReport
+    sub: [controller_node_exe/current_steering]
+  /localization/acceleration:
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    sub: [controller_node_exe/current_accel]
+  /system/operation_mode/state:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    sub: [controller_node_exe/current_operation_mode]
+  /vehicle/calibration/steer_offset_estimator/steering_offset_update:
+    type: autoware_internal_debug_msgs/msg/Float32Stamped
+    sub: [controller_node_exe/steering_offset_update]
+  trajectory_follower/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    pub: [controller_node_exe/control_cmd]
+  trajectory_follower/lateral/predicted_trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    pub: [controller_node_exe/predicted_trajectory]
+    sub: [lane_departure_checker_node/predicted_trajectory]
+  trajectory_follower/lateral/diagnostic:
+    type: autoware_internal_debug_msgs/msg/Float32MultiArrayStamped
+    pub: [controller_node_exe/lateral_diagnostic]
+    external: sub
+  trajectory_follower/longitudinal/slope_angle:
+    type: autoware_internal_debug_msgs/msg/Float32MultiArrayStamped
+    pub: [controller_node_exe/slope_angle]
+    external: sub
+  trajectory_follower/longitudinal/diagnostic:
+    type: autoware_internal_debug_msgs/msg/Float32MultiArrayStamped
+    pub: [controller_node_exe/longitudinal_diagnostic]
+    external: sub
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [lane_departure_checker_node/lanelet_map_bin]
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [lane_departure_checker_node/route]
+  /api/operation_mode/state:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    sub: [lane_departure_checker_node/operation_mode]
+  /vehicle/status/control_mode:
+    type: autoware_vehicle_msgs/msg/ControlModeReport
+    sub: [lane_departure_checker_node/control_mode]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [controller_node_exe/diagnostics, lane_departure_checker_node/diagnostics]

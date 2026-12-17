@@ -1,0 +1,62 @@
+# Contract: autoware_imu_corrector/launch/imu_corrector.launch.xml
+# Scope namespace: /sensing/imu (included by sample_sensor_kit_launch imu.launch.xml).
+#
+# Corrects each raw IMU sample (static gyro bias by default; dynamic bias and
+# scale from gyro_bias_estimator when enabled, cached) and republishes it as
+# /sensing/imu/imu_data for gyro_odometer.
+# Node key: the launch file does not name the node (ROS name: imu_corrector).
+# Register: docs/requirements/localization.md (SEN entries).
+rlm: ">=0.3.45"
+
+nodes:
+  imu_corrector_node:
+    sub:
+      input:
+        # [AWF-SEN-001] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/imu_corrector_core.cpp:L82 "\"input\", rclcpp::QoS{1}, std::bind(&ImuCorrector::callback_imu, this, std::placeholders::_1));"
+        #   [REC-SEN-001] SensorDataQoS would accept a best-effort IMU driver
+        qos: { reliability: reliable, depth: 1 }
+        # [GAP-SEN-001] one gyro sample per 20 ms EKF tick at least; below it gyro_odometer
+        #   (which follows its slower input) cannot feed every EKF tick
+        min_rate: 50Hz
+        # [GAP-SEN-001] depth 1: a second sample before the callback runs replaces the first,
+        #   so the callback must absorb a 200 Hz stream one sample at a time
+        arrival_curve: { rate: 200Hz, burst: 1 }
+        # [GAP-SEN-002] same bound as the vehicle report (GAP-VEH-003): both ages within
+        #   100 ms keep the gyro_odometer pairing spread under its 0.2 s window
+        max_age: { duration: 100ms, source: requirement }
+      gyro_bias_input:
+        # [AWF-SEN-002] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/imu_corrector_core.cpp:L84 "\"gyro_bias_input\", rclcpp::SensorDataQoS(),"
+        qos: { reliability: best_effort }
+        # [AWF-SEN-002] cached by the callback, applied to the next IMU sample
+        sampled: true
+        buffer: latest
+      gyro_scale_input:
+        # [AWF-SEN-002] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/imu_corrector_core.cpp:L87 "\"gyro_scale_input\", rclcpp::SensorDataQoS(),"
+        qos: { reliability: best_effort }
+        # [AWF-SEN-002] cached by the callback, applied to the next IMU sample
+        sampled: true
+        buffer: latest
+    pub:
+      output:
+        # [AWF-SEN-002] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/imu_corrector_core.cpp:L89 "imu_pub_ = create_publisher<sensor_msgs::msg::Imu>(\"output\", rclcpp::QoS{10});"
+        qos: { depth: 10 }
+    paths:
+      correct:
+        trigger: { input: [input] }
+        output: [output]
+        # [GAP-SEN-003] hop budget of the IMU path into the EKF (GAP-LOC-007)
+        max_latency: { duration: 1ms, source: allocated }
+
+topics:
+  /sensing/imu/tamagawa/imu_raw:
+    type: sensor_msgs/msg/Imu
+    sub: [imu_corrector_node/input]
+  /sensing/imu/gyro_bias:
+    type: geometry_msgs/msg/Vector3Stamped
+    sub: [imu_corrector_node/gyro_bias_input]
+  /sensing/imu/gyro_scale:
+    type: geometry_msgs/msg/Vector3Stamped
+    sub: [imu_corrector_node/gyro_scale_input]
+  /sensing/imu/imu_data:
+    type: sensor_msgs/msg/Imu
+    pub: [imu_corrector_node/output]

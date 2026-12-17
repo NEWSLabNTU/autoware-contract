@@ -1,41 +1,42 @@
-# autoware_stop_filter/stop_filter.launch.xml
-# Namespace: /localization/pose_twist_fusion_filter
+# Contract: autoware_stop_filter/launch/stop_filter.launch.xml
+# Scope namespace: /localization/pose_twist_fusion_filter.
 #
-# Detects vehicle stop state and clamps small twist to zero to reduce
-# noise in low-speed operations.
-#
-# Sources:
-#   source: autoware.universe/localization/autoware_stop_filter/src/stop_filter.cpp
-#
-# NOT exercised by planning_simulator. Authored for production-Autoware
-# contract completeness.
-version: 1
+# stop_filter republishes the EKF odometry as /localization/kinematic_state,
+# the topic planning, control and the AD API read; it zeroes the twist below
+# the stop thresholds. Its rate is the EKF's (one output per input).
+# Node key: the launch file does not name the node (ROS name: stop_filter).
+# Register: docs/requirements/localization.md.
+rlm: ">=0.3.45"
 
 nodes:
-  stop_filter:
+  autoware_stop_filter_node:
     sub:
-      input_odom:                               # ~/input/odom ← /localization/kinematic_state (raw EKF)
-        state: true
+      odom_in:
+        # [AWF-LOC-020] autoware_core@1.10.0:localization/autoware_stop_filter/src/stop_filter_node.cpp:L27 "\"input/odom\", 1,"
+        qos: { depth: 1 }
     pub:
-      filtered_odom:                            # ~/output/odom → /localization/kinematic_state (filtered)
-        min_rate_hz: 50
-      stop_flag:                                # ~/output/stop_flag (debug)
-        state: true
+      odom_out:
+        # [AWF-LOC-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/localization.hpp:L49-L52 "static constexpr size_t depth = 1;"
+        #   (kinematic_state: depth 1, reliable, volatile). Consumers' freshness: [AWF-LOC-030].
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      stop_flag:
+        # [AWF-LOC-020] autoware_core@1.10.0:localization/autoware_stop_filter/src/stop_filter_node.cpp:L31 "create_publisher<autoware_internal_debug_msgs::msg::BoolStamped>(\"debug/stop_flag\", 1);"
+        qos: { depth: 1 }
+    paths:
+      filter:
+        trigger: { input: [odom_in] }
+        output: [odom_out, stop_flag]
+        # [GAP-LOC-011] hop budget of the localization chains (GAP-LOC-007)
+        max_latency: { duration: 1ms, source: allocated }
 
 topics:
-  # Subscribes to raw EKF output; republishes filtered.
   /localization/pose_twist_fusion_filter/kinematic_state:
     type: nav_msgs/msg/Odometry
-    sub: [stop_filter/input_odom]
-    qos: { reliability: reliable, depth: 1 }
-
-  # Filtered output replaces raw /localization/kinematic_state via remap.
-  # The canonical kinematic_state pub for downstream consumers is
-  # declared by ekf_localizer/stop_filter pair as a fan-in (only one
-  # publishes at a time per launch config). For contract purposes,
-  # the topics: entry here documents the filtered alternative.
-  /localization/kinematic_state/filtered:
+    sub: [autoware_stop_filter_node/odom_in]
+  /localization/kinematic_state:
     type: nav_msgs/msg/Odometry
-    pub: [stop_filter/filtered_odom]
-    rate_hz: 50
-    qos: { reliability: reliable, depth: 1 }
+    pub: [autoware_stop_filter_node/odom_out]
+  /localization/pose_twist_fusion_filter/debug/stop_flag:
+    type: autoware_internal_debug_msgs/msg/BoolStamped
+    pub: [autoware_stop_filter_node/stop_flag]
+    external: sub

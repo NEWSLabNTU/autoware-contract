@@ -1,29 +1,54 @@
-# autoware_pipeline_latency_monitor/pipeline_latency_monitor.launch.xml
-# Namespace: /system
+# pipeline_latency_monitor — sums tracker -> prediction -> planning -> control latencies
+# plus fixed offsets and reports ERROR above latency_threshold_ms.
+# Scope: autoware_pipeline_latency_monitor/launch/pipeline_latency_monitor.launch.xml under /system.
+# Register: docs/requirements/system.md.
 #
-# Monitors end-to-end pipeline latency by subscribing to a configured set of
-# topics and publishes a diagnostic.
-version: 1
+# Its "Total Latency" diagnostic is not a unit of autoware-main.yaml, so a
+# violated end-to-end budget reaches no MRM in 2.1.0 ([GAP-SYS-018]).
+rlm: ">=0.3.45"
 
 nodes:
   pipeline_latency_monitor:
-    # Phase 41.5 mapper hint: low — observability/diagnostics only; monitors
-    # the pipeline, does not participate in it, so it has no control-loop
-    # deadline of its own.
-    criticality: low
+    params:
+      update_rate: { type: double }
+      latency_threshold_ms: { type: double }
+      window_size: { type: integer }
+      latency_offsets_ms: { type: double_array }
+    # [AWF-SYS-030] autoware_universe@0.53.2:system/autoware_pipeline_latency_monitor/src/pipeline_latency_monitor_node.cpp:L117 "create_generic_subscription(topic, topic_type, rclcpp::QoS(1), callback));"
     sub:
-      topics_to_monitor:
-        state: true
+      tracker_latency: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      prediction_latency: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      planning_latency: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      control_latency: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
     pub:
-      diagnostic: {}
+      # [AWF-SYS-030] autoware_universe@0.53.2:system/autoware_pipeline_latency_monitor/src/pipeline_latency_monitor_node.cpp:L122-L123 "\"~/output/total_latency_ms\", 10);"
+      total_latency: { qos: { reliability: reliable, durability: volatile, depth: 10 } }
+      diagnostics: {}
+    paths:
+      on_timer:
+        # [AWF-SYS-030] autoware_launch@0.53.0:autoware_launch/config/system/pipeline_latency_monitor/pipeline_latency_monitor.param.yaml:L16 "update_rate: 10.0"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [total_latency, diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 10ms
 
 topics:
-  # The set of topics aggregated for latency is configured per invocation via
-  # launch args; the actual ROS names vary. The `topics_to_monitor` endpoint
-  # above is the contract — per-invocation wiring is validated at runtime by
-  # the pipeline_latency_monitor itself. No placeholder topic entry here.
-
-  # absolute — global diagnostics aggregation channel
+  /perception/object_recognition/tracking/multi_object_tracker/debug/pipeline_latency_ms:
+    type: autoware_internal_debug_msgs/msg/Float64Stamped
+    sub: [pipeline_latency_monitor/tracker_latency]
+  /perception/object_recognition/prediction/map_based_prediction/debug/processing_time_ms:
+    type: autoware_internal_debug_msgs/msg/Float64Stamped
+    sub: [pipeline_latency_monitor/prediction_latency]
+  /planning/planning_validator/validation_status:
+    type: autoware_planning_validator/msg/PlanningValidatorStatus
+    sub: [pipeline_latency_monitor/planning_latency]
+  /control/control_component_latency:
+    type: autoware_internal_debug_msgs/msg/Float64Stamped
+    sub: [pipeline_latency_monitor/control_latency]
+  pipeline_latency_monitor/output/total_latency_ms:
+    type: autoware_internal_debug_msgs/msg/Float64Stamped
+    pub: [pipeline_latency_monitor/total_latency]
+    external: sub
   /diagnostics:
     type: diagnostic_msgs/msg/DiagnosticArray
-    pub: [pipeline_latency_monitor/diagnostic]
+    pub: [pipeline_latency_monitor/diagnostics]

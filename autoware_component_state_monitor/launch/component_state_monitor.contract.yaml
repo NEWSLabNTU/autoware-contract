@@ -1,116 +1,456 @@
-# autoware_component_state_monitor/component_state_monitor.launch.xml
-# Namespace: /system
+# component_state_monitor — the topic-liveness monitors behind the diagnostic graph.
+# Scope: autoware_component_state_monitor/launch/component_state_monitor.launch.py under /system.
+# Register: docs/requirements/system.md.
 #
-# Maps subsystem diagnostics into per-component state. The node reads
-# /diagnostics and publishes one `ModeChangeAvailable` topic per
-# (mode, subsystem) pair under
-# /system/component_state_monitor/component/{autonomous,launch}/<subsystem>.
+# The launch file starts the state node /system/component_state_monitor/component,
+# an empty single-threaded container /system/component_state_monitor/container,
+# and includes load_topic_state_monitor(_tf).launch.xml once per row of
+# autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml with mode "online" (component_state_monitor.launch.py:L76-L79). Those
+# includes name their node topic_state_monitor_$(var node_name_suffix) with
+# namespace="" (load_topic_state_monitor.launch.xml:L15), i.e. /system/topic_state_monitor_<suffix>.
+# A contract beside that launch file would be shared by all 14 includes, and a
+# node key cannot read a launch argument, so the 14 monitors are declared here
+# with absolute keys (see the system register, "Upstream tool issues").
 #
-# Modes:
-#   - autonomous: required for autonomous mode transitions
-#   - launch:     required at launch time (boot-up checks)
-#
-# Subsystems: control, localization, map, perception, planning, sensing,
-# system, vehicle (8 subsystems × 2 modes = 16 topics).
-#
-# QoS contract: reliable + transient_local + depth=1 — typical state-
-# availability pattern so late subscribers see the latest readiness flag.
-version: 1
+# Each monitor: a subscription that only records the arrival time
+# (topic_state_monitor.cpp:L28-L41), and a diagnostic_updater on a
+# 1/update_rate timer that judges NotReceived / Timeout / ErrorRate / WarnRate
+# (topic_state_monitor_core.cpp:L100-L102, L126-L195). All 14 share the
+# container's one thread ([GAP-SYS-019]).
+rlm: ">=0.3.45"
+
+args:
+  mode: { choices: [online, logging_simulation, planning_simulation] }
 
 nodes:
-  component_state_monitor:
+  component:
+    # [REC-SYS-001] its outputs feed only the legacy AutowareState API, no mode
+    criticality: low
     sub:
-      diagnostics: { state: true }
+      # [AWF-SYS-027] autoware_universe@0.53.2:system/autoware_component_state_monitor/src/main.cpp:L86-L87 "\"/diagnostics\", 100, std::bind(&StateMonitor::on_diag, this, std::placeholders::_1));"
+      diagnostics: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 100 } }
+    # [AWF-SYS-027] autoware_universe@0.53.2:system/autoware_component_state_monitor/src/main.cpp:L78 "const auto qos = rclcpp::QoS(1).transient_local();"
     pub:
-      # autonomous mode availability flags
-      autonomous_control: {}
-      autonomous_localization: {}
-      autonomous_map: {}
-      autonomous_perception: {}
-      autonomous_planning: {}
-      autonomous_sensing: {}
-      autonomous_system: {}
-      autonomous_vehicle: {}
-      # launch mode availability flags
-      launch_control: {}
-      launch_localization: {}
-      launch_map: {}
-      launch_perception: {}
-      launch_planning: {}
-      launch_sensing: {}
-      launch_system: {}
-      launch_vehicle: {}
+      launch_sensing: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_perception: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_map: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_localization: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_planning: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_control: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_vehicle: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_system: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      autonomous_sensing: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      autonomous_perception: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      autonomous_map: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      autonomous_localization: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      autonomous_planning: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      autonomous_control: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      autonomous_vehicle: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      autonomous_system: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    paths:
+      on_timer:
+        # [AWF-SYS-027] autoware_universe@0.53.2:system/autoware_component_state_monitor/src/main.cpp:L89 "const auto rate = rclcpp::Rate(10.0);"
+        trigger: { timer: { rate: 10Hz } }
+        output: [launch_sensing, launch_perception, launch_map, launch_localization, launch_planning, launch_control, launch_vehicle, launch_system, autonomous_sensing, autonomous_perception, autonomous_map, autonomous_localization, autonomous_planning, autonomous_control, autonomous_vehicle, autonomous_system]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 5ms
+  /system/topic_state_monitor_vector_map:
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};" and autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L9 "transient_local: true"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_pointcloud_map:
+    # launched only where its topics.yaml row lists the run mode: autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L15 "mode: [online, logging_simulation]"
+    unless: $(var mode) == planning_simulation
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};" and autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L22 "transient_local: true"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        # a literal: play_launch evaluates $(param) on a node whose condition drops it (register, tool issue 6)
+        trigger: { timer: { rate: 10Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_pose_twist_fusion_filter_pose:
+    # launched only where its topics.yaml row lists the run mode: autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L28 "mode: [online, logging_simulation]"
+    unless: $(var mode) == planning_simulation
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L37 "error_rate: 1.0"
+        min_rate: 1Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        # a literal: play_launch evaluates $(param) on a node whose condition drops it (register, tool issue 6)
+        trigger: { timer: { rate: 10Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_obstacle_segmentation_pointcloud:
+    # launched only where its topics.yaml row lists the run mode: autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L41 "mode: [online, logging_simulation]"
+    unless: $(var mode) == planning_simulation
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};" and autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L47 "best_effort: true"
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L50 "error_rate: 1.0"
+        min_rate: 1Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        # a literal: play_launch evaluates $(param) on a node whose condition drops it (register, tool issue 6)
+        trigger: { timer: { rate: 10Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_object_recognition_objects:
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L63 "error_rate: 1.0"
+        min_rate: 1Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_traffic_light_recognition_traffic_signals:
+    # launched only where its topics.yaml row lists the run mode: autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L67 "mode: [online, logging_simulation]"
+    unless: $(var mode) == planning_simulation
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L76 "error_rate: 1.0"
+        min_rate: 1Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        # a literal: play_launch evaluates $(param) on a node whose condition drops it (register, tool issue 6)
+        trigger: { timer: { rate: 10Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_mission_planning_route:
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};" and autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L87 "transient_local: true"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_scenario_planning_trajectory:
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L102 "error_rate: 1.0"
+        min_rate: 1Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_trajectory_follower_control_cmd:
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L115 "error_rate: 1.0"
+        min_rate: 1Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_control_command_control_cmd:
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L128 "error_rate: 1.0"
+        min_rate: 1Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_vehicle_status_velocity_status:
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L141 "error_rate: 1.0"
+        min_rate: 1Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_vehicle_status_steering_status:
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L154 "error_rate: 1.0"
+        min_rate: 1Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_system_emergency_control_cmd:
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L167 "error_rate: 1.0"
+        min_rate: 1Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+  /system/topic_state_monitor_transform_map_to_base_link:
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L181 "error_rate: 1.0"
+        min_rate: 1Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
 
 topics:
-  # absolute — global /diagnostics aggregated stream
   /diagnostics:
     type: diagnostic_msgs/msg/DiagnosticArray
-    sub: [component_state_monitor/diagnostics]
-
-  # /system/component_state_monitor/component/autonomous/<subsystem>
-  /system/component_state_monitor/component/autonomous/control:
+    sub: [component/diagnostics]
+    pub: [/system/topic_state_monitor_vector_map/diagnostics, /system/topic_state_monitor_pointcloud_map/diagnostics, /system/topic_state_monitor_pose_twist_fusion_filter_pose/diagnostics, /system/topic_state_monitor_obstacle_segmentation_pointcloud/diagnostics, /system/topic_state_monitor_object_recognition_objects/diagnostics, /system/topic_state_monitor_traffic_light_recognition_traffic_signals/diagnostics, /system/topic_state_monitor_mission_planning_route/diagnostics, /system/topic_state_monitor_scenario_planning_trajectory/diagnostics, /system/topic_state_monitor_trajectory_follower_control_cmd/diagnostics, /system/topic_state_monitor_control_command_control_cmd/diagnostics, /system/topic_state_monitor_vehicle_status_velocity_status/diagnostics, /system/topic_state_monitor_vehicle_status_steering_status/diagnostics, /system/topic_state_monitor_system_emergency_control_cmd/diagnostics, /system/topic_state_monitor_transform_map_to_base_link/diagnostics]
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [/system/topic_state_monitor_vector_map/monitored]
+  /map/pointcloud_map:
+    unless: $(var mode) == planning_simulation
+    type: sensor_msgs/msg/PointCloud2
+    sub: [/system/topic_state_monitor_pointcloud_map/monitored]
+  /localization/pose_twist_fusion_filter/pose:
+    unless: $(var mode) == planning_simulation
+    type: geometry_msgs/msg/PoseStamped
+    sub: [/system/topic_state_monitor_pose_twist_fusion_filter_pose/monitored]
+  /perception/obstacle_segmentation/pointcloud:
+    unless: $(var mode) == planning_simulation
+    type: sensor_msgs/msg/PointCloud2
+    sub: [/system/topic_state_monitor_obstacle_segmentation_pointcloud/monitored]
+  /perception/object_recognition/objects:
+    type: autoware_perception_msgs/msg/PredictedObjects
+    sub: [/system/topic_state_monitor_object_recognition_objects/monitored]
+  /perception/traffic_light_recognition/traffic_signals:
+    unless: $(var mode) == planning_simulation
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    sub: [/system/topic_state_monitor_traffic_light_recognition_traffic_signals/monitored]
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [/system/topic_state_monitor_mission_planning_route/monitored]
+  /planning/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [/system/topic_state_monitor_scenario_planning_trajectory/monitored]
+  /control/trajectory_follower/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    sub: [/system/topic_state_monitor_trajectory_follower_control_cmd/monitored]
+  /control/command/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    sub: [/system/topic_state_monitor_control_command_control_cmd/monitored]
+  /vehicle/status/velocity_status:
+    type: autoware_vehicle_msgs/msg/VelocityReport
+    sub: [/system/topic_state_monitor_vehicle_status_velocity_status/monitored]
+  /vehicle/status/steering_status:
+    type: autoware_vehicle_msgs/msg/SteeringReport
+    sub: [/system/topic_state_monitor_vehicle_status_steering_status/monitored]
+  /system/emergency/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    sub: [/system/topic_state_monitor_system_emergency_control_cmd/monitored]
+  /tf:
+    type: tf2_msgs/msg/TFMessage
+    sub: [/system/topic_state_monitor_transform_map_to_base_link/monitored]
+  component_state_monitor/component/launch/sensing:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/autonomous_control]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/autonomous/localization:
+    pub: [component/launch_sensing]
+  component_state_monitor/component/launch/perception:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/autonomous_localization]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/autonomous/map:
+    pub: [component/launch_perception]
+  component_state_monitor/component/launch/map:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/autonomous_map]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/autonomous/perception:
+    pub: [component/launch_map]
+  component_state_monitor/component/launch/localization:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/autonomous_perception]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/autonomous/planning:
+    pub: [component/launch_localization]
+  component_state_monitor/component/launch/planning:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/autonomous_planning]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/autonomous/sensing:
+    pub: [component/launch_planning]
+  component_state_monitor/component/launch/control:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/autonomous_sensing]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/autonomous/system:
+    pub: [component/launch_control]
+  component_state_monitor/component/launch/vehicle:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/autonomous_system]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/autonomous/vehicle:
+    pub: [component/launch_vehicle]
+  component_state_monitor/component/launch/system:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/autonomous_vehicle]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-
-  # /system/component_state_monitor/component/launch/<subsystem>
-  /system/component_state_monitor/component/launch/control:
+    pub: [component/launch_system]
+  component_state_monitor/component/autonomous/sensing:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/launch_control]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/launch/localization:
+    pub: [component/autonomous_sensing]
+  component_state_monitor/component/autonomous/perception:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/launch_localization]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/launch/map:
+    pub: [component/autonomous_perception]
+  component_state_monitor/component/autonomous/map:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/launch_map]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/launch/perception:
+    pub: [component/autonomous_map]
+  component_state_monitor/component/autonomous/localization:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/launch_perception]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/launch/planning:
+    pub: [component/autonomous_localization]
+  component_state_monitor/component/autonomous/planning:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/launch_planning]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/launch/sensing:
+    pub: [component/autonomous_planning]
+  component_state_monitor/component/autonomous/control:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/launch_sensing]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/launch/system:
+    pub: [component/autonomous_control]
+  component_state_monitor/component/autonomous/vehicle:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/launch_system]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/component_state_monitor/component/launch/vehicle:
+    pub: [component/autonomous_vehicle]
+  component_state_monitor/component/autonomous/system:
     type: tier4_system_msgs/msg/ModeChangeAvailable
-    pub: [component_state_monitor/launch_vehicle]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub: [component/autonomous_system]

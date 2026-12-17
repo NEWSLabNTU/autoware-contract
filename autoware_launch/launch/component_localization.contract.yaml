@@ -1,0 +1,41 @@
+# Contract: autoware_launch/launch/components/component_localization.launch.xml
+# Scope: the localization component (NDT + gyro_odometer + EKF, the 2.1.0 default
+# pose_source=ndt, twist_source=gyro_odom).
+#
+# End-to-end requirements of the localization pipeline. Routes are derived
+# from the leaf contracts' node paths; these chains only state the bounds.
+# Autoware publishes no number for any of them (AWOV-006, LiDAR -> EKF via
+# NDT, is "N/A" [AWF-LOC-001]), so every bound here is ours.
+#
+# Not expressible here, kept in the register for the system contract:
+#   [GAP-LOC-009] one time base for LiDAR, IMU, vehicle and host (EKF delay
+#     compensation and NDT interpolation subtract stamps);
+#   [GAP-LOC-010] the diagnostic graph watches the EKF pose and TF only
+#     [AWF-LOC-028]: /localization/kinematic_state, /localization/acceleration,
+#     gyro_odometer, pose_instability_detector and the IMU/GNSS diagnostics
+#     must reach the MRM decision too.
+# Register: docs/requirements/localization.md.
+rlm: ">=0.3.45"
+
+event_chains:
+  lidar_to_ndt_pose:
+    trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
+    output: [/localization/pose_estimator/pose_with_covariance]
+    # [GAP-LOC-006] crop 10 + voxel 20 + random 5 + NDT 100 ms (+15 ms transport/margin);
+    #   well inside the EKF's 1.0 s delay window [AWF-LOC-004]
+    max_latency: { duration: 150ms, source: requirement }
+  ndt_pose_to_kinematic_state:
+    trigger: { input: [/localization/pose_estimator/pose_with_covariance] }
+    output: [/localization/kinematic_state]
+    # [GAP-LOC-007] one EKF period of sampling (20 ms) + EKF tick 10 ms + stop_filter 1 ms + margin
+    max_latency: { duration: 40ms, source: requirement }
+  twist_to_kinematic_state:
+    trigger: { input: [/localization/twist_estimator/twist_with_covariance] }
+    output: [/localization/kinematic_state]
+    # [GAP-LOC-007] one EKF period of sampling (20 ms) + EKF tick 10 ms + stop_filter 1 ms + margin
+    max_latency: { duration: 40ms, source: requirement }
+  lidar_to_kinematic_state:
+    trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
+    output: [/localization/kinematic_state]
+    # [GAP-LOC-006] lidar_to_ndt_pose 150 ms + ndt_pose_to_kinematic_state 40 ms, rounded up
+    max_latency: { duration: 200ms, source: requirement }

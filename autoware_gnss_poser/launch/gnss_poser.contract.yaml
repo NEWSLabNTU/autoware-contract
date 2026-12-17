@@ -1,0 +1,64 @@
+# Contract: autoware_gnss_poser/launch/gnss_poser.launch.xml
+# Scope namespace: /sensing/gnss.
+#
+# Converts each NavSatFix into a map-frame pose (and TF) using the map
+# projection; the INS orientation and the projector info are cached.
+# Initialization-only consumer chain in the 2.1.0 default (see gnss.contract.yaml).
+# Register: docs/requirements/localization.md (SEN entries).
+rlm: ">=0.3.45"
+
+nodes:
+  gnss_poser:
+    sub:
+      fix:
+        # [AWF-SEN-004] autoware_core@1.10.0:sensing/autoware_gnss_poser/src/gnss_poser_node.cpp:L76 "\"fix\", rclcpp::QoS{1},"
+        qos: { depth: 1 }
+      autoware_orientation:
+        # [AWF-SEN-004] autoware_core@1.10.0:sensing/autoware_gnss_poser/src/gnss_poser_node.cpp:L80 "\"autoware_orientation\", rclcpp::QoS{1},"
+        qos: { depth: 1 }
+        # [AWF-SEN-004] the orientation callback stores the message for the next fix
+        sampled: true
+        buffer: latest
+      map_projector_info:
+        # [AWF-SEN-004] autoware_core@1.10.0:sensing/autoware_gnss_poser/src/gnss_poser_node.cpp:L64 "\"/map/map_projector_info\", rclcpp::QoS{1}.transient_local(),"
+        qos: { durability: transient_local, depth: 1 }
+        # [AWF-SEN-004] the projection is stored once and read by every fix
+        sampled: true
+        buffer: latest
+    pub:
+      gnss_pose:
+        # [AWF-SEN-004] autoware_core@1.10.0:sensing/autoware_gnss_poser/src/gnss_poser_node.cpp:L83 "(\"gnss_pose\", rclcpp::QoS{1});"
+        qos: { depth: 1 }
+      gnss_pose_cov:
+        # [AWF-SEN-004] autoware_core@1.10.0:sensing/autoware_gnss_poser/src/gnss_poser_node.cpp:L85 "\"gnss_pose_cov\", rclcpp::QoS{1});"
+        qos: { depth: 1 }
+      gnss_fixed:
+        # [AWF-SEN-004] autoware_core@1.10.0:sensing/autoware_gnss_poser/src/gnss_poser_node.cpp:L87 "(\"gnss_fixed\", rclcpp::QoS{1});"
+        qos: { depth: 1 }
+    paths:
+      on_fix:
+        trigger: { input: [fix] }
+        output: [gnss_pose, gnss_pose_cov, gnss_fixed]
+
+topics:
+  /sensing/gnss/ublox/nav_sat_fix:
+    type: sensor_msgs/msg/NavSatFix
+    sub: [gnss_poser/fix]
+  /autoware_orientation:
+    type: autoware_sensing_msgs/msg/GnssInsOrientationStamped
+    sub: [gnss_poser/autoware_orientation]
+    external: pub
+  /map/map_projector_info:
+    type: autoware_map_msgs/msg/MapProjectorInfo
+    sub: [gnss_poser/map_projector_info]
+  /sensing/gnss/pose:
+    type: geometry_msgs/msg/PoseStamped
+    pub: [gnss_poser/gnss_pose]
+    external: sub
+  /sensing/gnss/pose_with_covariance:
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    pub: [gnss_poser/gnss_pose_cov]
+  /sensing/gnss/fixed:
+    type: autoware_internal_debug_msgs/msg/BoolStamped
+    pub: [gnss_poser/gnss_fixed]
+    external: sub

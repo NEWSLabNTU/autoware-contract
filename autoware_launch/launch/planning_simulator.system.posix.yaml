@@ -1,55 +1,56 @@
-# User overlay platform file for the ROOT scope of planning_simulator.launch.xml
-# (vocabulary-v2 / chain-aware scheduling — see the play_launch repo's
-# rt-config-v2-design.md and chain-aware-mapper-design.md). Path matches the
-# contract overlay layout: <pkg>/launch/<stem>.system.<target>.yaml, same
-# <stem> as autoware_launch/launch/planning_simulator.contract.yaml.
-#
-# This repo ships no provider sidecar platform files (Autoware packages ship
-# no sched config today, same as contracts — see README "Quick Start"), so
-# this overlay is the only posix platform file on the resolution chain; it
-# wins via the overlay channel when invoked with
-# `--contracts <this repo> --target posix`.
-#
-# mapper: chain_aware — the contracts in this repo now declare explicit path
-# triggers and end-to-end `chains:` (planning_to_trajectory,
-# control_to_actuation, planning_to_actuation — see
-# planning_simulator.contract.yaml), so chain-aware scheduling is the right
-# model: it segments each chain at clock boundaries, ranks event segments
-# drain-toward-sink, and orders chains by criticality then controllable slack.
-# Nodes not on any chain fall back to criticality-bucketed rate/deadline
-# monotonic; nodes with no timing facts land on SCHED_OTHER (reported as
-# `default (no timing facts)` by --explain). Switch `mapper: rate_monotonic`
-# here for the simpler flat per-node rate ordering if chains are not wanted.
+# Platform file for autoware_launch/launch/planning_simulator.launch.xml on Linux
+# (posix). Platform files are found per launch-file stem, so the simulator tree
+# needs its own copy; keep it identical to autoware.system.posix.yaml except for
+# nodes the simulator does not launch.
+# Contract-independent realization: how this target schedules the contracts and
+# which mechanism detects each fault reaction the contracts declare.
+# Provenance tags: docs/provenance.md; register: docs/requirements/platform.md.
 target: posix
-mapper: chain_aware
+
+# [GAP-PLT-001] derive priorities from the declared event chains, not by hand
+priority_assignment: chain_aware
+
+reservations: off
 
 resources:
-  # Priority band widened at the bottom (5, not the rt_workspace demo's 10)
-  # because Autoware's derived rate/chain spread is wide (10 Hz planning
-  # nodes up to 100 Hz-class sensor/perception nodes) and 119 entities is
-  # enough ranked competition that a narrow band forces many nodes onto the
-  # same priority. isolated_cpus intentionally omitted: this is a generic
-  # developer-machine platform file, not pinned to a specific core layout
-  # (contrast the rt_workspace demo's `isolated_cpus: [0]`) — a real
-  # vehicle-computer deployment would add it back.
-  rt_priority_band: { min: 5, max: 45 }
+  # [GAP-PLT-002] below PREEMPT_RT's threaded-IRQ default (50) so the NIC/CAN
+  #   interrupt threads that deliver every input are never starved
+  rt_priority_band: { min: 10, max: 45 }
+  # [GAP-PLT-003] Linux default /proc/sys/kernel/sched_rr_timeslice_ms; stated so
+  #   equal-rank nodes share by SCHED_RR instead of FIFO starvation
+  rr_timeslice: 100ms
+  # [REC-PLT-001] isolated_cpus deliberately unset: the core layout belongs to the
+  #   vehicle computer; a deployment adds it (and pins the control/MRM chain) in its
+  #   own platform file
+  # [REC-PLT-002] launch with --container-mode isolated so composables in
+  #   /control/control_container can be scheduled per node
 
-overrides:
-  # Control-loop nodes on the actuation path, confirmed against a real
-  # `play_launch dump`'s load_node FQNs (namespace=/control/
-  # trajectory_follower, node_name=controller_node_exe; namespace=/control,
-  # node_name=vehicle_cmd_gate). Both are `criticality: high` in their own
-  # contracts (control.contract.yaml) — which chain_aware DOES consume for
-  # chain ordering — but these explicit pins additionally guarantee their
-  # absolute band position and always win downstream of the mapper.
-
-  # Trajectory-tracking controller (~33 Hz control_cmd timer). Pinned rather
-  # than left to the derived rank so it can never tie with or rank below
-  # sensor-side nodes whose deadlines are far looser in practice.
-  /control/trajectory_follower/controller_node_exe: { priority: 40 }
-
-  # Vehicle command gate — last node before the vehicle interface; arbitrates
-  # auto/external/emergency control commands. Pinned one below the controller:
-  # it must run above everything derived, but it is a fast pass-through
-  # arbiter, not the control-law computation itself.
-  /control/vehicle_cmd_gate: { priority: 39 }
+realization:
+  nodes:
+    /system/mrm_handler:
+      fault_reaction:
+        # [AWF-SYS-002] the handler's own timer compares the last availability stamp
+        operation_mode_availability: { mechanism: application }
+    /control/vehicle_cmd_gate:
+      fault_reaction:
+        # [AWF-CTL-019] heartbeat check in the gate's 10 Hz timer
+        mrm_state: { mechanism: application }
+        # [GAP-CTL-007] DDS deadline / liveliness on the controller command
+        #   (ENABLE_AGNOCAST off: Agnocast has no deadline QoS)
+        auto_control_cmd: { mechanism: qos }
+        # [GAP-CTL-010] age check the gate must add for the external command
+        external_control_cmd: { mechanism: application }
+    /control/trajectory_follower/controller_node_exe:
+      fault_reaction:
+        # [GAP-CTL-004] odometry age check the controller must add
+        current_odometry: { mechanism: application }
+    /control/autonomous_emergency_braking:
+      fault_reaction:
+        # [GAP-CTL-015] input freshness check AEB must add
+        pointcloud: { mechanism: application }
+        # [GAP-CTL-015]
+        velocity: { mechanism: application }
+    /control/control_validator:
+      fault_reaction:
+        # [AWF-CTL-029] the validator's latency check reports through diagnostics
+        control_cmd: { mechanism: diagnostics }

@@ -1,0 +1,44 @@
+# Contract for autoware_control_launch/launch/control.launch.xml (scope ns: root; the
+# control group pushes /control). Its nodes are contracted beside the child launch
+# files: trajectory_follower, command_gate, external_command, control_checker and
+# autoware_control_evaluator's control_evaluator. Processes: /control/control_container
+# (component_container_mt: controller_node_exe, vehicle_cmd_gate and
+# autoware_operation_mode_transition_manager run on the threads of one multi-threaded
+# executor, each node's callbacks serialize in its default callback group);
+# /control/control_check_container is empty at the default arguments; every other
+# control node is its own process with a single-threaded executor.
+# This file states the subsystem's end-to-end bounds and its independence requirement.
+# Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
+rlm: ">=0.3.45"
+
+event_chains:
+  # [GAP-CTL-017] a sampled hop (30ms) + controller (7ms) + gate (2ms) + two local
+  #   transports: unmodelled extra delay is tracking error the MPC/PID delay models omit
+  trajectory_to_command:
+    trigger: { input: [/planning/trajectory] }
+    output: [/control/command/control_cmd]
+    max_latency: { duration: 40ms, source: requirement }
+  # [GAP-CTL-017]
+  odometry_to_command:
+    trigger: { input: [/localization/kinematic_state] }
+    output: [/control/command/control_cmd]
+    max_latency: { duration: 40ms, source: requirement }
+    # [REC-CTL-002] beyond the 30ms sampling spread the delay should vary by at most
+    #   the compute share: the MPC compensates a fixed delay in whole control periods
+    max_jitter: { duration: 35ms, source: requirement }
+
+# [REC-CTL-001] the emergency-braking and collision monitors must not share a process
+#   with the controller and gate they guard (autoware_universe issue #5633)
+independence:
+  - of:
+      - /control/trajectory_follower/controller_node_exe
+      - /control/autonomous_emergency_braking
+      - /control/collision_detector
+    coupling_factors: [process]
+  # [REC-CTL-001]
+  - of:
+      - /control/vehicle_cmd_gate
+      - /control/autonomous_emergency_braking
+      - /control/collision_detector
+    coupling_factors: [process]
+

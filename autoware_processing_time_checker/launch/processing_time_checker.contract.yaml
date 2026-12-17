@@ -1,25 +1,36 @@
-# autoware_processing_time_checker/processing_time_checker.launch.xml
-# Namespace: /system
+# processing_time_checker — collects processing_time_ms from ~55 nodes into metrics.
+# Scope: autoware_processing_time_checker/launch/processing_time_checker.launch.xml under /system.
+# Register: docs/requirements/system.md.
 #
-# Aggregates processing-time messages from monitored nodes and publishes a diagnostic.
-version: 1
+# It subscribes the topics named by processing_time_topic_name_list
+# (autoware_launch@0.53.0:autoware_launch/config/system/processing_time_checker/processing_time_checker.param.yaml:L17-L72), one
+# depth-1 callback each that only stores the value (autoware_universe@0.53.2:system/autoware_processing_time_checker/src/processing_time_checker.cpp:L86-L93).
+# Those debug topics are not declared by the publishing subsystems' contracts,
+# so they are not wired here; it has no thresholds and no diagnostics, so
+# nothing reacts to a slow node ([GAP-SYS-018]).
+rlm: ">=0.3.45"
 
 nodes:
   processing_time_checker:
-    sub:
-      processing_times:
-        state: true
+    params:
+      update_rate: { type: double }
+      output_metrics: { type: bool }
+      processing_time_topic_name_list: { type: string_array }
+    # [REC-SYS-001] informational node no hazard reaches: schedule it below the MRM chain
+    criticality: low
     pub:
-      diagnostic: {}
+      # [AWF-SYS-029] autoware_universe@0.53.2:system/autoware_processing_time_checker/src/processing_time_checker.cpp:L97 "metrics_pub_ = create_publisher<MetricArrayMsg>(\"~/metrics\", 1);"
+      metrics: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    paths:
+      on_timer:
+        # [AWF-SYS-029] autoware_launch@0.53.0:autoware_launch/config/system/processing_time_checker/processing_time_checker.param.yaml:L16 "update_rate: 10.0"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [metrics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 10ms
 
 topics:
-  # The set of processing-time topics aggregated is configured per invocation
-  # via launch args; the actual ROS names vary. The `processing_times`
-  # endpoint above is the contract — per-invocation wiring is validated at
-  # runtime by the processing_time_checker itself. No placeholder topic entry
-  # here.
-
-  # absolute — global diagnostics aggregation channel
-  /diagnostics:
-    type: diagnostic_msgs/msg/DiagnosticArray
-    pub: [processing_time_checker/diagnostic]
+  processing_time_checker/metrics:
+    type: tier4_metric_msgs/msg/MetricArray
+    pub: [processing_time_checker/metrics]
+    external: sub

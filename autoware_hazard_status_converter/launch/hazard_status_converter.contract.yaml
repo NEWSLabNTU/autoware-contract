@@ -1,57 +1,46 @@
-# autoware_hazard_status_converter/hazard_status_converter.launch.xml
-# Namespace: /system
+# hazard_status_converter — converts the diagnostic graph into the legacy HazardStatus.
+# Scope: autoware_hazard_status_converter/launch/hazard_status_converter.launch.xml under /system.
+# Register: docs/requirements/system.md.
 #
-# Sources:
-#   source: autoware_universe/system/autoware_hazard_status_converter/src/converter.cpp
-version: 1
+# Informational in 2.1.0: no node of the default launch subscribes
+# /system/emergency/hazard_status (mrm_handler reads the operation-mode
+# availability instead). The node subscribes the absolute graph topics
+# (autoware_universe@0.53.2:system/autoware_diagnostic_graph_utils/src/lib/subscription.cpp:L38-L43), so the launch file's
+# ~/diagnostics_graph remap has no effect.
+rlm: ">=0.3.45"
 
 nodes:
   hazard_status_converter:
+    params:
+      include_latent_fault_in_emergency: { type: bool }
+      use_external_emergency_holding: { type: bool }
+    # [REC-SYS-001] informational node no hazard reaches: schedule it below the MRM chain
+    criticality: low
     sub:
-      # DiagGraphSubscription internally creates two subscriptions:
-      #   /diagnostics_graph/struct (DiagGraphStruct)  and
-      #   /diagnostics_graph/status (DiagGraphStatus)
-      # Source: src/universe/autoware_universe/system/autoware_diagnostic_graph_utils/src/lib/subscription.cpp:38-42
-      # The ~/diagnostics_graph remap in hazard_status_converter.launch.xml is dead code — the
-      # subscriptions use absolute names internally and ignore the per-node remap.
-      diagnostic_graph_struct:
-        state: true
-      diagnostic_graph_status:
-        state: true
-      emergency_holding:                        # ~/input/emergency_holding — polling subscriber
-        state: true
+      # [AWF-SYS-026] autoware_universe@0.53.2:system/autoware_diagnostic_graph_utils/src/lib/subscription.cpp:L35 "const auto qos_struct = rclcpp::QoS(1).transient_local();"
+      #   the structure arrives once (transient_local) and is cached for the status callbacks
+      graph_struct: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-SYS-026] autoware_universe@0.53.2:system/autoware_hazard_status_converter/src/converter.cpp:L43 "sub_graph_.subscribe(*this, 1);"
+      graph_status: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
     pub:
-      hazard_status: {}                         # ~/hazard_status — QoS(1)
+      # [AWF-SYS-026] autoware_universe@0.53.2:system/autoware_hazard_status_converter/src/converter.cpp:L40 "pub_hazard_ = create_publisher<HazardStatusStamped>(\"~/hazard_status\", rclcpp::QoS(1));"
+      hazard_status: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    paths:
+      # [AWF-SYS-026] autoware_universe@0.53.2:system/autoware_hazard_status_converter/src/converter.cpp:L42 "sub_graph_.register_update_callback(std::bind(&Converter::on_update, this, _1));"
+      convert:
+        trigger: { input: [graph_status] }
+        output: [hazard_status]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 5ms
 
 topics:
-  # absolute — published by aggregator_node (remap: ~/struct → /diagnostics_graph/struct)
   /diagnostics_graph/struct:
     type: tier4_system_msgs/msg/DiagGraphStruct
-    sub: [hazard_status_converter/diagnostic_graph_struct]
-    qos:
-      reliability: reliable
-      durability: transient_local
-      depth: 1
-
-  # absolute — published by aggregator_node (remap: ~/status → /diagnostics_graph/status)
+    sub: [hazard_status_converter/graph_struct]
   /diagnostics_graph/status:
     type: tier4_system_msgs/msg/DiagGraphStatus
-    sub: [hazard_status_converter/diagnostic_graph_status]
-
-  # relative → /system/emergency_holding (publisher: mrm_handler — see autoware_mrm_handler/mrm_handler.yaml)
-  # Source: src/universe/autoware_universe/system/autoware_hazard_status_converter/src/converter.hpp:45
-  emergency_holding:
-    type: tier4_system_msgs/msg/EmergencyHoldingState
-    sub: [hazard_status_converter/emergency_holding]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
-
-  # relative → /system/hazard_status
-  # Source: autoware_universe/system/autoware_hazard_status_converter/src/converter.cpp
-  hazard_status:
+    sub: [hazard_status_converter/graph_status]
+  /system/emergency/hazard_status:
     type: autoware_system_msgs/msg/HazardStatusStamped
     pub: [hazard_status_converter/hazard_status]
-    qos:
-      reliability: reliable
-      depth: 1
+    external: sub

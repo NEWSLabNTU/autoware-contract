@@ -1,41 +1,46 @@
-# autoware_twist2accel/twist2accel.launch.xml
-# Namespace: /localization/pose_twist_fusion_filter
+# Contract: autoware_twist2accel/launch/twist2accel.launch.xml
+# Scope namespace: /localization/pose_twist_fusion_filter.
 #
-# Differentiates twist to derive linear acceleration. Subscribes to
-# /localization/kinematic_state and /localization/twist_with_covariance,
-# publishes /localization/acceleration.
-#
-# Sources:
-#   source: autoware.universe/localization/autoware_twist2accel/src/twist2accel.cpp
-#
-# NOT exercised by planning_simulator (simple_planning_simulator
-# publishes /localization/acceleration directly). Authored for
-# production-Autoware contract completeness.
-version: 1
+# twist2accel differentiates the localization twist into /localization/acceleration.
+# With use_odom: true (the 2.1.0 config) only the odometry input produces
+# output; the twist callback returns at once.
+# Node key: the launch file does not name the node (ROS name: twist2accel).
+# Register: docs/requirements/localization.md.
+rlm: ">=0.3.45"
 
 nodes:
-  twist2accel:
+  autoware_twist2accel_node:
     sub:
-      odom:                                     # ~/input/odom ← /localization/kinematic_state
-        state: true
-      twist_with_covariance:                    # ~/input/twist ← /localization/twist_with_covariance
-        state: true
+      odom:
+        # [AWF-LOC-021] autoware_core@1.10.0:localization/autoware_twist2accel/src/twist2accel.cpp:L31 "\"input/odom\", 1, std::bind(&Twist2Accel::callback_odometry, this, _1));"
+        qos: { depth: 1 }
+        # [AWF-LOC-001] autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/components/localization/index.md:L207 "50 Hz or more"
+        #   (acceleration output; one output per odometry input, so the input must keep 50 Hz)
+        min_rate: 50Hz
+      twist:
+        # [AWF-LOC-021] autoware_core@1.10.0:localization/autoware_twist2accel/src/twist2accel.cpp:L33 "\"input/twist\", 1, std::bind(&Twist2Accel::callback_twist_with_covariance, this, _1));"
+        qos: { depth: 1 }
+        # [AWF-LOC-021] autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/twist2accel.param.yaml:L16 "use_odom: true"
+        #   (the callback returns at once; the input produces nothing)
+        sampled: true
     pub:
-      acceleration:                             # ~/output/accel → /localization/acceleration
-        min_rate_hz: 50
+      accel:
+        # [AWF-LOC-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/localization.hpp:L58-L61 "static constexpr size_t depth = 1;"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      from_odom:
+        trigger: { input: [odom] }
+        output: [accel]
+        # [GAP-LOC-011] hop budget of the localization chains (GAP-LOC-007)
+        max_latency: { duration: 1ms, source: allocated }
 
 topics:
   /localization/kinematic_state:
     type: nav_msgs/msg/Odometry
-    sub: [twist2accel/odom]
-    qos: { reliability: reliable, depth: 1 }
-  /localization/twist_with_covariance:
+    sub: [autoware_twist2accel_node/odom]
+  /localization/twist_estimator/twist_with_covariance:
     type: geometry_msgs/msg/TwistWithCovarianceStamped
-    sub: [twist2accel/twist_with_covariance]
-    qos: { reliability: reliable, depth: 1 }
-
+    sub: [autoware_twist2accel_node/twist]
   /localization/acceleration:
     type: geometry_msgs/msg/AccelWithCovarianceStamped
-    pub: [twist2accel/acceleration]
-    rate_hz: 50
-    qos: { reliability: reliable, depth: 1 }
+    pub: [autoware_twist2accel_node/accel]

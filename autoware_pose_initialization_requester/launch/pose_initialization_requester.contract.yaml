@@ -1,0 +1,36 @@
+# Contract: autoware_pose_initialization_requester/launch/pose_initialization_requester.launch.xml
+# Scope namespace: /localization/util (launched only when gnss_enabled).
+#
+# Once a second, while localization is UNINITIALIZED, requests an automatic
+# (GNSS) initialization. The call blocks without a timeout.
+# Node key: the launch file does not name the node (ROS name: pose_initialization_requester).
+# Register: docs/requirements/localization.md.
+rlm: ">=0.3.45"
+
+nodes:
+  autoware_pose_initialization_requester_node:
+    sub:
+      state:
+        # [AWF-LOC-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/localization.hpp:L41-L43 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [AWF-LOC-027] the callback stores the state; the timer reads it
+        sampled: true
+        buffer: latest
+    cli:
+      # [AWF-LOC-027] autoware_universe@0.53.2:localization/autoware_pose_initialization_requester/src/pose_initialization_requester.cpp:L45 "cli_initialize_->call(req);  // GNSS is used if pose is empty."
+      initialize: { call: blocking }
+    paths:
+      request:
+        # [AWF-LOC-027] autoware_universe@0.53.2:localization/autoware_pose_initialization_requester/src/pose_initialization_requester.cpp:L31 "const auto period = rclcpp::Rate(1.0).period();"
+        trigger: { timer: { rate: 1Hz } }
+        output: [initialize]
+
+topics:
+  /localization/initialization_state:
+    type: autoware_adapi_v1_msgs/msg/LocalizationInitializationState
+    sub: [autoware_pose_initialization_requester_node/state]
+
+services:
+  /localization/initialize:
+    type: autoware_localization_msgs/srv/InitializeLocalization
+    client: [autoware_pose_initialization_requester_node/initialize]

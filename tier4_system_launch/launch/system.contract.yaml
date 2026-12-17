@@ -1,54 +1,180 @@
-# tier4_system_launch/system.launch.xml
-# Namespace: /system
+# Safety layer of Autoware 2.1.0 (autoware_launch 0.53.0, autoware_universe 0.53.2):
+# the MRM ladder of the diagnostic graph as capabilities, modes and hazards.
+# Scope: tier4_system_launch/launch/system.launch.xml (namespace /system), whose
+# leaf contracts declare the nodes: mrm_handler, the two MRM operators, the
+# aggregator/converter, the topic monitors (component_state_monitor), the checkers.
+# Register: docs/requirements/system.md (AWF-SYS / GAP-SYS / REC-SYS).
 #
-# System health monitoring, MRM (Minimal Risk Maneuver) handling,
-# and diagnostic aggregation. This is the parent scope that wires
-# MRM handler (client) to MRM operators (servers).
+# How the diagnostic graph maps onto rlm:
+#   graph mode unit (autoware-main.yaml)   -> mode here
+#   /autoware/modes/autonomous  L32-L42    -> autonomous
+#   /autoware/modes/comfortable_stop L55-L64 -> comfortable_stop (graded level)
+#   /autoware/modes/emergency_stop L66-L70 -> emergency_stop (minimal risk condition)
+# The aggregator turns every unit into one boolean of
+# /system/operation_mode/availability; mrm_handler reads that message, so the
+# capabilities are value capabilities of that one topic, lost by value (the
+# graph reports a unit not OK) or by silence (the aggregator or converter dies).
 #
-# Source: /opt/autoware/1.5.0/share/tier4_system_launch/launch/system.launch.xml
-version: 1
+# Every FTTI and integrity below is class 2: Autoware has no HARA. No speed is
+# written here: the FTTIs and the MRM settles are derived from the deployment's
+# own planning parameters (let: below), so a vehicle that drives faster, stops
+# harder or keeps a larger margin re-derives them by its parameter files alone
+# (docs/odd.md). Autoware's sample configuration gives 4.17 m/s and 3.77 s.
+rlm: ">=0.3.45"
+use: { iso26262: "^1", vehicle.braking: "^1", vehicle.stop_ftti: "^0.1" }
 
-args:
-  use_control_command_gate:
-    type: bool
-  launch_system_monitor:
-    type: bool
-  launch_dummy_diag_publisher:
-    type: bool
+# The operating domain, read from the nominal planner the deployment launches.
+let:
+  # [AWF-SYS-037] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/common.param.yaml:L16 "max_vel: 4.17           # max velocity limit [m/s]"
+  odd_speed: $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner max_vel) m/s
+  # [AWF-SYS-038] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/obstacle_stop.param.yaml:L9 "stop_margin : 5.0 # longitudinal margin to obstacle [m]"
+  stop_margin: $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner obstacle_stop.stop_planning.stop_margin) m
+  # [AWF-SYS-037] same file, normal.min_acc (written negative; the extension takes a magnitude)
+  nominal_decel: 0 m/s^2 - $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner normal.min_acc) m/s^2
+  # [AWF-SYS-037] same file, normal.min_jerk
+  nominal_jerk: 0 m/s^3 - $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner normal.min_jerk) m/s^3
 
-includes:
-  # --- Always present ---
-  duplicated_node_checker:
-    manifest: autoware_duplicated_node_checker/duplicated_node_checker.yaml
-  processing_time_checker:
-    manifest: autoware_processing_time_checker/processing_time_checker.yaml
-  pipeline_latency_monitor:
-    manifest: autoware_pipeline_latency_monitor/pipeline_latency_monitor.yaml
-  service_log_checker:
-    manifest: autoware_component_interface_tools/service_log_checker.yaml
-  component_state_monitor:
-    manifest: autoware_component_state_monitor/component_state_monitor.yaml
-  mrm_emergency_stop_operator:
-    manifest: autoware_mrm_emergency_stop_operator/mrm_emergency_stop_operator.yaml
-  aggregator:
-    manifest: autoware_diagnostic_graph_aggregator/aggregator.yaml
-  hazard_status_converter:
-    manifest: autoware_hazard_status_converter/hazard_status_converter.yaml
+capabilities:
+  # [AWF-SYS-021] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/src/node/command_mode_mapping.cpp:L60 "item.available = unit->level() == DiagnosticStatus::OK;"
+  autonomous_available:
+    of: [/system/operation_mode/availability]
+    when: { field: autonomous, equals: false }
+  # [AWF-SYS-021] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/src/node/command_mode_mapping.cpp:L60 "item.available = unit->level() == DiagnosticStatus::OK;"
+  comfortable_stop_available:
+    of: [/system/operation_mode/availability]
+    when: { field: comfortable_stop, equals: false }
 
-  # --- Conditional: unless use_control_command_gate ---
-  mrm_comfortable_stop_operator:
-    unless: $(var use_control_command_gate)
-    manifest: autoware_mrm_comfortable_stop_operator/mrm_comfortable_stop_operator.yaml
-  mrm_handler:
-    unless: $(var use_control_command_gate)
-    manifest: autoware_mrm_handler/mrm_handler.yaml
+modes:
+  autonomous:
+    # [AWF-SYS-034] autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/ad-api/features/fail-safe.md:L79-L80 "the autonomous, local, remote, and stop modes become unavailable, and Autoware starts the MRM."
+    description: autonomous driving; the graph unit requires map, localization, planning, perception, control, vehicle, system and no DELEGATE MRM request
+    # [AWF-SYS-022] autoware_launch@0.53.0:autoware_launch/config/system/diagnostics/autoware-main.yaml:L32-L42 "- path: /autoware/modes/autonomous"
+    #   the autonomous unit is the comfortable_stop unit (L55-L64) plus /adapi/mrm_request/delegate,
+    #   so autonomous availability implies comfortable_stop availability
+    requires: [autonomous_available, comfortable_stop_available]
+    # [AWF-SYS-005] autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/ad-api/features/fail-safe.md:L52 "it switches from a comfortable stop to an emergency stop, but not the other way around."
+    # [AWF-SYS-004] autoware_launch@0.53.0:autoware_launch/config/system/mrm_handler/mrm_handler.param.yaml:L26 "use_comfortable_stop: true # {OVERRIDE}"
+    fallback: [comfortable_stop, emergency_stop]
+  comfortable_stop:
+    # [AWF-SYS-006] autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/ad-api/features/fail-safe.md:L63 "The vehicle will stop quickly with a comfortable deceleration."
+    description: MRM comfortable stop, a zero velocity limit with -1.0 m/s^2 and 0.3 m/s^3 handed to planning
+    requires: [comfortable_stop_available]
+    reaction: system.comfortable_stop
+    # [GAP-SYS-011] while comfortable stop is active the selected velocity limit (the
+    #   external_velocity_limit_selector's output, the arbiter of the candidates) must be 0;
+    #   AWF-SYS-008 publishes max_velocity = 0 on the candidates
+    commands:
+      /planning/scenario_planning/max_velocity:
+        - { field: max_velocity, equals: 0 }
+  emergency_stop:
+    # [AWF-SYS-010] autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/ad-api/features/fail-safe.md:L18 "The fail-safe module selects the behavior of MRM according to the abnormality and switches the gate output to that command."
+    # [AWF-SYS-006] autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/ad-api/features/fail-safe.md:L62 "The vehicle will stop immediately with as much deceleration as possible."
+    description: MRM emergency stop at the gate (minimal risk condition)
+    # [GAP-SYS-012] the graph's unit requires vehicle and system (autoware_launch@0.53.0:autoware_launch/config/system/diagnostics/autoware-main.yaml:L66-L70), but mrm_handler
+    #   selects EMERGENCY_STOP even when that unit is not OK (mrm_handler_core.cpp:L487-L490):
+    #   the minimal risk condition is always attempted and requires nothing losable
+    requires: []
+    reaction: system.emergency_stop
+    # [GAP-SYS-010] while the MRC is active the vehicle command must not accelerate; the
+    #   operator ramps from the last nominal acceleration ([REC-SYS-003]), so a positive
+    #   acceleration at MRM entry violates this for up to a_prev / 1.5 m/s^3
+    commands:
+      /control/command/control_cmd:
+        - { field: longitudinal.acceleration, le: 0 }
 
-  # --- Conditional: if launch_system_monitor ---
-  # system_monitor: no manifest (hardware monitoring, not in scope)
+hazards:
+  # [GAP-SYS-003] loss of the fault detector: the ladder must still reach the MRC within the FTTI
+  mrm_supervision_lost:
+    description: the operation-mode availability stream stops (aggregator or converter dead or stalled); no diagnosed fault can start an MRM any more
+    # [GAP-SYS-002] ASIL B: collision with a vulnerable road user at <= 15 km/h (S2), urban
+    #   driving (E4), safety operator on board (C2); ASIL C without an operator (C3)
+    integrity: ASIL_B
+    requirement: { id: GAP-SYS-003, source: "docs/requirements/system.md GAP-SYS-003; detector AWF-SYS-002 (timeout_operation_mode_availability 0.5 s)" }
+    monitors: [/system/operation_mode/availability]
+    on: omission
+    # [GAP-SYS-001] (d_nominal_stop(odd_speed) + stop_margin) / odd_speed, derived by vehicle.stop_ftti (rlm/ beside this file) from the ODD values in let:
+    odd_speed: $(let odd_speed)
+    stop_margin: $(let stop_margin)
+    nominal_decel: $(let nominal_decel)
+    nominal_jerk: $(let nominal_jerk)
+    # [GAP-SYS-008] the speed the MRM settles brake from (vehicle.braking)
+    entry_speed: $(let odd_speed)
+    leaves: autonomous
+  # [GAP-SYS-004] a fault the graph reports must reach the MRC within the FTTI
+  fault_diagnosed:
+    description: a fault diagnosed by the graph (map, localization, planning, perception, control, vehicle or system unit not OK) removes autonomous and comfortable stop
+    # [GAP-SYS-002] same exposure and controllability as mrm_supervision_lost
+    integrity: ASIL_B
+    requirement: { id: GAP-SYS-004, source: "docs/requirements/system.md GAP-SYS-004; AWF-SYS-021/022 (a mode is available only while its unit is OK)" }
+    monitors: [comfortable_stop_available]
+    on: reported
+    when: { field: comfortable_stop, equals: false }
+    # [GAP-SYS-006] worst documented detection inside the graph: topic monitor timeout 1.0 s
+    #   (AWF-SYS-024) + its 100 ms diagnostic period + the aggregator's 100 ms tick (AWF-SYS-018);
+    #   [AWF-SYS-023] a unit whose diag stops goes STALE after its default 1.0 s timeout;
+    #   [REC-SYS-002] shortens it
+    fdti: { duration: 1200ms, source: analysed }
+    # [GAP-SYS-001] derived by vehicle.stop_ftti (rlm/ beside this file) from the ODD values in let:
+    odd_speed: $(let odd_speed)
+    stop_margin: $(let stop_margin)
+    nominal_decel: $(let nominal_decel)
+    nominal_jerk: $(let nominal_jerk)
+    # [GAP-SYS-008] the speed the MRM settles brake from (vehicle.braking)
+    entry_speed: $(let odd_speed)
+    leaves: autonomous
+  # [GAP-SYS-005] loss of the MRM decision node: the gate must stop on its own within the FTTI
+  #   [AWF-SYS-033] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/vehicle_cmd_gate/vehicle_cmd_gate.param.yaml:L17 "system_emergency_heartbeat_timeout: 0.5"
+  mrm_state_lost:
+    description: the MRM state heartbeat from mrm_handler to vehicle_cmd_gate stops (mrm_handler dead or stalled)
+    # [GAP-SYS-002] same exposure and controllability as mrm_supervision_lost
+    integrity: ASIL_B
+    requirement: { id: GAP-SYS-005, source: "docs/requirements/system.md GAP-SYS-005; detector AWF-SYS-033 (system_emergency_heartbeat_timeout 0.5 s at the gate)" }
+    monitors: [/system/fail_safe/mrm_state]
+    on: omission
+    # [GAP-SYS-001] derived by vehicle.stop_ftti (rlm/ beside this file) from the ODD values in let:
+    odd_speed: $(let odd_speed)
+    stop_margin: $(let stop_margin)
+    nominal_decel: $(let nominal_decel)
+    nominal_jerk: $(let nominal_jerk)
+    # [GAP-SYS-008] the speed the MRM settles brake from (vehicle.braking)
+    entry_speed: $(let odd_speed)
+    reaction: system.gate_heartbeat_stop
 
-# Cross-scope service wiring is automatic — clients in mrm_handler.yaml
-# and servers in mrm_*_operator.yaml share /system as scope ns and use
-# matching ROS service names (mrm/comfortable_stop/operate etc.). The
-# checker merges declarations by FQN, so no `services:` block is needed
-# here. The pull_over operator is not in planning_simulator (real-vehicle
-# only) — its dangling-entity warning is an accepted gap.
+event_chains:
+  # Nominal traversal of each level's route (the hazard rows above are derived
+  # separately by the reaction walk).
+  system.emergency_stop:
+    trigger: { input: [/system/operation_mode/availability] }
+    output: [/control/command/control_cmd]
+    # [GAP-SYS-013] 100 ms handler tick + 40 ms decide (GAP-SYS-007) + 33.3 ms operator tick
+    #   + 5 ms operator + 2 ms gate = 180 ms, rounded up
+    max_latency: { duration: 200ms, source: requirement }
+  system.comfortable_stop:
+    trigger: { input: [/system/operation_mode/availability] }
+    output: [/planning/scenario_planning/max_velocity]
+    # [GAP-SYS-013] 100 ms handler tick + 40 ms decide + 5 ms operator + selector callback, rounded up
+    max_latency: { duration: 200ms, source: requirement }
+  system.gate_heartbeat_stop:
+    trigger: { input: [/system/fail_safe/mrm_state] }
+    output: [/control/command/control_cmd]
+    # [GAP-SYS-013] the gate's own stop waits for its next 10 Hz tick (AWF-SYS-033) and is
+    #   published within that timer path's 100 ms deadline: 100 + 100 = 200 ms;
+    #   [REC-SYS-005] it steps to -2.4 m/s^2 where the operator ramps to -2.5 m/s^2
+    max_latency: { duration: 200ms, source: requirement }
+
+# [GAP-SYS-017] the MRM chain must not share a process or container with the
+#   nominal planning and control it replaces (#7288 R3: a monitor must not share a
+#   failure mode with what it monitors)
+independence:
+  - of: [/system/mrm_handler, /system/mrm_emergency_stop_operator, /control/trajectory_follower/controller_node_exe]
+    coupling_factors: [process, container]
+
+topics:
+  /system/operation_mode/availability:
+    type: tier4_system_msgs/msg/OperationModeAvailability
+  /system/fail_safe/mrm_state:
+    type: autoware_adapi_v1_msgs/msg/MrmState
+  /control/command/control_cmd:
+    type: autoware_control_msgs/msg/Control
+  /planning/scenario_planning/max_velocity:
+    type: autoware_internal_planning_msgs/msg/VelocityLimit

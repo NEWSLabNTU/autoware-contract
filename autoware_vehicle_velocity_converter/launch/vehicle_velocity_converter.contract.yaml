@@ -1,0 +1,48 @@
+# Contract: autoware_vehicle_velocity_converter/launch/vehicle_velocity_converter.launch.xml
+# Scope namespace: /sensing (included by sample_sensor_kit_launch sensing.launch.xml).
+#
+# The first Autoware consumer of /vehicle/status/velocity_status: it converts each
+# VelocityReport into a TwistWithCovarianceStamped for gyro_odometer and the pose
+# initializer's stop check, copying the header (stamp and frame_id) unchanged.
+# The requirements on its input are what a real drive-by-wire interface must
+# deliver (the vehicle side is declared in sample_vehicle_launch
+# vehicle_interface.contract.yaml).
+# The copied frame_id must be base_link, or gyro_odometer drops both of its input
+# queues on every attempt [AWF-VEH-010].
+# Node key: the launch file does not name the node (ROS name: vehicle_velocity_converter).
+# Register: docs/requirements/vehicle.md.
+rlm: ">=0.3.45"
+
+nodes:
+  autoware_vehicle_velocity_converter_node:
+    sub:
+      velocity_status:
+        # [AWF-VEH-013] autoware_core@1.10.0:sensing/autoware_vehicle_velocity_converter/src/vehicle_velocity_converter_node.cpp:L29 "\"velocity_status\", rclcpp::QoS{10},"
+        qos: { reliability: reliable, depth: 10 }
+        # [GAP-VEH-002] at least one report per controller period (30 ms); the AWF
+        #   design value of 10 Hz lets the twist used by gyro_odometer/EKF lag 100 ms
+        min_rate: 30Hz
+        # [GAP-VEH-004] at most 2 reports per 20 ms EKF tick: the EKF twist staging queue
+        #   (max_twist_queue_size 2) drops the oldest beyond that
+        arrival_curve: { rate: 100Hz, burst: 2 }
+        # [GAP-VEH-003] report age at receipt; keeps the twist/IMU stamp spread at
+        #   gyro_odometer well inside its 0.2 s pairing window
+        max_age: { duration: 100ms, source: requirement }
+    pub:
+      twist_with_covariance:
+        # [AWF-VEH-013] autoware_core@1.10.0:sensing/autoware_vehicle_velocity_converter/src/vehicle_velocity_converter_node.cpp:L34 "\"twist_with_covariance\", rclcpp::QoS{10});"
+        qos: { depth: 10 }
+    paths:
+      convert:
+        trigger: { input: [velocity_status] }
+        output: [twist_with_covariance]
+        # [GAP-VEH-009] hop budget of the vehicle-twist path into the EKF (GAP-LOC-007)
+        max_latency: { duration: 1ms, source: allocated }
+
+topics:
+  /vehicle/status/velocity_status:
+    type: autoware_vehicle_msgs/msg/VelocityReport
+    sub: [autoware_vehicle_velocity_converter_node/velocity_status]
+  /sensing/vehicle_velocity_converter/twist_with_covariance:
+    type: geometry_msgs/msg/TwistWithCovarianceStamped
+    pub: [autoware_vehicle_velocity_converter_node/twist_with_covariance]

@@ -1,0 +1,64 @@
+# Contract for autoware_control_evaluator/launch/control_evaluator.launch.xml
+# (scope ns /control, included when launch_control_evaluator is true): a QM observer
+# that publishes control metrics. A standalone process (single-threaded executor).
+# Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
+rlm: ">=0.3.45"
+
+nodes:
+  control_evaluator:
+    sub:
+      # [AWF-CTL-035] autoware_universe@0.53.2:evaluator/autoware_control_evaluator/include/autoware/control_evaluator/control_evaluator_node.hpp:L103-L104 "create_polling_subscriber<Odometry>(this, "~/input/odometry");"
+      odometry: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-035] autoware_universe@0.53.2:evaluator/autoware_control_evaluator/include/autoware/control_evaluator/control_evaluator_node.hpp:L107-L108 "create_polling_subscriber<AccelWithCovarianceStamped>(this, "~/input/acceleration");"
+      acceleration: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-035] autoware_universe@0.53.2:evaluator/autoware_control_evaluator/include/autoware/control_evaluator/control_evaluator_node.hpp:L110-L111 "create_polling_subscriber<Trajectory>(this, "~/input/trajectory");"
+      trajectory: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-035] autoware_universe@0.53.2:evaluator/autoware_control_evaluator/include/autoware/control_evaluator/control_evaluator_node.hpp:L116 "this, "~/input/route", rclcpp::QoS{1}.transient_local());"
+      route: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-035] autoware_universe@0.53.2:evaluator/autoware_control_evaluator/include/autoware/control_evaluator/control_evaluator_node.hpp:L121 "this, "~/input/vector_map", rclcpp::QoS{1}.transient_local());"
+      vector_map: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-035] autoware_universe@0.53.2:evaluator/autoware_control_evaluator/include/autoware/control_evaluator/control_evaluator_node.hpp:L124-L125 "create_polling_subscriber<PathWithLaneId>(this, "~/input/behavior_path");"
+      behavior_path: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-035] autoware_universe@0.53.2:evaluator/autoware_control_evaluator/include/autoware/control_evaluator/control_evaluator_node.hpp:L127-L128 "create_polling_subscriber<SteeringReport>(this, "~/input/steering_status");"
+      steering_status: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-035] autoware_universe@0.53.2:evaluator/autoware_control_evaluator/include/autoware/control_evaluator/control_evaluator_node.hpp:L130-L131 "create_polling_subscriber<PredictedObjects>(this, "~/input/objects");"
+      objects: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    pub:
+      metrics: {}
+    paths:
+      evaluate:
+        # [AWF-CTL-034] autoware_universe@0.53.2:evaluator/autoware_control_evaluator/src/control_evaluator_node.cpp:L147 "this, get_clock(), 100ms, std::bind(&ControlEvaluatorNode::onTimer, this));"
+        trigger: { timer: { period: 100ms } }
+        output: [metrics]
+        # [GAP-CTL-020] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [control_evaluator/odometry]
+  /localization/acceleration:
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    sub: [control_evaluator/acceleration]
+  /planning/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [control_evaluator/trajectory]
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [control_evaluator/route]
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [control_evaluator/vector_map]
+  /planning/scenario_planning/lane_driving/behavior_planning/path_with_lane_id:
+    type: autoware_internal_planning_msgs/msg/PathWithLaneId
+    sub: [control_evaluator/behavior_path]
+  /vehicle/status/steering_status:
+    type: autoware_vehicle_msgs/msg/SteeringReport
+    sub: [control_evaluator/steering_status]
+  /perception/object_recognition/objects:
+    type: autoware_perception_msgs/msg/PredictedObjects
+    sub: [control_evaluator/objects]
+  control_evaluator/metrics:
+    type: tier4_metric_msgs/msg/MetricArray
+    pub: [control_evaluator/metrics]
+    external: sub

@@ -1,151 +1,78 @@
-# Autoware Communication Contracts
+# Autoware Contracts
 
-Topic manifest files describing the expected communication graph for
-[Autoware](https://github.com/autowarefoundation/autoware) — topics, services,
-QoS settings, rate constraints, and timing budgets per launch file.
+Deployable real-time contracts for [Autoware](https://github.com/autowarefoundation/autoware)
+**2.1.0**: what every launch scope communicates, at what quality, what each
+route must achieve in time, and what the system owes when that quality is
+lost.
 
-These contracts enable **static verification** of Autoware's inter-node
-communication without running the system. Errors like QoS mismatches, rate
-hierarchy violations, missing wiring, infeasible drop budgets, and causal
-cycles are caught at authoring time.
+The contracts are written in the
+[ros-launch-manifest](https://github.com/NEWSLabNTU/ros-launch-manifest) (rlm)
+grammar, **v0.3.46**, and are runtime-agnostic. They state no vehicle speed:
+FTTIs and stop settles are derived from the deployment's own parameters
+([docs/odd.md](docs/odd.md)), and the vehicle interface, sensor kit, map and
+platform plug in per deployment ([docs/deployment.md](docs/deployment.md)). Two realizers consume them:
 
-## Quick Start
+| realizer | target | what it does with a contract |
+|---|---|---|
+| [play_launch](https://github.com/NEWSLabNTU/play_launch) | Linux | `check` (static verdict), `launch --enforce-rules` (runtime monitors), scheduling (`SCHED_FIFO`/`SCHED_DEADLINE` per thread), `measure` |
+| [nano-ros](https://github.com/NEWSLabNTU/nano-ros) | RTOS (Zephyr, FreeRTOS, NuttX, ThreadX) | real-time compiler: response-time analysis, monitors and kernel tables for an image |
+
+## Where every requirement comes from
+
+Every value in a contract is tagged with its class (see
+[docs/provenance.md](docs/provenance.md)):
+
+- **`[AWF-…]` — documented by Autoware.** Source, parameter files, launch
+  files, the Autoware documentation or an AWF discussion states it. Carries a
+  citation pinned to the 2.1.0 release ([docs/sources.md](docs/sources.md)).
+- **`[GAP-…]` — missing from AWF, added by us.** Needed for a sound
+  real-time design on a real vehicle; carries the reason.
+- **`[REC-…]` — recommended.** Carries the reason.
+
+Each ID has an entry in the register under
+[docs/requirements/](docs/requirements/). `just lint` fails on an untagged
+value or an unregistered tag.
+
+## Layout
+
+Three files per launch file, found by play_launch's overlay lookup
+(`--contracts .`):
+
+```
+<package>/launch/<stem>.contract.yaml        portable contract (all targets)
+<package>/launch/<stem>.system.<target>.yaml platform file: priorities, CPUs,
+                                             realization, measured facts
+```
+
+`<stem>` is the launch file name without `.launch.xml` / `.launch.py`,
+sub-directories flattened (`command_gate/command_gate.launch.xml` →
+`autoware_control_launch/launch/command_gate.contract.yaml`). Scopes without
+entities need no file.
+
+`rlm/` holds the rlx extensions the contracts `use:` (`vehicle.braking`, a
+copy of rlm's, and `vehicle.stop_ftti`, ours); each contract directory that
+uses one links `rlm -> ../../rlm`, where the checker looks.
+
+## Targets
+
+- **Primary:** `autoware_launch/autoware.launch.xml` with `sample_vehicle` /
+  `sample_sensor_kit` (180 nodes) — the real-vehicle tree.
+- **Also checked:** `planning_simulator.launch.xml`, reusing the same leaf
+  contracts.
 
 ```bash
-# Install play_launch (the checker tool)
-pip install play_launch
-
-# Check contracts against Autoware planning_simulator
-play_launch check --contracts . \
-    autoware_launch planning_simulator.launch.xml
-
-# With launch arguments
-play_launch check --contracts . \
-    autoware_launch planning_simulator.launch.xml \
-    vehicle_model:=sample_vehicle sensor_model:=sample_sensor_kit
+just lint         # provenance
+just check        # autoware.launch.xml
+just check-psim   # planning_simulator.launch.xml
+just explain      # derived scheduling plan
 ```
 
-The checker parses the launch file to build the scope table (which launch file
-includes which, under what namespace), loads manifest files for each scope,
-applies namespace prefixes, and runs 15 static validation rules with
-source-annotated diagnostics.
+## Status
 
-This repository is a **user overlay**: point `--contracts <dir>` at a checkout
-of this repo to supply contracts for packages that ship none of their own.
-play_launch resolves contracts per scope in overlay → provider sidecar
-order: a file in this repo takes precedence over a sidecar the package
-ships, and fills the gap when the package ships none (the common case —
-Autoware packages ship no contracts today).
-
-## Repository Layout
-
-```
-<package_name>/launch/<stem>.contract.yaml
-```
-
-Each manifest corresponds to one Autoware launch file. `<stem>` is the launch
-file name with `.launch.xml` or `.launch.py` stripped. For example:
-
-- `tier4_control_launch/launch/control.contract.yaml` ← `control.launch.xml`
-- `tier4_planning_launch/launch/motion_planning.contract.yaml` ← `motion_planning.launch.xml`
-
-Scopes without entities (pass-through includes, parameter loaders) don't need
-manifest files — they are silently skipped by the checker.
-
-## Manifest Format
-
-Each manifest is a YAML file describing the nodes, topics, services, and
-timing contracts for a single launch file scope. See [docs/format.md](docs/format.md)
-for the full specification.
-
-Quick example:
-
-```yaml
-version: 1
-
-nodes:
-  controller_node_exe:
-    sub:
-      trajectory:                    # /planning/trajectory — QoS(1)
-        min_rate_hz: 10
-      kinematic_state:               # /localization/kinematic_state
-        state: true                  # polled, not causal
-    pub:
-      control_cmd:                   # QoS(1).transient_local()
-        min_rate_hz: 30
-    paths:
-      main:
-        input: trajectory
-        output: [control_cmd]
-        max_latency_ms: 10
-
-topics:
-  control_cmd:
-    type: autoware_control_msgs/msg/Control
-    pub: [controller_node_exe/control_cmd]
-    sub: [control_validator/control_cmd]
-    rate_hz: 30
-    qos:
-      reliability: reliable
-      durability: transient_local
-      depth: 1
-```
-
-## What Gets Checked
-
-The checker runs 15 static validation rules. See the
-[upstream spec](https://github.com/NEWSLabNTU/play_launch/blob/main/src/ros-launch-manifest/docs/launch-manifest.md#static-validation)
-for full descriptions, severities, and example diagnostics.
-
-| Rule | What it catches |
-|------|----------------|
-| **endpoint-unique** | Duplicate endpoint names within a node |
-| **wiring** | Path endpoints not connected by any topic |
-| **qos-compat** | Invalid QoS values |
-| **qos-match** | Publisher/subscriber QoS incompatible per DDS offered ≥ requested rule |
-| **rate-hierarchy** | Publisher rate < topic rate < subscriber rate |
-| **rate-chain** | Output rate unachievable from upstream |
-| **budget-overflow** | Descendant budget exceeds ancestor budget (part > whole) |
-| **scope-budget** | Sum of children exceeds scope budget |
-| **causal-dag** | Cycles in the dataflow graph (`state:` breaks cycles) |
-| **drop-sanity** | Scope drop rate tighter than child topic; delivery rate < subscriber demand |
-| **service-wiring** | Service client with no matching server across tree |
-| **service-type** | Service with no type; server/client not on node |
-| **dangling-entity** | Topic with 0 publishers / service or action with 0 servers across tree |
-| **satisfiability** | Arg combination produces dangling entities or unreachable nodes (Z3) |
-| **consistency** | Same resolved topic/service has conflicting `type:`, `rate_hz:`, or topic-level `qos:` across scopes |
-
-## Autoware Version
-
-Autoware Universe **1.5.0**. Contracts are authored from source code in
-`~/repos/autoware/1.5.0-ws/` and installed binaries in `/opt/autoware/1.5.0/`.
-
-## Coverage
-
-36 manifests covering all launch file scopes with entities in
-`planning_simulator.launch.xml` (119 entities across 48 packages).
-See [docs/status.md](docs/status.md) for per-file status and
-[docs/roadmap/](docs/roadmap/) for upcoming work items.
-
-## Contributing
-
-### Authoring Practices
-
-- **Source traceability**: every requirement must cite its origin in an inline
-  `#` comment — source file path, launch XML remap, QoS constructor call.
-- **Design notes**: issues discovered during authoring go in
-  [docs/notes.md](docs/notes.md) and feed back into the manifest format design.
-
-### Refinement Stages
-
-| Stage | What to add |
-|-------|-------------|
-| Skeleton | Nodes, imports/exports, paths (from launch entity list) |
-| Topics | Actual remapped topic names + message types (from launch XML) |
-| QoS | reliability, durability, depth (from source `create_publisher`/`create_subscription`) |
-| Rates | `min_rate_hz`, `max_rate_hz` (from timers, config params) |
-| Timing | `max_latency_ms`, `max_age_ms` (from CARET measurements or design specs) |
-| Services | `srv:` / `cli:` on nodes + `services:` at scope level |
+One branch per Autoware release: `autoware-2.1.0` (this set) and
+`autoware-1.5.0` (the earlier set, rlm v0.1.9 grammar); its design notes
+are under [docs/archive/1.5.0/](docs/archive/1.5.0/). See
+[docs/roadmap.md](docs/roadmap.md).
 
 ## License
 

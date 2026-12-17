@@ -1,180 +1,181 @@
-# autoware_mrm_handler/mrm_handler.launch.xml
-# Namespace: /system
+# mrm_handler — the decision node of Autoware 2.1.0's minimum-risk-manoeuvre (MRM) ladder.
+# Scope: autoware_mrm_handler/launch/mrm_handler.launch.xml under /system (tier4_system_launch).
+# Register: docs/requirements/system.md (AWF-SYS / GAP-SYS / REC-SYS).
 #
-# Sources:
-#   source: autoware_universe/system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp
-version: 1
+# The code is timer-driven: the availability callback only stores the message
+# (autoware_universe@0.53.2:system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:L89-L93) and every decision is
+# taken in the $(param update_rate) timer (L363-L384): one callback checks the
+# availability timeout, calls the operators (blocking) and publishes. It is
+# written as two timer paths on that one timer, decide (the OperateMrm calls)
+# and publish (the periodic outputs), serialised by concurrency. The
+# availability watchdog names decide as its reaction (a polled reaction, rlm
+# K34): the hop is one tick + jitter + its max_latency (GAP-SYS-007). The split
+# keeps the reaction walk on the calls: a reaction path's every output is a
+# reaction route, and mrm_state/gear_cmd would lead it into the gate's timers.
+# [AWF-SYS-009] MRM starts only under AUTONOMOUS control mode and succeeds at |v| < 0.001 m/s
+#   (mrm_handler_core.cpp:L434-L436 "if (is_control_mode_autonomous) {", L552).
+rlm: ">=0.3.45"
 
 nodes:
-  # Subscribes to MRM behavior statuses, publishes MRM state and vehicle commands
   mrm_handler:
+    params:
+      update_rate: { type: integer }
+      timeout_operation_mode_availability: { type: double }
+      timeout_call_mrm_behavior: { type: double }
+      timeout_cancel_mrm_behavior: { type: double }
+      use_emergency_holding: { type: bool }
+      timeout_emergency_recovery: { type: double }
+      use_parking_after_stopped: { type: bool }
+      use_pull_over: { type: bool }
+      use_comfortable_stop: { type: bool }
+      turning_hazard_on.emergency: { type: bool }
+      turning_indicator_on.emergency: { type: bool }
+    # [AWF-SYS-014] autoware_universe@0.53.2:system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:L84-L86 "timer_ = autoware::agnocast_wrapper::create_timer("
+    #   decide and publish are one timer callback, so they serialise; the OperateMrm
+    #   responses are taken in their own callback groups (L72-L75), not by these paths
+    concurrency:
+      exclusive:
+        - [decide, publish]
     sub:
-      operation_mode_availability:              # ~/input/operation_mode_availability — QoS(1), callback trigger
-        state: true
-      odometry:                                 # ~/input/odometry — polling
-        state: true
-      control_mode:                             # ~/input/control_mode — polling
-        state: true
-      comfortable_stop_status:                  # ~/input/mrm/comfortable_stop/status — polling
-        state: true
-      emergency_stop_status:                    # ~/input/mrm/emergency_stop/status — polling
-        state: true
-      operation_mode_state:                     # ~/input/api/operation_mode/state — polling
-        state: true
-      pull_over_status:                         # ~/input/mrm/pull_over/status — polling
-        state: true
-      gear_input:                               # ~/input/gear — polling
-        state: true
+      operation_mode_availability:
+        # [AWF-SYS-001] autoware_universe@0.53.2:system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:L92-L93 "stamp_operation_mode_availability_ = this->now(); operation_mode_availability_ = msg;"
+        #   the callback only stores the message and its arrival time; the timer reads it
+        sampled: true
+        # [AWF-SYS-011] autoware_universe@0.53.2:system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:L48 "\"~/input/operation_mode_availability\", rclcpp::QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-002] autoware_launch@0.53.0:autoware_launch/config/system/mrm_handler/mrm_handler.param.yaml:L19 "timeout_operation_mode_availability: 0.5"
+        max_age: { duration: 500ms, param: timeout_operation_mode_availability, source: requirement }
+        # [GAP-SYS-007] the timeout is evaluated by the timer (decide): one 100 ms tick (+ jitter,
+        #   0 until measured) + its 40 ms max_latency = 140 ms reaction hop
+        fault_reaction: { on: [omission, late], reaction: decide, within: 140ms }
+      # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"
+      odometry:
+        sampled: true
+        # [GAP-SYS-016] MRM_SUCCEEDED is declared from this cached odometry with no age check
+        #   (mrm_handler_core.cpp:L548-L553); 100 ms = 3 EKF periods at 50 Hz
+        max_age: 100ms
+      # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"
+      control_mode: { sampled: true }
+      # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"
+      pull_over_status: { sampled: true }
+      comfortable_stop_status:
+        # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"
+        sampled: true
+        # [GAP-SYS-016] a dead operator keeps reading AVAILABLE from the cache; 3 periods of its 10 Hz status
+        max_age: 300ms
+      emergency_stop_status:
+        # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"
+        sampled: true
+        # [GAP-SYS-016] a dead operator keeps reading AVAILABLE from the cache; 3 periods of its 30 Hz status
+        max_age: 100ms
+      operation_mode_state:
+        # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"
+        sampled: true
+        # [AWF-SYS-036] autoware_core@1.10.0:common/autoware_agnocast_wrapper/include/autoware/agnocast_wrapper/polling_subscriber.hpp:L260 "const rclcpp::QoS & qos = rclcpp::QoS{1})"
+        # [REC-SYS-004] the publisher is transient_local and on-change only; subscribe transient_local
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"
+      gear: { sampled: true }
     pub:
-      mrm_state: {}                             # ~/output/mrm/state — QoS(1)
-      turn_indicators: {}                       # ~/output/turn_indicators — QoS(1)
-      hazard_lights: {}                         # ~/output/hazard — QoS(1)
-      gear_cmd: {}                              # ~/output/gear — QoS(1)
-      emergency_holding: {}                     # ~/output/emergency_holding → /system/emergency_holding — QoS(1)
-    cli:                                        # service clients — calls MRM operators (safety-critical)
-      pull_over_operate:                        # ~/output/mrm/pull_over/operate — tier4_system_msgs/srv/OperateMrm
-        # safety-critical — no documented response time requirement in Autoware source
-      comfortable_stop_operate:                 # ~/output/mrm/comfortable_stop/operate — tier4_system_msgs/srv/OperateMrm
-        # safety-critical
-      emergency_stop_operate:                   # ~/output/mrm/emergency_stop/operate — tier4_system_msgs/srv/OperateMrm
-        # safety-critical
+      turn_indicators: {}
+      hazard: {}
+      gear_cmd: {}
+      # [AWF-SYS-035] autoware_universe@0.53.2:system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:L59 "create_publisher<autoware_adapi_v1_msgs::msg::MrmState>(\"~/output/mrm/state\", rclcpp::QoS{1});"
+      mrm_state: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      emergency_holding: {}
+    cli:
+      pull_over_operate:
+        call: blocking
+        # [AWF-SYS-003] autoware_launch@0.53.0:autoware_launch/config/system/mrm_handler/mrm_handler.param.yaml:L20 "timeout_call_mrm_behavior: 0.01"
+        timeout: $(param timeout_call_mrm_behavior) s
+        # [AWF-SYS-003] autoware_universe@0.53.2:system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:L229 "if (requestMrmBehavior(MrmState::EMERGENCY_STOP, CALL)) {"
+        on_timeout: { reaction: system.emergency_stop }
+      comfortable_stop_operate:
+        call: blocking
+        # [AWF-SYS-003] autoware_launch@0.53.0:autoware_launch/config/system/mrm_handler/mrm_handler.param.yaml:L20 "timeout_call_mrm_behavior: 0.01"
+        timeout: $(param timeout_call_mrm_behavior) s
+        # [AWF-SYS-003] autoware_universe@0.53.2:system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:L229 "if (requestMrmBehavior(MrmState::EMERGENCY_STOP, CALL)) {"
+        on_timeout: { reaction: system.emergency_stop }
+      emergency_stop_operate:
+        call: blocking
+        # [AWF-SYS-003] autoware_launch@0.53.0:autoware_launch/config/system/mrm_handler/mrm_handler.param.yaml:L20 "timeout_call_mrm_behavior: 0.01"
+        timeout: $(param timeout_call_mrm_behavior) s
+        # [GAP-SYS-015] no on_timeout: the code enters MRM_FAILED and does nothing more (L231-L232)
+    paths:
+      # [AWF-SYS-001] autoware_launch@0.53.0:autoware_launch/config/system/mrm_handler/mrm_handler.param.yaml:L18 "update_rate: 10"
+      #   decide and publish are the two halves of the one onTimer callback (L363-L384), on its one timer
+      # [REC-SYS-006] deciding on the availability callback would remove the tick from the reaction hop
+      decide:
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [emergency_stop_operate, comfortable_stop_operate, pull_over_operate]
+        # [GAP-SYS-007] 3 x 10 ms blocking OperateMrm waits (AWF-SYS-003) + 10 ms work (GAP-SYS-014)
+        max_latency: { duration: 40ms, source: analysed }
+      # [AWF-SYS-013] autoware_universe@0.53.2:system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:L379 "publishMrmState();"
+      publish:
+        # [AWF-SYS-001] autoware_launch@0.53.0:autoware_launch/config/system/mrm_handler/mrm_handler.param.yaml:L18 "update_rate: 10"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [mrm_state, turn_indicators, hazard, gear_cmd, emergency_holding]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 10ms
 
 topics:
-  # absolute — operation_mode_availability published by aggregator's converter (also in /system)
   /system/operation_mode/availability:
-    type: tier4_system_msgs/msg/OperationModeAvailability  # confirmed by Phase 36 runtime enforcement
+    type: tier4_system_msgs/msg/OperationModeAvailability
     sub: [mrm_handler/operation_mode_availability]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
-
-  # absolute — odometry from localization
   /localization/kinematic_state:
     type: nav_msgs/msg/Odometry
     sub: [mrm_handler/odometry]
-
-  # absolute — control mode from vehicle
   /vehicle/status/control_mode:
-    type: autoware_vehicle_msgs/msg/ControlModeReport  # confirmed by Phase 36 runtime enforcement
+    type: autoware_vehicle_msgs/msg/ControlModeReport
     sub: [mrm_handler/control_mode]
-
-  # relative → /system/mrm/comfortable_stop/status (published by mrm_comfortable_stop_operator)
-  mrm/comfortable_stop/status:
-    type: tier4_system_msgs/msg/MrmBehaviorStatus  # declared from upstream msg pkg / cross-leaf consistency
+  # No pull-over manager is launched in 2.1.0 (use_pull_over: false), but the code
+  # always creates this polling subscriber and the client below.
+  /system/mrm/pull_over_manager/status:
+    type: tier4_system_msgs/msg/MrmBehaviorStatus
+    sub: [mrm_handler/pull_over_status]
+    external: pub
+  /system/mrm/comfortable_stop/status:
+    type: tier4_system_msgs/msg/MrmBehaviorStatus
     sub: [mrm_handler/comfortable_stop_status]
-
-  # relative → /system/mrm/emergency_stop/status (published by mrm_emergency_stop_operator)
-  mrm/emergency_stop/status:
-    type: tier4_system_msgs/msg/MrmBehaviorStatus  # declared from upstream msg pkg / cross-leaf consistency
+  /system/mrm/emergency_stop/status:
+    type: tier4_system_msgs/msg/MrmBehaviorStatus
     sub: [mrm_handler/emergency_stop_status]
-
-  # absolute — operation_mode/state from API
-  # publisher: autoware_default_adapi_universe/operation_mode_node — see default_adapi.yaml
-  # Source (spec/QoS): autoware_adapi_specs/include/autoware/adapi_specs/operation_mode.hpp:62-69
   /api/operation_mode/state:
     type: autoware_adapi_v1_msgs/msg/OperationModeState
     sub: [mrm_handler/operation_mode_state]
-    qos:
-      reliability: reliable
-      durability: transient_local
-      depth: 1
-
-  # relative → /system/fail_safe/mrm_state
-  fail_safe/mrm_state:
-    type: autoware_adapi_v1_msgs/msg/MrmState  # confirmed by Phase 36 runtime enforcement
+  /control/command/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    sub: [mrm_handler/gear]
+  /system/emergency/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    pub: [mrm_handler/turn_indicators]
+  /system/emergency/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    pub: [mrm_handler/hazard]
+  /system/emergency/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    pub: [mrm_handler/gear_cmd]
+  /system/fail_safe/mrm_state:
+    type: autoware_adapi_v1_msgs/msg/MrmState
     pub: [mrm_handler/mrm_state]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
-
-  # absolute — /system/emergency_holding (consumed by hazard_status_converter)
-  # remap: ~/output/emergency_holding → /system/emergency_holding (mrm_handler.launch.xml line 38)
-  # Source: src/universe/autoware_universe/system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:59-60
   /system/emergency_holding:
     type: tier4_system_msgs/msg/EmergencyHoldingState
     pub: [mrm_handler/emergency_holding]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
 
-  # relative → /system/turn_indicators_cmd (or vehicle topic)
-  # confirmed by Phase 36 runtime enforcement (pre-remap → /system/mrm_handler/output/turn_indicators)
-  turn_indicators_cmd:
-    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
-    pub: [mrm_handler/turn_indicators]
+services:
+  /system/mrm/pull_over_manager/operate:
+    type: tier4_system_msgs/srv/OperateMrm
+    client: [mrm_handler/pull_over_operate]
+    external: server
+  /system/mrm/comfortable_stop/operate:
+    type: tier4_system_msgs/srv/OperateMrm
+    client: [mrm_handler/comfortable_stop_operate]
+  /system/mrm/emergency_stop/operate:
+    type: tier4_system_msgs/srv/OperateMrm
+    client: [mrm_handler/emergency_stop_operate]
 
-  # relative → /system/hazard_lights_cmd
-  # Source: src/universe/autoware_universe/system/autoware_command_mode_switcher_plugins/src/comfortable_stop.cpp:34
-  # publisher type confirmed: autoware_vehicle_msgs::msg::HazardLightsCommand
-  hazard_lights_cmd:
-    type: autoware_vehicle_msgs/msg/HazardLightsCommand
-    pub: [mrm_handler/hazard_lights]
-
-  # relative → /system/gear_cmd — confirmed by Phase 36 runtime enforcement
-  gear_cmd:
-    type: autoware_vehicle_msgs/msg/GearCommand
-    pub: [mrm_handler/gear_cmd]
-
-  # Pre-remap aliases — Autoware 1.5.0 publishes/subscribes the
-  # unremapped `~/input/*` and `~/output/*` topics under the node's
-  # own namespace (`/system/mrm_handler/...`) alongside any remapped
-  # canonical equivalents. Declared here so the runtime engine can
-  # type-check and namespace-attribute them.
-  /system/mrm_handler/input/api/operation_mode/state:
-    type: autoware_adapi_v1_msgs/msg/OperationModeState
-    sub: [mrm_handler/operation_mode_state]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/mrm_handler/input/control_mode:
-    type: autoware_vehicle_msgs/msg/ControlModeReport
-    sub: [mrm_handler/control_mode]
-    qos: { reliability: reliable, depth: 1 }
-  /system/mrm_handler/input/gear:
-    type: autoware_vehicle_msgs/msg/GearCommand
-    sub: [mrm_handler/gear_input]
-    qos: { reliability: reliable, depth: 1 }
-  /system/mrm_handler/input/mrm/comfortable_stop/status:
-    type: tier4_system_msgs/msg/MrmBehaviorStatus
-    sub: [mrm_handler/comfortable_stop_status]
-    qos: { reliability: reliable, depth: 1 }
-  /system/mrm_handler/input/mrm/emergency_stop/status:
-    type: tier4_system_msgs/msg/MrmBehaviorStatus
-    sub: [mrm_handler/emergency_stop_status]
-    qos: { reliability: reliable, depth: 1 }
-  /system/mrm_handler/input/mrm/pull_over/status:
-    type: tier4_system_msgs/msg/MrmBehaviorStatus
-    sub: [mrm_handler/pull_over_status]
-    qos: { reliability: reliable, depth: 1 }
-  /system/mrm_handler/input/odometry:
-    type: nav_msgs/msg/Odometry
-    sub: [mrm_handler/odometry]
-    qos: { reliability: reliable, depth: 1 }
-  /system/mrm_handler/input/operation_mode_availability:
-    type: tier4_system_msgs/msg/OperationModeAvailability
-    sub: [mrm_handler/operation_mode_availability]
-    qos: { reliability: reliable, depth: 1 }
-  /system/mrm_handler/output/emergency_holding:
-    type: tier4_system_msgs/msg/EmergencyHoldingState
-    pub: [mrm_handler/emergency_holding]
-    qos: { reliability: reliable, depth: 1 }
-  /system/mrm_handler/output/gear:
-    type: autoware_vehicle_msgs/msg/GearCommand
-    pub: [mrm_handler/gear_cmd]
-    qos: { reliability: reliable, depth: 1 }
-  /system/mrm_handler/output/hazard:
-    type: autoware_vehicle_msgs/msg/HazardLightsCommand
-    pub: [mrm_handler/hazard_lights]
-    qos: { reliability: reliable, depth: 1 }
-  /system/mrm_handler/output/mrm/state:
-    type: autoware_adapi_v1_msgs/msg/MrmState
-    pub: [mrm_handler/mrm_state]
-    qos: { reliability: reliable, depth: 1 }
-  /system/mrm_handler/output/turn_indicators:
-    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
-    pub: [mrm_handler/turn_indicators]
-    qos: { reliability: reliable, depth: 1 }
-
-# Service wiring: cli: targets are in other scopes (cross-scope)
-#   pull_over_operate → mrm_pull_over_operator (not in planning_simulator)
-#   comfortable_stop_operate → mrm_comfortable_stop_operator/operate
-#   emergency_stop_operate → mrm_emergency_stop_operator/operate
-# Cross-scope client refs are declared at tier4_system_launch/system.yaml.
+# [GAP-SYS-015] the deviation below keeps the finding visible with its reason
+deviations:
+  - rule: call-unbounded-mrc
+    at: nodes.mrm_handler.cli.emergency_stop_operate
+    reason: "GAP-SYS-015: Autoware 2.1.0 has no fallback when the emergency-stop operator does not answer (MRM_FAILED, mrm_handler_core.cpp:L231-L232); the gate's 0.5 s heartbeat stop covers a dead handler, not a dead operator. Kept visible until the fallback exists."

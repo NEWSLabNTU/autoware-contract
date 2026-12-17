@@ -1,0 +1,26 @@
+# Contract: tier4_vehicle_launch/launch/vehicle.launch.xml
+# Scope namespace: /.
+#
+# Publishes the vehicle + sensor-kit description and the static TF tree every
+# localization node needs (NDT, gyro_odometer, imu_corrector and gnss_poser look
+# up sensor -> base_link). It is not on any run-time path. The vehicle interface
+# itself is included from $(var vehicle_model)_launch: see
+# sample_vehicle_launch/launch/vehicle_interface.contract.yaml for the boundary.
+# Register: docs/requirements/vehicle.md.
+rlm: ">=0.3.45"
+
+nodes:
+  robot_state_publisher:
+    pub:
+      robot_description: {}
+      tf_static: {}
+
+topics:
+  /robot_description:
+    type: std_msgs/msg/String
+    pub: [robot_state_publisher/robot_description]
+    external: sub
+  /tf_static:
+    type: tf2_msgs/msg/TFMessage
+    pub: [robot_state_publisher/tf_static]
+    external: sub

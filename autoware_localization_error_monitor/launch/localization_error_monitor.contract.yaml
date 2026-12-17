@@ -1,0 +1,35 @@
+# Contract: autoware_localization_error_monitor/launch/localization_error_monitor.launch.xml
+# Scope namespace: /localization.
+#
+# Computes the error ellipse of every /localization/kinematic_state message and
+# reports it as the 'ellipse_error_status' diagnostic, which the diagnostic
+# graph uses as /autoware/localization/accuracy.
+# Node key: the launch file does not name the node (ROS name: localization_error_monitor).
+# Register: docs/requirements/localization.md.
+rlm: ">=0.3.45"
+
+nodes:
+  autoware_localization_error_monitor_node:
+    sub:
+      odom:
+        # [AWF-LOC-023] autoware_universe@0.53.2:localization/autoware_localization_error_monitor/src/localization_error_monitor.cpp:L47 "\"input/odom\", 1,"
+        qos: { depth: 1 }
+    pub:
+      ellipse_marker:
+        # [AWF-LOC-023] autoware_universe@0.53.2:localization/autoware_localization_error_monitor/src/localization_error_monitor.cpp:L50-L51 "durable_qos.transient_local();  // option for latching"
+        qos: { durability: transient_local, depth: 1 }
+    paths:
+      monitor:
+        trigger: { input: [odom] }
+        output: [ellipse_marker]
+        # [GAP-LOC-011] the accuracy diagnostic must keep up with the 50 Hz input it judges
+        max_latency: { duration: 2ms, source: allocated }
+
+topics:
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [autoware_localization_error_monitor_node/odom]
+  /localization/debug/ellipse_marker:
+    type: visualization_msgs/msg/Marker
+    pub: [autoware_localization_error_monitor_node/ellipse_marker]
+    external: sub

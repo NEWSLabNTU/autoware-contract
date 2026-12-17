@@ -1,0 +1,87 @@
+# Contract: autoware_ndt_scan_matcher/launch/ndt_scan_matcher.launch.xml
+# Scope namespace: /localization/pose_estimator (via autoware_localization_launch
+# pose_twist_estimator/ndt_scan_matcher.launch.xml, which sets the remaps).
+#
+# NDT is event-driven on the downsampled LiDAR scan: each scan is aligned
+# against the map, starting from the EKF pose interpolated to the scan stamp
+# (buffered, so the EKF pose is a sampled input). A 1 s timer updates the
+# dynamic map through a blocking call to the map loader. The node runs a
+# MultiThreadedExecutor with the scan, the EKF-pose buffer and the map timer
+# in three separate callback groups, so the two paths may overlap.
+# Register: docs/requirements/localization.md.
+rlm: ">=0.3.45"
+
+nodes:
+  ndt_scan_matcher:
+    sub:
+      points_raw:
+        # [AWF-LOC-010] autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/src/ndt_scan_matcher_core.cpp:L104 "\"points_raw\", rclcpp::SensorDataQoS().keep_last(1),"
+        qos: { reliability: best_effort, depth: 1 }
+        # [AWF-LOC-011] autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/ndt_scan_matcher/ndt_scan_matcher.param.yaml:L29 "timeout_sec: 1.0"
+        #   (Autoware raises a WARN beyond it and keeps processing: core ndt_scan_matcher_core.cpp:L421-L434)
+        #   [REC-LOC-003] reject such a scan instead of matching it: the EKF drops the result anyway
+        max_age: $(param sensor_points.timeout_sec) s
+      ekf_pose_with_covariance:
+        # [AWF-LOC-013] autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/src/ndt_scan_matcher_core.cpp:L100 "\"ekf_pose_with_covariance\", 10,"
+        qos: { depth: 10 }
+        # [AWF-LOC-016] autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/src/ndt_scan_matcher_core.cpp:L191 "initial_pose_buffer_ = std::make_unique<SmartPoseBuffer>("
+        #   (the scan callback interpolates the buffered EKF poses to the scan stamp)
+        sampled: true
+        buffer: queue
+    pub:
+      ndt_pose:
+        # [AWF-LOC-013] autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/src/ndt_scan_matcher_core.cpp:L132 "(\"ndt_pose\", 10);"
+        qos: { depth: 10 }
+      ndt_pose_with_covariance:
+        # [AWF-LOC-013] autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/src/ndt_scan_matcher_core.cpp:L135 "\"ndt_pose_with_covariance\", 10);"
+        qos: { depth: 10 }
+    srv:
+      ndt_align_srv: {}
+      trigger_node_srv: {}
+    cli:
+      # [AWF-LOC-014] autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/src/ndt_scan_matcher_core.cpp:L236-L240 "while (status != std::future_status::ready) {"
+      #   The map timer waits for the response with no overall timeout (no 'timeout:' fact).
+      #   [GAP-LOC-008] asks the map loader's server for a max_response instead.
+      pcd_loader_service: { call: blocking }
+    concurrency:
+      # [AWF-LOC-015] autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/CMakeLists.txt:L58 "ROS2_EXECUTOR MultiThreadedExecutor"
+      #   scan (sensor group) and map_update (timer group) are in different callback groups
+      exclusive: []
+    paths:
+      scan:
+        trigger: { input: [points_raw] }
+        output: [ndt_pose, ndt_pose_with_covariance]
+        # [GAP-LOC-002] Autoware's own "cannot match properly" threshold, promoted from a WARN
+        #   to the path bound the LiDAR-to-pose chain is budgeted with
+        # [AWF-LOC-012] autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/ndt_scan_matcher/ndt_scan_matcher.param.yaml:L81 "critical_upper_bound_exe_time_ms: 100.0"
+        max_latency: $(param validation.critical_upper_bound_exe_time_ms) ms
+      map_update:
+        # [AWF-LOC-014] autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/src/ndt_scan_matcher_core.cpp:L93 "constexpr double map_update_dt = 1.0;"
+        trigger: { timer: { period: 1s } }
+        output: [pcd_loader_service]
+
+topics:
+  /localization/util/downsample/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [ndt_scan_matcher/points_raw]
+  /localization/pose_twist_fusion_filter/biased_pose_with_covariance:
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    sub: [ndt_scan_matcher/ekf_pose_with_covariance]
+  /localization/pose_estimator/pose:
+    type: geometry_msgs/msg/PoseStamped
+    pub: [ndt_scan_matcher/ndt_pose]
+    external: sub
+  /localization/pose_estimator/pose_with_covariance:
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    pub: [ndt_scan_matcher/ndt_pose_with_covariance]
+
+services:
+  /localization/pose_estimator/ndt_align_srv:
+    type: autoware_internal_localization_msgs/srv/PoseWithCovarianceStamped
+    server: [ndt_scan_matcher/ndt_align_srv]
+  /localization/pose_estimator/trigger_node:
+    type: std_srvs/srv/SetBool
+    server: [ndt_scan_matcher/trigger_node_srv]
+  /map/get_differential_pointcloud_map:
+    type: autoware_map_msgs/srv/GetDifferentialPointCloudMap
+    client: [ndt_scan_matcher/pcd_loader_service]

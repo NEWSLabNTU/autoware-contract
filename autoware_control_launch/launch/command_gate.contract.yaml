@@ -1,0 +1,471 @@
+# Contract for autoware_control_launch/launch/command_gate/command_gate.launch.xml
+# (scope ns /control): vehicle_cmd_gate (the arbiter of the vehicle command) and the
+# operation mode transition manager, both composable nodes in /control/control_container
+# (a multi-threaded executor: the two nodes run in parallel, each node's callbacks
+# serialize), and the standalone shift decider.
+# Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
+rlm: ">=0.3.46"
+
+let:
+  # [AWF-SYS-037] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/common.param.yaml:L16 "max_vel: 4.17           # max velocity limit [m/s]"
+  #   the ODD speed, read from the nominal planner the deployment launches (docs/odd.md)
+  odd_speed: $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner max_vel) m/s
+  # [AWF-CTL-020] the gate's own emergency deceleration, written negative
+  gate_decel: 0 m/s^2 - $(param vehicle_cmd_gate emergency_acceleration) m/s^2
+
+args:
+  use_control_command_gate: { type: bool }
+  check_external_emergency_heartbeat: { type: bool }
+
+nodes:
+  vehicle_cmd_gate:
+    unless: $(var use_control_command_gate)
+    params:
+      update_rate: { type: double }
+      system_emergency_heartbeat_timeout: { type: double }
+      emergency_acceleration: { type: double }
+    sub:
+      # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L118 ""input/auto/control_cmd", 1, std::bind(&VehicleCmdGate::onAutoCtrlCmd, this, _1));"
+      auto_control_cmd:
+        qos:
+          reliability: reliable
+          durability: volatile
+          depth: 1
+          # [GAP-CTL-007] the gate is purely event-driven on this input: a controller that
+          #   skips cycles makes the gate silent; 3 x ctrl_period = 90ms
+          deadline: 90ms
+          liveliness: manual_by_topic
+          lease_duration: 90ms
+        # [GAP-CTL-007] a silent controller must give an emergency stop, not a held last command
+        fault_reaction: { on: [omission, late], reaction: cmd_watchdog_stop, within: 100ms }
+      # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L122 ""input/external/control_cmd", 1, std::bind(&VehicleCmdGate::onRemoteCtrlCmd, this, _1));"
+      external_control_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-010] the converter's 1.0s timeout is a diagnostic only; a lost operator
+        #   link leaves the vehicle on the last external command
+        max_age: { duration: 1s, source: requirement }
+        # [GAP-CTL-010] the gate itself must stop on a stale external command
+        fault_reaction: { on: [omission, late], reaction: cmd_watchdog_stop, within: 100ms }
+      # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L126 ""input/emergency/control_cmd", 1, std::bind(&VehicleCmdGate::onEmergencyCtrlCmd, this, _1));"
+      emergency_control_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-013] mrm_emergency_stop_operator publishes at update_rate 30 (Hz);
+        #   burst 2 absorbs one late tick
+        arrival_curve: { rate: 30Hz, burst: 2 }
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L114 ""input/mrm_state", 1, std::bind(&VehicleCmdGate::onMrmState, this, _1));"
+      mrm_state:
+        # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L824 "emergency_state_heartbeat_received_time_ = std::make_shared<rclcpp::Time>(this->now());"
+        #   onMrmState only stores the state and its arrival time; onTimer (heartbeat_stop) reads it
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-CTL-019] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/vehicle_cmd_gate/vehicle_cmd_gate.param.yaml:L17 "system_emergency_heartbeat_timeout: 0.5"
+        max_age: { duration: 500ms, param: system_emergency_heartbeat_timeout, source: requirement }
+        # [AWF-CTL-019] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L463-L466 "if (is_emergency_state_heartbeat_timeout_) {"
+        #   the check runs in onTimer: a polled reaction of the timer path heartbeat_stop (rlm K34)
+        fault_reaction:
+          on: [omission]
+          reaction: heartbeat_stop
+          # [GAP-CTL-011] reaction hop: one 100 ms tick (+ jitter, 0 until measured) +
+          #   heartbeat_stop's 100 ms max_latency = 200 ms
+          within: 200ms
+        # [GAP-CTL-013] mrm_handler publishes at update_rate 10 (Hz); burst 2
+        arrival_curve: { rate: 10Hz, burst: 2 }
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L101-L102 ""/localization/kinematic_state", 1, [this](Odometry::SharedPtr msg) { current_kinematics_ = *msg; });"
+      kinematics:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-013] EKF predict_frequency 50.0 (Hz); burst 2
+        arrival_curve: { rate: 50Hz, burst: 2 }
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L104 ""input/acceleration", 1, [this](AccelWithCovarianceStamped::SharedPtr msg) {"
+      acceleration:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-013] derived from odometry at 50 Hz; burst 2
+        arrival_curve: { rate: 50Hz, burst: 2 }
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L108-L109 ""input/steering", 1,"
+      steering:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-006] the limit filter and the stop command use the measured steer
+        max_age: { duration: 300ms, source: requirement }
+        # [GAP-CTL-013] simulator status at 40 Hz is the fastest documented source; burst 2
+        arrival_curve: { rate: 50Hz, burst: 2 }
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L111 ""input/operation_mode", rclcpp::QoS(1).transient_local(),"
+      operation_mode:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L97 ""input/gate_mode", 1, std::bind(&VehicleCmdGate::onGateMode, this, _1));"
+      gate_mode:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L99 ""input/engage", 1, std::bind(&VehicleCmdGate::onEngage, this, _1));"
+      engage:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L94 ""input/external_emergency_stop_heartbeat", 1,"
+      external_emergency_stop_heartbeat:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-CTL-018] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.hpp:L162 "autoware_utils::InterProcessPollingSubscriber<TurnIndicatorsCommand> auto_turn_indicator_cmd_sub_{"
+      auto_turn_indicators_cmd: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-018] (same declaration block, vehicle_cmd_gate.hpp:L162-L189)
+      auto_hazard_lights_cmd: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-018]
+      auto_gear_cmd: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-018]
+      external_turn_indicators_cmd: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-018]
+      external_hazard_lights_cmd: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-018]
+      external_gear_cmd: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-018]
+      emergency_turn_indicators_cmd: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-018]
+      emergency_hazard_lights_cmd: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-018]
+      emergency_gear_cmd: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    pub:
+      # [AWF-CTL-016] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L60-L61 "rclcpp::QoS durable_qos{1}; durable_qos.transient_local();"
+      control_cmd: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-016]
+      vehicle_cmd_emergency: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-016]
+      gear_cmd: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-016]
+      turn_indicators_cmd: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-016]
+      hazard_lights_cmd: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-016]
+      current_gate_mode: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-016]
+      engage_status: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-016]
+      external_emergency: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-016]
+      gate_operation_mode: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-044] autoware_universe@0.53.2:common/autoware_component_interface_specs_universe/include/autoware/component_interface_specs_universe/control.hpp:L64-L66 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      is_paused: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-044]
+      is_start_requested: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-044]
+      is_stopped: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      diagnostics: {}
+    srv:
+      set_engage: {}
+      set_external_emergency: {}
+      external_emergency_stop: {}
+      clear_external_emergency_stop: {}
+      set_pause: {}
+      set_stop: {}
+    # [AWF-CTL-043] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L230-L233 "rclcpp::create_timer(this, get_clock(), period_ns, std::bind(&VehicleCmdGate::onTimer, this));"
+    concurrency:
+      exclusive:
+        - [forward_auto, forward_external, forward_emergency, cmd_watchdog_stop, heartbeat_stop, command_timer, status]
+    paths:
+      # [AWF-CTL-014] autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/list/control-command-control-cmd.md:L72 "publishes each command that it receives on this topic immediately, so this topic has the same rate"
+      forward_auto:
+        trigger: { input: [auto_control_cmd] }
+        output: [control_cmd, vehicle_cmd_emergency]
+        # [GAP-CTL-002] gate share of AWF's 10ms bound (AWF-CTL-029)
+        max_latency: { duration: 2ms, source: requirement }
+      # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L380-L381 "if (current_gate_mode_.data == GateMode::EXTERNAL) { publishControlCommands(remote_commands_);"
+      forward_external:
+        trigger: { input: [external_control_cmd] }
+        output: [control_cmd, vehicle_cmd_emergency]
+        # [GAP-CTL-002]
+        max_latency: { duration: 2ms, source: requirement }
+      # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L390-L391 "if (use_emergency_handling_ && is_system_emergency_) { publishControlCommands(emergency_commands_);"
+      forward_emergency:
+        trigger: { input: [emergency_control_cmd] }
+        output: [control_cmd, vehicle_cmd_emergency]
+        # [GAP-CTL-002]
+        max_latency: { duration: 2ms, source: requirement }
+      # [GAP-CTL-009] new: the deadline/liveliness event of the command input publishes the
+      #   gate's emergency stop at once (no wait for the 10 Hz timer)
+      cmd_watchdog_stop:
+        trigger: { input: [auto_control_cmd, external_control_cmd] }
+        output: [control_cmd, vehicle_cmd_emergency, hazard_lights_cmd]
+        max_latency: { duration: 2ms, source: requirement }
+        # [AWF-CTL-020] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L781-L782 "cmd.longitudinal.velocity = 0.0; cmd.longitudinal.acceleration = emergency_acceleration_;"
+        safe_state:
+          emits: control_cmd
+          # [GAP-CTL-012] a step to gate_decel from the ODD speed: odd_speed / gate_decel
+          #   (Autoware's sample: 4.17 m/s / 2.4 m/s^2 = 1.74 s), plus the 0.1 s modelled
+          #   actuation delay
+          settle: { duration: $(let odd_speed) / $(let gate_decel), response: 100ms }
+      # The MRM heartbeat branch of onTimer (L458-L467): on a timeout it publishes the gate's
+      #   own emergency stop and returns. Same callback and timer as command_timer.
+      # [AWF-CTL-019] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L466 "publishEmergencyStopControlCommands();"
+      heartbeat_stop:
+        # [AWF-CTL-017] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/vehicle_cmd_gate/vehicle_cmd_gate.param.yaml:L16 "update_rate: 10.0"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [control_cmd, vehicle_cmd_emergency, gear_cmd, turn_indicators_cmd, hazard_lights_cmd]
+        # [GAP-CTL-020] implicit deadline = period (it is onTimer)
+        max_latency: { duration: 100ms, source: requirement }
+        # [AWF-CTL-020] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L781-L782 "cmd.longitudinal.velocity = 0.0; cmd.longitudinal.acceleration = emergency_acceleration_;"
+        safe_state:
+          emits: control_cmd
+          # [GAP-CTL-012]
+          settle: { duration: $(let odd_speed) / $(let gate_decel), response: 100ms }
+      command_timer:
+        # [AWF-CTL-017] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/vehicle_cmd_gate/vehicle_cmd_gate.param.yaml:L16 "update_rate: 10.0"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [gear_cmd, turn_indicators_cmd, hazard_lights_cmd, diagnostics]
+        # [GAP-CTL-020] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
+      status:
+        # [AWF-CTL-017] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L232-L233 "timer_pub_status_ = rclcpp::create_timer(this, get_clock(), period_ns, std::bind(&VehicleCmdGate::publishStatus, this));"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [current_gate_mode, engage_status, external_emergency, gate_operation_mode, is_paused, is_start_requested, is_stopped]
+        # [GAP-CTL-020]
+        max_latency: { duration: 100ms, source: requirement }
+
+  autoware_shift_decider:
+    sub:
+      # [AWF-CTL-012] autoware_universe@0.53.2:control/autoware_shift_decider/include/autoware/shift_decider/autoware_shift_decider.hpp:L47-L48 "autoware_control_msgs::msg::Control>(this, "input/control_cmd");"
+      control_cmd:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-018] the gear is decided from the last cached command forever; a
+        #   drive/reverse decision from a stale command is a direction hazard
+        max_age: { duration: 300ms, source: requirement }
+      # [AWF-CTL-012] autoware_universe@0.53.2:control/autoware_shift_decider/include/autoware/shift_decider/autoware_shift_decider.hpp:L51-L52 "autoware_system_msgs::msg::AutowareState>(this, "input/state");"
+      state: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-012] autoware_universe@0.53.2:control/autoware_shift_decider/include/autoware/shift_decider/autoware_shift_decider.hpp:L55-L56 "autoware_vehicle_msgs::msg::GearReport>(this, "input/current_gear");"
+      current_gear: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    pub:
+      # [AWF-CTL-013] autoware_universe@0.53.2:control/autoware_shift_decider/src/autoware_shift_decider.cpp:L31-L32 "rclcpp::QoS durable_qos(queue_size); durable_qos.transient_local();"
+      gear_cmd: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    paths:
+      decide:
+        # [AWF-CTL-011] autoware_universe@0.53.2:control/autoware_shift_decider/src/autoware_shift_decider.cpp:L41 "initTimer(0.1);"
+        trigger: { timer: { period: 100ms } }
+        output: [gear_cmd]
+        # [GAP-CTL-020]
+        max_latency: { duration: 100ms, source: requirement }
+
+  autoware_operation_mode_transition_manager:
+    unless: $(var use_control_command_gate)
+    params:
+      frequency_hz: { type: double }
+      input_timeout: { type: double }
+      transition_timeout: { type: double }
+    sub:
+      # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L58 "autoware_utils::InterProcessPollingSubscriber<Odometry> sub_kinematics_{this, "kinematics"};"
+      kinematics:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L258 "if (input_timeout_ < (now() - kinematics_ptr->header.stamp).seconds()) {"
+        max_age: { duration: 3s, param: input_timeout, source: requirement }
+      # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L59 "autoware_utils::InterProcessPollingSubscriber<Trajectory> sub_trajectory_{this, "trajectory"};"
+      trajectory:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L267 "if (input_timeout_ < (now() - trajectory_ptr->header.stamp).seconds()) {"
+        max_age: { duration: 3s, param: input_timeout, source: requirement }
+      # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L60-L61 "autoware_utils::InterProcessPollingSubscriber<Control> sub_trajectory_follower_control_cmd_{"
+      trajectory_follower_control_cmd:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L276 "if (input_timeout_ < (now() - trajectory_follower_control_cmd_ptr->stamp).seconds()) {"
+        max_age: { duration: 3s, param: input_timeout, source: requirement }
+      # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L62 "autoware_utils::InterProcessPollingSubscriber<Control> sub_control_cmd_{this, "control_cmd"};"
+      control_cmd:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L287 "if (input_timeout_ < (now() - control_cmd_ptr->stamp).seconds()) {"
+        max_age: { duration: 3s, param: input_timeout, source: requirement }
+      # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L63-L64 "autoware_utils::InterProcessPollingSubscriber<OperationModeState> sub_gate_operation_mode_{"
+      gate_operation_mode: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L65-L66 "autoware_utils::InterProcessPollingSubscriber<ControlModeReport> sub_control_mode_report_{"
+      control_mode_report: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-027] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/compatibility.cpp:L24-L25 "node->create_subscription<AutowareEngage>("/api/autoware/get/engage", 1,"
+      compat_engage: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-027] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/compatibility.cpp:L27-L28 "node->create_subscription<GateMode>("/control/current_gate_mode", 1,"
+      compat_gate_mode: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-027] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/compatibility.cpp:L30-L31 "node->create_subscription<SelectorModeMsg>("/control/external_cmd_selector/current_selector_mode", 1,"
+      compat_selector_mode: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    pub:
+      # [AWF-CTL-025] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/system.hpp:L47-L49 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      operation_mode_state: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-CTL-027] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/compatibility.cpp:L34 "node->create_publisher<AutowareEngage>("/autoware/engage", 1);"
+      autoware_engage: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-027] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/compatibility.cpp:L35 "node->create_publisher<GateMode>("/control/gate_mode_cmd", 1);"
+      gate_mode_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    srv:
+      change_operation_mode: {}
+      change_autoware_control: {}
+    cli:
+      control_mode_request:
+        # [AWF-CTL-026] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L116 "cli_control_mode_->async_send_request(request, callback);"
+        call: async
+        # [AWF-CTL-026] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L176-L177 "if (transition_timeout_ < (now() - transition_->time).seconds()) { return cancelTransition();"
+        timeout: $(param transition_timeout) s
+      select_external_command:
+        # [AWF-CTL-027] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/compatibility.cpp:L36-L37 "node->create_client<SelectorModeSrv>("/control/external_cmd_selector/select_external_command");"
+        call: async
+    paths:
+      update:
+        # [AWF-CTL-022] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/operation_mode_transition_manager/operation_mode_transition_manager.param.yaml:L18 "frequency_hz: 10.0"
+        trigger: { timer: { rate: $(param frequency_hz) Hz } }
+        output: [operation_mode_state, autoware_engage, gate_mode_cmd]
+        # [GAP-CTL-020]
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  trajectory_follower/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    sub: [vehicle_cmd_gate/auto_control_cmd, autoware_shift_decider/control_cmd, autoware_operation_mode_transition_manager/trajectory_follower_control_cmd]
+  /external/selected/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    sub: [vehicle_cmd_gate/external_control_cmd]
+  /system/emergency/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    sub: [vehicle_cmd_gate/emergency_control_cmd]
+  /system/fail_safe/mrm_state:
+    type: autoware_adapi_v1_msgs/msg/MrmState
+    sub: [vehicle_cmd_gate/mrm_state]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [vehicle_cmd_gate/kinematics, autoware_operation_mode_transition_manager/kinematics]
+  /localization/acceleration:
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    sub: [vehicle_cmd_gate/acceleration]
+  /vehicle/status/steering_status:
+    type: autoware_vehicle_msgs/msg/SteeringReport
+    sub: [vehicle_cmd_gate/steering]
+  /system/operation_mode/state:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    pub: [autoware_operation_mode_transition_manager/operation_mode_state]
+    sub: [vehicle_cmd_gate/operation_mode]
+  gate_mode_cmd:
+    type: tier4_control_msgs/msg/GateMode
+    pub: [autoware_operation_mode_transition_manager/gate_mode_cmd]
+    sub: [vehicle_cmd_gate/gate_mode]
+  /autoware/engage:
+    type: autoware_vehicle_msgs/msg/Engage
+    pub: [autoware_operation_mode_transition_manager/autoware_engage]
+    sub: [vehicle_cmd_gate/engage]
+  /external/selected/heartbeat:
+    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat
+    sub: [vehicle_cmd_gate/external_emergency_stop_heartbeat]
+  /planning/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    sub: [vehicle_cmd_gate/auto_turn_indicators_cmd]
+  /planning/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    sub: [vehicle_cmd_gate/auto_hazard_lights_cmd]
+  shift_decider/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    pub: [autoware_shift_decider/gear_cmd]
+    sub: [vehicle_cmd_gate/auto_gear_cmd]
+  /external/selected/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    sub: [vehicle_cmd_gate/external_turn_indicators_cmd]
+  /external/selected/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    sub: [vehicle_cmd_gate/external_hazard_lights_cmd]
+  /external/selected/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    sub: [vehicle_cmd_gate/external_gear_cmd]
+  /system/emergency/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    sub: [vehicle_cmd_gate/emergency_turn_indicators_cmd]
+  /system/emergency/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    sub: [vehicle_cmd_gate/emergency_hazard_lights_cmd]
+  /system/emergency/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    sub: [vehicle_cmd_gate/emergency_gear_cmd]
+  command/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    # [AWF-CTL-042] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/control.hpp:L37-L38 "static constexpr size_t depth = 1; static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_RELIABLE;"
+    qos: { reliability: reliable, depth: 1 }
+    pub: [vehicle_cmd_gate/control_cmd]
+    sub: [autoware_operation_mode_transition_manager/control_cmd]
+  command/emergency_cmd:
+    type: tier4_vehicle_msgs/msg/VehicleEmergencyStamped
+    pub: [vehicle_cmd_gate/vehicle_cmd_emergency]
+  command/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    pub: [vehicle_cmd_gate/gear_cmd]
+  command/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    pub: [vehicle_cmd_gate/turn_indicators_cmd]
+  command/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    pub: [vehicle_cmd_gate/hazard_lights_cmd]
+  current_gate_mode:
+    type: tier4_control_msgs/msg/GateMode
+    pub: [vehicle_cmd_gate/current_gate_mode]
+    sub: [autoware_operation_mode_transition_manager/compat_gate_mode]
+  /api/autoware/get/engage:
+    type: autoware_vehicle_msgs/msg/Engage
+    pub: [vehicle_cmd_gate/engage_status]
+    sub: [autoware_operation_mode_transition_manager/compat_engage]
+  /api/autoware/get/emergency:
+    type: tier4_external_api_msgs/msg/Emergency
+    pub: [vehicle_cmd_gate/external_emergency]
+  vehicle_cmd_gate/operation_mode:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    pub: [vehicle_cmd_gate/gate_operation_mode]
+    sub: [autoware_operation_mode_transition_manager/gate_operation_mode]
+  vehicle_cmd_gate/is_paused:
+    type: tier4_control_msgs/msg/IsPaused
+    pub: [vehicle_cmd_gate/is_paused]
+  vehicle_cmd_gate/is_start_requested:
+    type: tier4_control_msgs/msg/IsStartRequested
+    pub: [vehicle_cmd_gate/is_start_requested]
+  vehicle_cmd_gate/is_stopped:
+    type: tier4_control_msgs/msg/IsStopped
+    pub: [vehicle_cmd_gate/is_stopped]
+  /autoware/state:
+    type: autoware_system_msgs/msg/AutowareState
+    sub: [autoware_shift_decider/state]
+  /vehicle/status/gear_status:
+    type: autoware_vehicle_msgs/msg/GearReport
+    sub: [autoware_shift_decider/current_gear]
+  /planning/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [autoware_operation_mode_transition_manager/trajectory]
+  /vehicle/status/control_mode:
+    type: autoware_vehicle_msgs/msg/ControlModeReport
+    sub: [autoware_operation_mode_transition_manager/control_mode_report]
+  external_cmd_selector/current_selector_mode:
+    type: tier4_control_msgs/msg/ExternalCommandSelectorMode
+    sub: [autoware_operation_mode_transition_manager/compat_selector_mode]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [vehicle_cmd_gate/diagnostics]
+
+services:
+  /api/autoware/set/engage:
+    type: tier4_external_api_msgs/srv/Engage
+    server: [vehicle_cmd_gate/set_engage]
+  /api/autoware/set/emergency:
+    type: tier4_external_api_msgs/srv/SetEmergency
+    server: [vehicle_cmd_gate/set_external_emergency]
+  vehicle_cmd_gate/external_emergency_stop:
+    type: std_srvs/srv/Trigger
+    server: [vehicle_cmd_gate/external_emergency_stop]
+  vehicle_cmd_gate/clear_external_emergency_stop:
+    type: std_srvs/srv/Trigger
+    server: [vehicle_cmd_gate/clear_external_emergency_stop]
+  vehicle_cmd_gate/set_pause:
+    type: tier4_control_msgs/srv/SetPause
+    server: [vehicle_cmd_gate/set_pause]
+  vehicle_cmd_gate/set_stop:
+    type: tier4_control_msgs/srv/SetStop
+    server: [vehicle_cmd_gate/set_stop]
+  /system/operation_mode/change_operation_mode:
+    type: autoware_system_msgs/srv/ChangeOperationMode
+    server: [autoware_operation_mode_transition_manager/change_operation_mode]
+  /system/operation_mode/change_autoware_control:
+    type: autoware_system_msgs/srv/ChangeAutowareControl
+    server: [autoware_operation_mode_transition_manager/change_autoware_control]
+  control_mode_request:
+    type: autoware_vehicle_msgs/srv/ControlModeCommand
+    client: [autoware_operation_mode_transition_manager/control_mode_request]
+  external_cmd_selector/select_external_command:
+    type: tier4_control_msgs/srv/ExternalCommandSelect
+    client: [autoware_operation_mode_transition_manager/select_external_command]

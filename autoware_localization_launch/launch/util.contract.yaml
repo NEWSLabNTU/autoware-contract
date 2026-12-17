@@ -1,0 +1,77 @@
+# Contract: autoware_localization_launch/launch/util/util.launch.xml
+# Scope namespace: /localization/util.
+#
+# The NDT input chain: three pointcloud_preprocessor filters loaded into
+# /pointcloud_container (component_container_mt), intra-process:
+# crop to the measurement range -> voxel grid -> random downsample ->
+# /localization/util/downsample/pointcloud. Each filter is event-driven.
+# pose_initializer and pose_initialization_requester are leaf scopes of
+# their own (their contracts sit with their packages).
+# The concatenated LiDAR cloud is produced by the sensing launch, out of
+# this contract's scope; only its type is stated here.
+# Register: docs/requirements/localization.md.
+rlm: ">=0.3.45"
+
+nodes:
+  crop_box_filter_measurement_range:
+    sub:
+      input:
+        # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);"
+        qos: { reliability: best_effort }
+    pub:
+      output:
+        # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
+        qos: { reliability: best_effort }
+    paths:
+      filter:
+        trigger: { input: [input] }
+        output: [output]
+        # [GAP-LOC-011] hop budget of the LiDAR-to-pose chain (GAP-LOC-006)
+        max_latency: { duration: 10ms, source: allocated }
+  voxel_grid_downsample_filter:
+    sub:
+      input:
+        # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);"
+        qos: { reliability: best_effort }
+    pub:
+      output:
+        # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
+        qos: { reliability: best_effort }
+    paths:
+      filter:
+        trigger: { input: [input] }
+        output: [output]
+        # [GAP-LOC-011] hop budget of the LiDAR-to-pose chain (GAP-LOC-006)
+        max_latency: { duration: 20ms, source: allocated }
+  random_downsample_filter:
+    sub:
+      input:
+        # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);"
+        qos: { reliability: best_effort }
+    pub:
+      output:
+        # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
+        qos: { reliability: best_effort }
+    paths:
+      filter:
+        trigger: { input: [input] }
+        output: [output]
+        # [GAP-LOC-011] hop budget of the LiDAR-to-pose chain (GAP-LOC-006)
+        max_latency: { duration: 5ms, source: allocated }
+
+topics:
+  /sensing/lidar/concatenated/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [crop_box_filter_measurement_range/input]
+    external: pub
+  /localization/util/measurement_range/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [crop_box_filter_measurement_range/output]
+    sub: [voxel_grid_downsample_filter/input]
+  /localization/util/voxel_grid_downsample/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [voxel_grid_downsample_filter/output]
+    sub: [random_downsample_filter/input]
+  /localization/util/downsample/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [random_downsample_filter/output]

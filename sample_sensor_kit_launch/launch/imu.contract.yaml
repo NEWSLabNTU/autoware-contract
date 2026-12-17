@@ -1,0 +1,20 @@
+# Contract: sample_sensor_kit_launch/launch/imu.launch.xml
+# Scope namespace: /sensing/imu.
+#
+# The sample sensor kit does not launch an IMU driver: its driver block is
+# commented out. The raw IMU topic is therefore a boundary input that a real
+# sensor kit's driver must provide. The consumers state the rate, burst and
+# age it must meet (imu_corrector.contract.yaml, GAP-SEN-001/002).
+# Localization assumes the IMU "keeps the proper frequency" and exact stamps [AWF-LOC-029].
+# Register: docs/requirements/localization.md (SEN entries).
+rlm: ">=0.3.45"
+
+topics:
+  # [AWF-SEN-006] autoware_launch@0.53.0:sensor_kit/sample_sensor_kit_launch/sample_sensor_kit_launch/launch/imu.launch.xml:L7 "<!-- <group>"
+  #   (driver commented out; the AWF sample design runs it at 100 Hz [AWF-SEN-005])
+  /sensing/imu/tamagawa/imu_raw:
+    type: sensor_msgs/msg/Imu
+    external: pub
+    # [GAP-SEN-004] imu_corrector subscribes reliable: a best-effort driver would
+    #   never connect and localization would silently lose its yaw rate
+    qos: { reliability: reliable }

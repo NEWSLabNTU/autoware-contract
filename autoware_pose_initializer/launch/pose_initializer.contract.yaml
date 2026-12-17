@@ -1,39 +1,104 @@
-# autoware_pose_initializer/pose_initializer.launch.xml
-# Namespace: /
+# Contract: autoware_pose_initializer/launch/pose_initializer.launch.xml
+# Scope namespace: /localization/util.
 #
-# Sources:
-#   source: autoware_core/localization/autoware_pose_initializer/src/pose_initializer_core.cpp
-version: 1
+# Serves /localization/initialize: checks the vehicle is stopped, takes the
+# GNSS pose (or the request's pose), fits its height to the map, asks NDT to
+# align, resets the EKF and activates EKF and NDT. Every client call blocks
+# without an overall timeout. Initialization is not a run-time path: the
+# system contract must keep AUTONOMOUS unavailable until the state is
+# INITIALIZED [GAP-LOC-012].
+# Node key: the launch file does not name the node (ROS name: pose_initializer).
+# Register: docs/requirements/localization.md.
+rlm: ">=0.3.45"
+
+# The simulator includes this launch file with ndt/gnss/stop_check (and, for the
+# real-vehicle-in-simulation variant, ekf) disabled: the module wiring follows.
+# (free strings: autoware.launch.xml passes Python-evaluated 'True'/'False')
+args:
+  ndt_enabled:
+  gnss_enabled:
+  ekf_enabled:
+  stop_check_enabled:
 
 nodes:
-  pose_initializer:
-    sub:
-      gnss_pose:                                # state: optional GNSS input for initial pose
-        state: true
-      point_cloud_map:                          # state: for NDT-based initialization
-        state: true
-    pub:
-      initialpose3d: {}                         # /initialpose3d — published after initialization
+  autoware_pose_initializer_node:
     srv:
-      initialize:                               # autoware component_interface_specs::localization::Initialize — SERVER
-        # no documented response time requirement — NDT alignment is iterative, map-dependent
+      initialize: {}
+    sub:
+      gnss_pose_cov:
+        # [AWF-LOC-024] autoware_core@1.10.0:localization/autoware_pose_initializer/src/gnss_module.cpp:L33 "\"gnss_pose_cov\", 1, std::bind(&GnssModule::on_pose, this, std::placeholders::_1));"
+        qos: { depth: 1 }
+        # [AWF-LOC-024] the callback stores the pose; an initialize request reads it
+        sampled: true
+        buffer: latest
+        # [AWF-LOC-024] autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/pose_initializer.param.yaml:L20 "gnss_pose_timeout: 3.0 # [sec]"
+        max_age: $(param gnss_pose_timeout) s
+      stop_check_twist:
+        # [AWF-LOC-025] autoware_core@1.10.0:localization/autoware_pose_initializer/src/stop_check_module.cpp:L23 "\"stop_check_twist\", 1, std::bind(&StopCheckModule::on_twist, this, std::placeholders::_1));"
+        qos: { depth: 1 }
+        # [AWF-LOC-025] the twists fill a stop-check buffer an initialize request reads
+        sampled: true
+        buffer: queue
+    pub:
+      state:
+        # [AWF-LOC-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/localization.hpp:L41-L43 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      pose_reset:
+        # [AWF-LOC-025] autoware_core@1.10.0:localization/autoware_pose_initializer/src/pose_initializer_core.cpp:L36 "pub_reset_(create_publisher<PoseWithCovarianceStamped>(\"pose_reset\", 1))"
+        qos: { depth: 1 }
+    cli:
+      # [AWF-LOC-026] autoware_core@1.10.0:localization/autoware_pose_initializer/src/localization_module.cpp:L51 "const auto res = cli_align_->async_send_request(req).get();"
+      ndt_align: { call: blocking }
+      # [AWF-LOC-026] autoware_core@1.10.0:localization/autoware_pose_initializer/src/localization_trigger_module.cpp:L66 "if (future.get()->success) {"
+      ekf_trigger_node: { call: blocking }
+      ndt_trigger_node: { call: blocking }
+      # [AWF-LOC-026] autoware_core@1.10.0:map/autoware_map_height_fitter/src/map_height_fitter.cpp:L148 "while (status != std::future_status::ready) {"
+      partial_map_load: { call: blocking }
+    paths:
+      on_initialize:
+        trigger: { input: [initialize] }
+        output: [state, pose_reset, partial_map_load]
+      align:
+        if: $(var ndt_enabled)
+        trigger: { input: [initialize] }
+        output: [ndt_align, ndt_trigger_node]
+      reset_ekf:
+        if: $(var ekf_enabled)
+        trigger: { input: [initialize] }
+        output: [ekf_trigger_node]
 
 topics:
-  # gnss_pose — relative; resolves via scope ns
-  gnss_pose:
-    type: geometry_msgs/msg/PoseWithCovarianceStamped  # declared from upstream msg pkg / cross-leaf consistency
-    sub: [pose_initializer/gnss_pose]
-  # point_cloud_map — pcd map source for NDT initialization
-  point_cloud_map:
-    type: sensor_msgs/msg/PointCloud2  # declared from upstream msg pkg / cross-leaf consistency
-    sub: [pose_initializer/point_cloud_map]
-  # initialpose3d — published initialization result
-  initialpose3d:
-    type: geometry_msgs/msg/PoseWithCovarianceStamped  # confirmed by Phase 36 runtime enforcement
-    pub: [pose_initializer/initialpose3d]
+  /sensing/gnss/pose_with_covariance:
+    if: $(var gnss_enabled)
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    sub: [autoware_pose_initializer_node/gnss_pose_cov]
+  /sensing/vehicle_velocity_converter/twist_with_covariance:
+    if: $(var stop_check_enabled)
+    type: geometry_msgs/msg/TwistWithCovarianceStamped
+    sub: [autoware_pose_initializer_node/stop_check_twist]
+  /localization/initialization_state:
+    type: autoware_adapi_v1_msgs/msg/LocalizationInitializationState
+    pub: [autoware_pose_initializer_node/state]
+  /initialpose3d:
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    pub: [autoware_pose_initializer_node/pose_reset]
 
 services:
-  # NDT-based pose initialization service
-  initialize:
-    type: autoware_component_interface_specs/localization/Initialize
-    server: [pose_initializer/initialize]
+  /localization/initialize:
+    type: autoware_localization_msgs/srv/InitializeLocalization
+    server: [autoware_pose_initializer_node/initialize]
+  /localization/pose_estimator/ndt_align_srv:
+    if: $(var ndt_enabled)
+    type: autoware_internal_localization_msgs/srv/PoseWithCovarianceStamped
+    client: [autoware_pose_initializer_node/ndt_align]
+  /localization/pose_twist_fusion_filter/trigger_node:
+    if: $(var ekf_enabled)
+    type: std_srvs/srv/SetBool
+    client: [autoware_pose_initializer_node/ekf_trigger_node]
+  /localization/pose_estimator/trigger_node:
+    if: $(var ndt_enabled)
+    type: std_srvs/srv/SetBool
+    client: [autoware_pose_initializer_node/ndt_trigger_node]
+  /map/get_partial_pointcloud_map:
+    type: autoware_map_msgs/srv/GetPartialPointCloudMap
+    client: [autoware_pose_initializer_node/partial_map_load]

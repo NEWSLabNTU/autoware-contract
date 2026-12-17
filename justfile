@@ -1,25 +1,44 @@
-# Autoware Contract Manifests — validation recipes
+# Autoware 2.1.0 contracts — validation recipes
+#
+# play_launch main >= d88ca5d8 (rlm v0.3.46). Build it from NEWSLabNTU/play_launch
+# (colcon + `just build-pyexec`, see docs/toolchain.md) and point PLAY_LAUNCH
+# at the binary, or install the wheel.
 
 play_launch := env("PLAY_LAUNCH", "play_launch")
+map_path := env("AUTOWARE_MAP_PATH", "/opt/autoware/2.1.0/share/autoware_maps/sample-map-planning")
+# ML model parameter files must exist for the launch tree to resolve; point
+# AUTOWARE_DATA_PATH at downloaded models, or run `just stub-data` and set
+# AUTOWARE_DATA_PATH=.stub_data (never stub into a real model directory).
+data_path := env("AUTOWARE_DATA_PATH", env("HOME") / "autoware_data")
+vehicle := "vehicle_model:=sample_vehicle sensor_model:=sample_sensor_kit data_path:=" + data_path
 
-# Check all manifests against Autoware planning_simulator
-check:
-    {{play_launch}} check --contracts . \
-        autoware_launch planning_simulator.launch.xml \
-        map_path:=/tmp/dummy_map
+# Provenance lint: every value tagged, every tag registered
+lint:
+    python3 scripts/lint_provenance.py
 
-# Check with explicit vehicle/sensor args
-check-with-args:
-    {{play_launch}} check --contracts . \
-        autoware_launch planning_simulator.launch.xml \
-        map_path:=/tmp/dummy_map \
-        vehicle_model:=sample_vehicle \
-        sensor_model:=sample_sensor_kit
+# Check the real-vehicle tree (primary target)
+check: lint
+    {{play_launch}} check --contracts . --target posix \
+        autoware_launch autoware.launch.xml \
+        map_path:={{map_path}} {{vehicle}}
 
-# Check satisfiability — verifies all typed-arg combinations are valid
-# Requires: control.yaml has type: bool on 4 launch flags (16 configs)
-check-sat:
-    {{play_launch}} check --contracts . \
+# Check the planning simulator tree (same leaf contracts)
+check-psim: lint
+    {{play_launch}} check --contracts . --target posix \
         autoware_launch planning_simulator.launch.xml \
-        map_path:=/tmp/dummy_map 2>&1 \
-        | grep -E "satisfiability|unreachable" || echo "No satisfiability issues found"
+        map_path:={{map_path}} {{vehicle}}
+
+# Show the derived scheduling plan with provenance
+explain:
+    {{play_launch}} check --contracts . --target posix --explain \
+        autoware_launch autoware.launch.xml \
+        map_path:={{map_path}} {{vehicle}}
+
+# Report retired spellings without rewriting
+migrate-check:
+    {{play_launch}} migrate . --check
+
+# Create stub ML parameter files so the launch tree resolves without models
+stub-data dir=(justfile_directory() / ".stub_data"):
+    for f in lidar_centerpoint/base/ml_package.param.yaml traffic_light_classifier/lamp_recognizer_ml.param.yaml; do \
+        mkdir -p "{{dir}}/$(dirname $f)"; [ -e "{{dir}}/$f" ] || printf '/**:\n  ros__parameters: {}\n' > "{{dir}}/$f"; done

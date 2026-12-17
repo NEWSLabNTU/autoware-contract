@@ -1,0 +1,19 @@
+# Contract: sample_sensor_kit_launch/launch/gnss.launch.xml
+# Scope namespace: /sensing/gnss.
+#
+# The u-blox driver publishes the fix that gnss_poser turns into a map pose.
+# In the 2.1.0 default (NDT, regularization off) the GNSS pose is used only to
+# initialise localization (pose_initializer, pose_initialization_requester),
+# not at run time. The driver is respawned 1.0 s after it exits [AWF-SEN-007].
+# Register: docs/requirements/localization.md (SEN entries).
+rlm: ">=0.3.45"
+
+nodes:
+  ublox:
+    pub:
+      nav_sat_fix: {}
+
+topics:
+  /sensing/gnss/ublox/nav_sat_fix:
+    type: sensor_msgs/msg/NavSatFix
+    pub: [ublox/nav_sat_fix]

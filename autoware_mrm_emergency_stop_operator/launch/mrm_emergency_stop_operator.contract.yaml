@@ -1,52 +1,86 @@
-# autoware_mrm_emergency_stop_operator/mrm_emergency_stop_operator.launch.py
-# Namespace: /system
+# mrm_emergency_stop_operator — the minimal-risk-condition actuator of the MRM ladder.
+# Scope: autoware_mrm_emergency_stop_operator/launch/mrm_emergency_stop_operator.launch.py under /system.
+# Register: docs/requirements/system.md.
 #
-# Sources:
-#   source: autoware_universe/system/autoware_mrm_emergency_stop_operator/src/mrm_emergency_stop_operator.cpp
-version: 1
+# [AWF-SYS-015] The OperateMrm callback only sets the state (autoware_universe@0.53.2:system/autoware_mrm_emergency_stop_operator/src/mrm_emergency_stop_operator_core.cpp:L93-L104); the command is
+# published by the $(param update_rate) timer (L185-L193), so the reaction
+# reaches this node as a latched request and waits one timer period (the
+# checker's sampling hop). While not OPERATING the timer re-publishes the last
+# nominal /control/command/control_cmd (L85-L91, L192): see GAP-SYS-017 and the
+# register's defects section.
+rlm: ">=0.3.45"
+use: { vehicle.braking: "^1" }
 
 nodes:
   mrm_emergency_stop_operator:
+    params:
+      update_rate: { type: integer }
+      target_acceleration: { type: double }
+      target_jerk: { type: double }
     sub:
-      control_cmd:                              # ~/input/control/control_cmd — QoS(1)
-        state: true
-    pub:
-      mrm_status: {}                            # ~/output/mrm/emergency_stop/status — QoS(1)
-      mrm_control_cmd: {}                       # ~/output/mrm/emergency_stop/control_cmd — QoS(1)
+      nominal_control_cmd:
+        # [AWF-SYS-016] autoware_universe@0.53.2:system/autoware_mrm_emergency_stop_operator/src/mrm_emergency_stop_operator_core.cpp:L87-L89 "if (status_.state != MrmBehaviorStatus::OPERATING) {"
+        sampled: true
+        # [AWF-SYS-016] autoware_universe@0.53.2:system/autoware_mrm_emergency_stop_operator/src/mrm_emergency_stop_operator_core.cpp:L35 "\"~/input/control/control_cmd\", 1,"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-SYS-042] autoware_universe@0.53.2:system/autoware_mrm_emergency_stop_operator/src/mrm_emergency_stop_operator_core.cpp:L65 "\"~/input/driving_mode_request\", 1,"
+      driving_mode_request: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-SYS-042] autoware_universe@0.53.2:system/autoware_mrm_emergency_stop_operator/src/mrm_emergency_stop_operator_core.cpp:L68 "\"~/input/driving_mode_info\", rclcpp::QoS(1).transient_local(),"
+      driving_mode_info: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
     srv:
-      operate:                                  # ~/input/mrm/emergency_stop/operate — OperateMrm
-        # safety-critical (emergency) — no documented response time requirement
+      operate: {}
+    pub:
+      control_cmd: {}
+      status: {}
+      mrm_state: {}
+      driving_mode_active: {}
+    paths:
+      on_timer:
+        # [AWF-SYS-007] autoware_launch@0.53.0:autoware_launch/config/system/mrm_emergency_stop_operator/mrm_emergency_stop_operator.param.yaml:L16 "update_rate: 30"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [control_cmd, status, driving_mode_active, mrm_state]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 5ms
+        safe_state:
+          emits: control_cmd
+          # [GAP-SYS-008] derived by vehicle.braking from the hazard's entry_speed (the ODD
+          #   speed, tier4_system_launch system.contract.yaml) and this node's own
+          #   target_acceleration / target_jerk (AWF-SYS-007); Autoware's sample: 4.17 m/s,
+          #   -2.5 m/s^2, -1.5 m/s^3 = 2.501 s. Response 200 ms = Autoware's own
+          #   vehicle-interface latency offset ([AWF-SYS-039])
+          settle: { decel: target_acceleration, jerk: target_jerk, response: 200ms }
 
 topics:
-  # absolute — control command from upstream control stack
-  # Topic-level QoS aligned with vehicle_cmd_gate publisher (QoS(1).transient_local).
   /control/command/control_cmd:
     type: autoware_control_msgs/msg/Control
-    sub: [mrm_emergency_stop_operator/control_cmd]
-    qos:
-      reliability: reliable           # publisher QoS(1).transient_local()
-      durability: transient_local
-      depth: 1
-
-  # relative → /system/mrm/emergency_stop/status
-  mrm/emergency_stop/status:
-    type: tier4_system_msgs/msg/MrmBehaviorStatus  # declared from upstream msg pkg / cross-leaf consistency
-    pub: [mrm_emergency_stop_operator/mrm_status]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
-
-  # relative → /system/mrm/emergency_stop/control_cmd
-  mrm/emergency_stop/control_cmd:
+    sub: [mrm_emergency_stop_operator/nominal_control_cmd]
+  /system/emergency/control_cmd:
     type: autoware_control_msgs/msg/Control
-    pub: [mrm_emergency_stop_operator/mrm_control_cmd]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
+    pub: [mrm_emergency_stop_operator/control_cmd]
+  /system/mrm/emergency_stop/status:
+    type: tier4_system_msgs/msg/MrmBehaviorStatus
+    pub: [mrm_emergency_stop_operator/status]
+  # The driving-mode interface (L61-L69) is dormant at default args: no
+  # driving_mode_manager is launched in 2.1.0, so driving_mode_id_ stays empty
+  # and nothing is published (L127-L129, L156-L158).
+  /system/driving_mode/request:
+    type: tier4_system_msgs/msg/DrivingModeRequest
+    sub: [mrm_emergency_stop_operator/driving_mode_request]
+    external: pub
+  /system/driving_mode/info:
+    type: tier4_system_msgs/msg/DrivingModeInfo
+    sub: [mrm_emergency_stop_operator/driving_mode_info]
+    external: pub
+  /system/driving_mode/active:
+    type: tier4_system_msgs/msg/DrivingModeFlag
+    pub: [mrm_emergency_stop_operator/driving_mode_active]
+    external: sub
+  /system/driving_mode/mrm_state:
+    type: tier4_system_msgs/msg/DrivingModeMrmState
+    pub: [mrm_emergency_stop_operator/mrm_state]
+    external: sub
 
 services:
-  # relative → /system/mrm/emergency_stop/operate
-  mrm/emergency_stop/operate:
+  /system/mrm/emergency_stop/operate:
     type: tier4_system_msgs/srv/OperateMrm
     server: [mrm_emergency_stop_operator/operate]
-    # client is mrm_handler (cross-scope, declared in tier4_system_launch/system.yaml)

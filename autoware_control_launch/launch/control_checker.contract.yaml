@@ -1,0 +1,158 @@
+# Contract for autoware_control_launch/launch/control_checker/control_checker.launch.xml
+# (scope ns /control): the control validator, autonomous emergency braking and the
+# collision detector, each a standalone process (single-threaded executor). The
+# composable obstacle_collision_checker / predicted_path_checker are off by default
+# (launch_obstacle_collision_checker / launch_predicted_path_checker = false) and are
+# not contracted here.
+# Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
+rlm: ">=0.3.45"
+
+args:
+  launch_control_validator: { type: bool }
+  launch_autonomous_emergency_braking: { type: bool }
+  launch_collision_detector: { type: bool }
+
+nodes:
+  control_validator:
+    if: $(var launch_control_validator)
+    sub:
+      # [AWF-CTL-028] autoware_universe@0.53.2:control/autoware_control_validator/src/control_validator.cpp:L270-L271 "sub_control_cmd_ = create_subscription<Control>("~/input/control_cmd", 1, std::bind(&ControlValidator::on_control_cmd, this, _1));"
+      control_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-CTL-029] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/control_validator/control_validator.param.yaml:L31 "nominal_latency: 0.01"
+        max_age: { duration: 10ms, param: latency_validator.nominal_latency, source: requirement }
+        # [AWF-CTL-029] autoware_universe@0.53.2:control/autoware_control_validator/src/control_validator.cpp:L42 "res.is_valid_latency = res.latency < params_.nominal_latency;"
+        fault_reaction: { on: [late], reaction: validate }
+      # [AWF-CTL-028] autoware_universe@0.53.2:control/autoware_control_validator/src/control_validator.cpp:L273-L274 "create_polling_subscriber<OperationModeState>(this, "~/input/operational_mode_state", 1);"
+      operational_mode_state: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-028] autoware_universe@0.53.2:control/autoware_control_validator/src/control_validator.cpp:L276-L277 "create_polling_subscriber<nav_msgs::msg::Odometry>(this, "~/input/kinematics", 1);"
+      kinematics: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-028] autoware_universe@0.53.2:control/autoware_control_validator/src/control_validator.cpp:L278-L279 "create_polling_subscriber<Trajectory>(this, "~/input/reference_trajectory", 1);"
+      reference_trajectory: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-028] autoware_universe@0.53.2:control/autoware_control_validator/src/control_validator.cpp:L280-L281 "create_polling_subscriber<Trajectory>(this, "~/input/predicted_trajectory", 1);"
+      predicted_trajectory: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-028] autoware_universe@0.53.2:control/autoware_control_validator/src/control_validator.cpp:L283-L284 "create_polling_subscriber<AccelWithCovarianceStamped>(this, "~/input/measured_acceleration", 1);"
+      measured_acceleration: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    pub:
+      validation_status: {}
+      diagnostics: {}
+    paths:
+      validate:
+        trigger: { input: [control_cmd] }
+        output: [validation_status, diagnostics]
+        # [GAP-CTL-021] an event path at the 30ms command rate must finish before the
+        #   next command, or its depth-1 queue drops samples it was meant to check
+        max_latency: { duration: 30ms, source: requirement }
+
+  autonomous_emergency_braking:
+    if: $(var launch_autonomous_emergency_braking)
+    params:
+      aeb_hz: { type: double }
+    sub:
+      # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L338-L339 "create_polling_subscriber<PointCloud2>(this, "~/input/pointcloud", autoware_utils::single_depth_sensor_qos());"
+      pointcloud:
+        sampled: true
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-CTL-015] AEB reports OK "No Collision" when a cloud is missing and
+        #   checks stale clouds otherwise; 3 LiDAR periods at 10 Hz
+        max_age: { duration: 300ms, source: requirement }
+        # [GAP-CTL-015] the last-resort braking function must not fail silent
+        fault_reaction: { on: [omission, late], reaction: input_fault, within: 100ms }
+      # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L341-L342 "create_polling_subscriber<VelocityReport>(this, "~/input/velocity");"
+      velocity:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-CTL-015] the braking distance is computed from this speed; 3 x 10 Hz design period
+        max_age: { duration: 300ms, source: requirement }
+        # [GAP-CTL-015]
+        fault_reaction: { on: [omission, late], reaction: input_fault, within: 100ms }
+      # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L344 "create_polling_subscriber<Imu>(this, "~/input/imu");"
+      imu: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L347-L348 "create_polling_subscriber<Trajectory>(this, "~/input/predicted_trajectory");"
+      predicted_trajectory: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L351-L352 "create_polling_subscriber<PredictedObjects>(this, "~/input/objects");"
+      objects: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L355-L356 "create_polling_subscriber<AutowareState>(this, "/autoware/state");"
+      autoware_state: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    pub:
+      diagnostics: {}
+      metrics: {}
+    paths:
+      check:
+        # [AWF-CTL-030] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/autoware_autonomous_emergency_braking/autonomous_emergency_braking.param.yaml:L62 "aeb_hz: 10.0"
+        trigger: { timer: { rate: $(param aeb_hz) Hz } }
+        output: [diagnostics, metrics]
+        # [GAP-CTL-020] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
+      input_fault:
+        trigger: { input: [pointcloud, velocity] }
+        output: [diagnostics]
+        # [GAP-CTL-016] the ERROR goes out with the next diagnostic update, one aeb period
+        max_latency: { duration: 100ms, source: derived }
+
+  collision_detector:
+    if: $(var launch_collision_detector)
+    sub:
+      # [AWF-CTL-033] autoware_universe@0.53.2:control/autoware_collision_detector/include/autoware/collision_detector/node.hpp:L130-L131 "create_polling_subscriber<nav_msgs::msg::Odometry>(this, "~/input/odometry");"
+      odometry: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-033] autoware_universe@0.53.2:control/autoware_collision_detector/include/autoware/collision_detector/node.hpp:L134-L135 "create_polling_subscriber<sensor_msgs::msg::PointCloud2>(this, "~/input/pointcloud", autoware_utils::single_depth_sensor_qos());"
+      pointcloud: { sampled: true, qos: { reliability: best_effort, durability: volatile, depth: 1 } }
+      # [AWF-CTL-033] autoware_universe@0.53.2:control/autoware_collision_detector/include/autoware/collision_detector/node.hpp:L138-L139 "create_polling_subscriber<PredictedObjects>(this, "~/input/objects");"
+      objects: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-033] autoware_universe@0.53.2:control/autoware_collision_detector/include/autoware/collision_detector/node.hpp:L142-L143 "create_polling_subscriber<OperationModeState>(this, "/api/operation_mode/state", rclcpp::QoS{1}.transient_local());"
+      operation_mode: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    pub:
+      diagnostics: {}
+    paths:
+      check:
+        # [AWF-CTL-032] autoware_universe@0.53.2:control/autoware_collision_detector/src/node.cpp:L181 "updater_.setPeriod(0.1);"
+        trigger: { timer: { period: 100ms } }
+        output: [diagnostics]
+        # [GAP-CTL-020] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  command/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    sub: [control_validator/control_cmd]
+  /api/operation_mode/state:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    sub: [control_validator/operational_mode_state, collision_detector/operation_mode]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [control_validator/kinematics, collision_detector/odometry]
+  /planning/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [control_validator/reference_trajectory]
+  trajectory_follower/lateral/predicted_trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [control_validator/predicted_trajectory, autonomous_emergency_braking/predicted_trajectory]
+  /localization/acceleration:
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    sub: [control_validator/measured_acceleration]
+  control_validator/validation_status:
+    type: autoware_control_validator/msg/ControlValidatorStatus
+    pub: [control_validator/validation_status]
+    external: sub
+  /perception/obstacle_segmentation/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [autonomous_emergency_braking/pointcloud, collision_detector/pointcloud]
+  /vehicle/status/velocity_status:
+    type: autoware_vehicle_msgs/msg/VelocityReport
+    sub: [autonomous_emergency_braking/velocity]
+  /sensing/imu/imu_data:
+    type: sensor_msgs/msg/Imu
+    sub: [autonomous_emergency_braking/imu]
+  /perception/object_recognition/objects:
+    type: autoware_perception_msgs/msg/PredictedObjects
+    sub: [autonomous_emergency_braking/objects, collision_detector/objects]
+  /autoware/state:
+    type: autoware_system_msgs/msg/AutowareState
+    sub: [autonomous_emergency_braking/autoware_state]
+  autonomous_emergency_braking/metrics:
+    type: tier4_metric_msgs/msg/MetricArray
+    pub: [autonomous_emergency_braking/metrics]
+    external: sub
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [control_validator/diagnostics, autonomous_emergency_braking/diagnostics, collision_detector/diagnostics]

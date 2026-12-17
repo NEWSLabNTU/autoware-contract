@@ -1,16 +1,26 @@
-# autoware_duplicated_node_checker/duplicated_node_checker.launch.xml
-# Namespace: /system
-#
-# Detects duplicate ROS node names and publishes a diagnostic.
-version: 1
+# duplicated_node_checker — reports ERROR when two nodes share a name; part of
+# /autoware/system, so every mode depends on it (system.yaml:L5, L15-L18).
+# Scope: autoware_duplicated_node_checker/launch/duplicated_node_checker.launch.xml under /system.
+# Register: docs/requirements/system.md.
+rlm: ">=0.3.45"
 
 nodes:
   duplicated_node_checker:
+    params:
+      update_rate: { type: double }
+      add_duplicated_node_names_to_msg: { type: bool }
+      nodes_to_ignore: { type: string_array }
     pub:
-      diagnostic: {}                            # /diagnostics
+      diagnostics: {}
+    paths:
+      on_timer:
+        # [AWF-SYS-028] autoware_launch@0.53.0:autoware_launch/config/system/duplicated_node_checker/duplicated_node_checker.param.yaml:L16 "update_rate: 10.0"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] get_node_names() walks the whole graph; budget to be measured
+        max_latency: 20ms
 
 topics:
-  # absolute — global diagnostics aggregation channel
   /diagnostics:
     type: diagnostic_msgs/msg/DiagnosticArray
-    pub: [duplicated_node_checker/diagnostic]
+    pub: [duplicated_node_checker/diagnostics]

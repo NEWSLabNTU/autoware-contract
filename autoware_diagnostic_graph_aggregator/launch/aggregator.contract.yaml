@@ -1,119 +1,121 @@
-# autoware_diagnostic_graph_aggregator/aggregator.launch.xml
-# Namespace: /system
+# Diagnostic graph aggregator and its availability converter: the fault detector
+# the MRM ladder is driven by.
+# Scope: autoware_diagnostic_graph_aggregator/launch/aggregator.launch.xml under /system.
+# Register: docs/requirements/system.md.
 #
-# Sources:
-#   source (agg): autoware_universe/system/autoware_diagnostic_graph_aggregator/src/node/aggregator.cpp
-#   source (conv): autoware_universe/system/autoware_diagnostic_graph_aggregator/src/node/converter.cpp
-version: 1
+# Neither node sets name= in the launch file (L16, L30), so the launch tree keys
+# them by executable (aggregator_node, converter_node); their ROS names are
+# /system/aggregator and /system/converter. The graph is autoware-main.yaml
+# (AWF-SYS-022); a unit without a status for its timeout (default 1.0 s,
+# [AWF-SYS-023]) turns STALE, which counts as ERROR, and a mode is available only
+# while its unit is OK (AWF-SYS-021).
+rlm: ">=0.3.45"
 
 nodes:
   aggregator_node:
+    params:
+      # [AWF-SYS-018] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/config/default.param.yaml:L5 "rate: 10.0"
+      rate: { type: double }
+      input_qos_depth: { type: integer }
+      graph_qos_depth: { type: integer }
+      initial_latch_suppression: { type: bool }
+      allow_override_for_debugging: { type: bool }
+      use_command_mode_mappings: { type: bool }
+      use_driving_mode_mappings: { type: bool }
+      graph_file: { type: string }
+      graph_vars: { type: string }
     sub:
-      diagnostics:                              # /diagnostics — QoS(input_qos_depth param)
-        state: true
+      diagnostics:
+        # [AWF-SYS-018] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/src/node/aggregator.cpp:L126-L128 "void AggregatorNode::on_diag(const DiagnosticArray & msg) { graph_->update(now(), msg);"
+        sampled: true
+        # [AWF-SYS-018] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/config/default.param.yaml:L6 "input_qos_depth: 1000"
+        qos: { reliability: reliable, durability: volatile, depth: 1000 }
     pub:
-      diag_graph_struct: {}                     # ~/struct — QoS(1).transient_local()
-      diag_graph_status: {}                     # ~/status — QoS(graph_qos_depth param)
-      unknowns: {}                              # ~/unknowns — QoS(1)
-      # CommandModeMapping member of aggregator_node:
-      # source: autoware_universe/system/autoware_diagnostic_graph_aggregator/src/node/command_mode_mapping.cpp:49
-      # ~/availability — QoS(1) — remap → /system/command_mode/availability
-      command_mode_availability: {}
+      # [AWF-SYS-019] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/src/node/aggregator.cpp:L66 "const auto qos_struct = rclcpp::QoS(1).transient_local();"
+      struct: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-SYS-019] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/config/default.param.yaml:L7 "graph_qos_depth: 1"
+      status: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-SYS-019] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/src/node/aggregator.cpp:L65 "const auto qos_unknown = rclcpp::QoS(1);"
+      unknowns: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-SYS-019] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/src/node/command_mode_mapping.cpp:L50 "pub_ = node.create_publisher<Availability>(\"~/availability\", rclcpp::QoS(1));"
+      availability: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      driving_mode_available: {}
+      driving_mode_continuable: {}
     srv:
-      reset:                                    # ~/reset — ResetDiagGraph
-        # diagnostic admin — no response time requirement
-      set_initializing:                         # ~/set_initializing — SetBool
-        # diagnostic admin — no response time requirement
-
+      reset: {}
+      set_initializing: {}
+      set_override: {}
+    paths:
+      on_timer:
+        # [AWF-SYS-018] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/config/default.param.yaml:L5 "rate: 10.0"
+        trigger: { timer: { rate: $(param rate) Hz } }
+        output: [status, unknowns, availability, driving_mode_available, driving_mode_continuable]
+        # [GAP-SYS-014] per-callback work budget (graph update over ~100 units), to be measured
+        max_latency: 10ms
   converter_node:
+    params:
+      stop: { type: integer }
+      autonomous: { type: integer }
+      local: { type: integer }
+      remote: { type: integer }
+      emergency_stop: { type: integer }
+      comfortable_stop: { type: integer }
+      pull_over: { type: integer }
     sub:
-      command_mode_availability:                # ~/command_mode/availability — QoS(1)
-        state: true
+      # [AWF-SYS-020] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/src/node/converter.cpp:L35 "\"~/command_mode/availability\", 1,"
+      command_mode_availability: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
     pub:
-      operation_mode_availability: {}           # ~/operation_mode/availability — QoS(1)
+      # [AWF-SYS-020] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/src/node/converter.cpp:L38 "create_publisher<OperationModeAvailability>(\"~/operation_mode/availability\", rclcpp::QoS(1));"
+      operation_mode_availability: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    paths:
+      # [AWF-SYS-020] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/src/node/converter.cpp:L62-L64 "pub_operation_mode_->publish(std::move(msg));"
+      convert:
+        trigger: { input: [command_mode_availability] }
+        output: [operation_mode_availability]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
 
 topics:
-  # absolute — global /diagnostics aggregated stream
   /diagnostics:
     type: diagnostic_msgs/msg/DiagnosticArray
     sub: [aggregator_node/diagnostics]
-
-  # absolute — diagnostic graph structure / status (consumed by hazard_status_converter, logging)
-  # remap: ~/struct → /diagnostics_graph/struct, ~/status → /diagnostics_graph/status, ~/unknowns → /diagnostics_graph/unknowns
-  # Source (types):  src/universe/autoware_universe/system/autoware_diagnostic_graph_aggregator/src/common/types/diagnostics.hpp:31-32
-  # Source (QoS):    src/universe/autoware_universe/system/autoware_diagnostic_graph_aggregator/src/node/aggregator.cpp:43-51
   /diagnostics_graph/struct:
     type: tier4_system_msgs/msg/DiagGraphStruct
-    pub: [aggregator_node/diag_graph_struct]
-    qos:
-      reliability: reliable
-      durability: transient_local       # QoS(1).transient_local()
-      depth: 1
+    pub: [aggregator_node/struct]
   /diagnostics_graph/status:
     type: tier4_system_msgs/msg/DiagGraphStatus
-    pub: [aggregator_node/diag_graph_status]
-    qos:
-      reliability: reliable             # QoS(graph_qos_depth) — depth is parameter-driven; default reliable
+    pub: [aggregator_node/status]
   /diagnostics_graph/unknowns:
     type: diagnostic_msgs/msg/DiagnosticArray
     pub: [aggregator_node/unknowns]
-    qos:
-      reliability: reliable
-      depth: 1
-
-  # converter inputs/outputs
-  # relative → /system/command_mode/availability
-  # source: command_mode_mapping.cpp:49 — type tier4_system_msgs/msg/CommandModeAvailability
-  # Published by aggregator_node (~/availability remap → /system/command_mode/availability,
-  # CommandModeMapping is a member of AggregatorNode, see aggregator.launch.xml line 18).
-  command_mode/availability:
+    external: sub
+  /system/command_mode/availability:
     type: tier4_system_msgs/msg/CommandModeAvailability
-    pub: [aggregator_node/command_mode_availability]
+    pub: [aggregator_node/availability]
     sub: [converter_node/command_mode_availability]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
-
-  # relative → /system/operation_mode/availability (consumed by mrm_handler)
-  operation_mode/availability:
-    type: tier4_system_msgs/msg/OperationModeAvailability  # confirmed by Phase 36 runtime enforcement
+  # Published with no consumer at default args (the driving_mode_manager of 2.2
+  # is not launched); [REC-SYS-007] for the broken mapping behind them.
+  /system/driving_mode/available:
+    type: tier4_system_msgs/msg/DrivingModeFlag
+    pub: [aggregator_node/driving_mode_available]
+    external: sub
+  /system/driving_mode/continuable:
+    type: tier4_system_msgs/msg/DrivingModeFlag
+    pub: [aggregator_node/driving_mode_continuable]
+    external: sub
+  /system/operation_mode/availability:
+    type: tier4_system_msgs/msg/OperationModeAvailability
     pub: [converter_node/operation_mode_availability]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
-
-  # Pre-remap aliases — Autoware 1.5.0 publishes the unremapped
-  # `~/struct`, `~/status`, `~/unknowns`, `~/availability` topics
-  # under the node's own namespace (`/system/aggregator/...`)
-  # alongside the remapped `/diagnostics_graph/*` and
-  # `/system/command_mode/*` outputs. Same types and QoS as the
-  # remapped sides (single rclcpp create_publisher call, two visible
-  # DDS topics because rclcpp's expand path runs once but DDS sees
-  # both before and after remap resolution in this build).
-  /system/aggregator/struct:
-    type: tier4_system_msgs/msg/DiagGraphStruct
-    pub: [aggregator_node/diag_graph_struct]
-    qos: { reliability: reliable, durability: transient_local, depth: 1 }
-  /system/aggregator/status:
-    type: tier4_system_msgs/msg/DiagGraphStatus
-    pub: [aggregator_node/diag_graph_status]
-    qos: { reliability: reliable, depth: 1 }
-  /system/aggregator/unknowns:
-    type: diagnostic_msgs/msg/DiagnosticArray
-    pub: [aggregator_node/unknowns]
-    qos: { reliability: reliable, depth: 1 }
-  /system/aggregator/availability:
-    type: tier4_system_msgs/msg/CommandModeAvailability
-    pub: [aggregator_node/command_mode_availability]
-    qos: { reliability: reliable, depth: 1 }
 
 services:
-  # absolute — remap: ~/reset → /diagnostics_graph/reset
   /diagnostics_graph/reset:
-    type: autoware_system_msgs/srv/ResetDiagGraph
+    type: tier4_system_msgs/srv/ResetDiagGraph
     server: [aggregator_node/reset]
-
-  # absolute — ~/set_initializing has no remap declared, so falls under node FQN; keep as-is
-  diag_graph/set_initializing:
+  /system/aggregator/set_initializing:
     type: std_srvs/srv/SetBool
     server: [aggregator_node/set_initializing]
+    external: client
+  aggregator/set_override:
+    type: tier4_system_msgs/srv/SetDiagGraphOverride
+    server: [aggregator_node/set_override]
+    external: client

@@ -1,0 +1,96 @@
+# Contract: sample_vehicle_launch/launch/vehicle_interface.launch.xml
+# Scope namespace: / (included by tier4_vehicle_launch vehicle.launch.xml when
+# launch_vehicle_interface is true, the autoware.launch.xml default).
+#
+# THE VEHICLE BOUNDARY. The sample vehicle launch starts no vehicle interface
+# node [AWF-VEH-012]: on a real vehicle this launch file is replaced by the
+# drive-by-wire interface of the vehicle model. Every topic below is therefore
+# one side of the Autoware <-> vehicle interface [AWF-VEH-001], and this file
+# states what the external side must do:
+#
+#   commands (Autoware -> vehicle): external subscriber. The vehicle must reach
+#     its own safe state when control_cmd goes silent (on_silence, GAP-VEH-001).
+#   status (vehicle -> Autoware): external publisher. The rates, bursts and ages
+#     the vehicle must deliver are stated on the Autoware subscribers that read
+#     them (vehicle_velocity_converter.contract.yaml here; the steering, gear and
+#     control-mode consumers in the control/system contracts, GAP-VEH-002/003/006).
+#
+# Autoware's own numbers for this boundary, for reference: status design rate
+# 10 Hz [AWF-VEH-003] while the AWF sample vehicle-interface design publishes all
+# status at 50 Hz [AWF-VEH-004]; control_cmd comes at about 33 Hz
+# (ctrl_period 0.03 s) [AWF-VEH-006]; steering consumers never check the age of
+# what they read [AWF-VEH-005]; the only in-Autoware detectors are rate monitors
+# (WARN < 5 Hz, ERROR < 1 Hz or 1 s silence) on velocity and steering [AWF-VEH-011];
+# response speed is a non-goal of the AWF vehicle design [AWF-VEH-014].
+#
+# Not expressible in the grammar for an external side, kept in the register:
+# the status stamp semantics [AWF-VEH-009] and clock-sync bound [GAP-VEH-005], the vehicle's command
+# processing latency [GAP-VEH-007], the control-mode request response time
+# [GAP-VEH-008], an offered QoS deadline [REC-VEH-001] and E2E protection of the
+# command path [REC-VEH-002].
+# Register: docs/requirements/vehicle.md.
+rlm: ">=0.3.45"
+
+topics:
+  # ---- commands: Autoware -> vehicle ------------------------------------
+  /control/command/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    # [GAP-VEH-001] the vehicle detects 100 ms without a command (about 3 lost 30 ms
+    #   periods) and starts its own bounded-deceleration stop; AWF states the
+    #   reaction but no time [AWF-VEH-007]
+    external: { side: sub, on_silence: { after: 100ms } }
+  # Command QoS (depth 1, reliable, volatile) is the spec's [AWF-VEH-008]; it is left to
+  # the publishing gate's contract, which publishes transient_local (AWF documents the mismatch).
+  /control/command/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    external: sub
+  /control/command/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    external: sub
+  /control/command/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    external: sub
+  /control/command/emergency_cmd:
+    type: tier4_vehicle_msgs/msg/VehicleEmergencyStamped
+    external: sub
+
+  # ---- status: vehicle -> Autoware --------------------------------------
+  # QoS of every status topic is fixed by autoware_component_interface_specs:
+  # [AWF-VEH-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/vehicle.hpp:L39-L41 "static constexpr size_t depth = 1;"
+  /vehicle/status/velocity_status:
+    type: autoware_vehicle_msgs/msg/VelocityReport
+    external: pub
+    # [AWF-VEH-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/vehicle.hpp:L40 "static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_RELIABLE;"
+    qos: { reliability: reliable, durability: volatile, depth: 1 }
+  /vehicle/status/steering_status:
+    type: autoware_vehicle_msgs/msg/SteeringReport
+    external: pub
+    # [AWF-VEH-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/vehicle.hpp:L49 "static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_RELIABLE;"
+    qos: { reliability: reliable, durability: volatile, depth: 1 }
+  /vehicle/status/gear_status:
+    type: autoware_vehicle_msgs/msg/GearReport
+    external: pub
+    # [AWF-VEH-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/vehicle.hpp:L58 "static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_RELIABLE;"
+    qos: { reliability: reliable, durability: volatile, depth: 1 }
+  /vehicle/status/turn_indicators_status:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsReport
+    external: pub
+    # [AWF-VEH-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/vehicle.hpp:L67 "static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_RELIABLE;"
+    qos: { reliability: reliable, durability: volatile, depth: 1 }
+  /vehicle/status/hazard_lights_status:
+    type: autoware_vehicle_msgs/msg/HazardLightsReport
+    external: pub
+    # [AWF-VEH-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/vehicle.hpp:L76 "static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_RELIABLE;"
+    qos: { reliability: reliable, durability: volatile, depth: 1 }
+  # [GAP-VEH-006] control_mode must be published periodically (>= 10 Hz) so that a
+  #   driver override is seen within 100 ms; consumers in the control contract
+  /vehicle/status/control_mode:
+    type: autoware_vehicle_msgs/msg/ControlModeReport
+    external: pub
+    # [AWF-VEH-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/vehicle.hpp:L85 "static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_RELIABLE;"
+    qos: { reliability: reliable, durability: volatile, depth: 1 }
+
+services:
+  /control/control_mode_request:
+    type: autoware_vehicle_msgs/srv/ControlModeCommand
+    external: server

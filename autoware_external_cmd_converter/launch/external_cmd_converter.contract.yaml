@@ -1,56 +1,79 @@
-# autoware_external_cmd_converter/external_cmd_converter.launch.py
-# Namespace: /control
-#
-# Sources:
-#   source: autoware_universe/vehicle/autoware_external_cmd_converter/src/node.cpp
-version: 1
+# Contract for autoware_external_cmd_converter/launch/external_cmd_converter.launch.py
+# (scope ns /control): converts the selected operator pedals command into a control
+# command for the gate. A standalone process (single-threaded executor; the
+# target_container argument it receives is ignored).
+# Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
+rlm: ">=0.3.45"
 
 nodes:
-  # Converts external pedals+steering commands to autoware_control_msgs/Control
   external_cmd_converter:
+    params:
+      timer_rate: { type: double }
+      control_command_timeout: { type: double }
+      emergency_stop_timeout: { type: double }
     sub:
-      pedals_cmd: {}                            # in/pedals_cmd → /external/selected/pedals_cmd
-      heartbeat: {}                             # in/heartbeat → /external/selected/heartbeat
-      steering_cmd:                             # in/steering_cmd → /external/selected/steering_cmd
-        state: true
-      odometry:                                 # in/odometry → /localization/kinematic_state
-        state: true
-      gear_cmd:                                 # in/gear_cmd → /external/selected/gear_cmd
-        state: true
-      current_gate_mode:                        # in/current_gate_mode → /control/current_gate_mode
-        state: true
+      # [AWF-CTL-038] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/src/node.cpp:L32-L33 "pedals_cmd_sub_ = create_subscription<PedalsCommand>("in/pedals_cmd", 1, std::bind(&ExternalCmdConverterNode::on_pedals_cmd, this, _1));"
+      pedals_cmd:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-CTL-041] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/launch/external_cmd_converter.launch.py:L66 "default_value="1.0","
+        max_age: { duration: 1s, param: control_command_timeout, source: requirement }
+        # [GAP-CTL-014] relayed 1:1 from the operator inputs of the selector
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-038] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/src/node.cpp:L34-L35 "heartbeat_sub_ = create_subscription<ManualOperatorHeartbeat>("in/heartbeat", 1, std::bind(&ExternalCmdConverterNode::on_heartbeat, this, _1));"
+      heartbeat:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-CTL-041] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/launch/external_cmd_converter.launch.py:L71 "default_value="3.0","
+        max_age: { duration: 3s, param: emergency_stop_timeout, source: requirement }
+        # [GAP-CTL-014]
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      # [AWF-CTL-040] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/include/autoware_external_cmd_converter/node.hpp:L68-L69 "create_polling_subscriber<SteeringCommand>(this, "in/steering_cmd");"
+      steering_cmd: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-040] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/include/autoware_external_cmd_converter/node.hpp:L71 "create_polling_subscriber<Odometry>(this, "in/odometry");"
+      odometry: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-040] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/include/autoware_external_cmd_converter/node.hpp:L73-L74 "create_polling_subscriber<GearCommand>(this, "in/gear_cmd");"
+      gear_cmd: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-CTL-040] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/include/autoware_external_cmd_converter/node.hpp:L76-L77 "create_polling_subscriber<GateMode>(this, "in/current_gate_mode");"
+      current_gate_mode: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
     pub:
-      control_cmd: {}                           # out/control_cmd → /external/selected/control_cmd
+      # [AWF-CTL-038] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/src/node.cpp:L31 "cmd_pub_ = create_publisher<Control>("out/control_cmd", rclcpp::QoS{1});"
+      control_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      diagnostics: {}
     paths:
-      main:
-        input: pedals_cmd
+      convert:
+        trigger: { input: [pedals_cmd] }
         output: [control_cmd]
-        max_latency: 5ms                       # simple conversion, no heavy computation
+        # [GAP-CTL-019] converter share of the external command chain
+        max_latency: { duration: 2ms, source: requirement }
+      topic_status:
+        # [AWF-CTL-039] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/launch/external_cmd_converter.launch.py:L56 "default_value="10.0","
+        trigger: { timer: { rate: $(param timer_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-CTL-020] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
 
 topics:
-  # Cross-scope absolute paths after launch remaps
   /external/selected/pedals_cmd:
-    type: autoware_adapi_v1_msgs/msg/PedalsCommand  # source: external_cmd_selector_node.hpp
+    type: autoware_adapi_v1_msgs/msg/PedalsCommand
     sub: [external_cmd_converter/pedals_cmd]
   /external/selected/heartbeat:
-    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat  # source: external_cmd_selector.cpp pub_heartbeat_<OperatorHeartbeat>
+    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat
     sub: [external_cmd_converter/heartbeat]
   /external/selected/steering_cmd:
-    type: autoware_adapi_v1_msgs/msg/SteeringCommand  # source: external_cmd_selector_node.hpp
+    type: autoware_adapi_v1_msgs/msg/SteeringCommand
     sub: [external_cmd_converter/steering_cmd]
+  /external/selected/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    sub: [external_cmd_converter/gear_cmd]
   /localization/kinematic_state:
     type: nav_msgs/msg/Odometry
     sub: [external_cmd_converter/odometry]
-  /external/selected/gear_cmd:
-    type: autoware_vehicle_msgs/msg/GearCommand  # declared from upstream msg pkg / cross-leaf consistency
-    sub: [external_cmd_converter/gear_cmd]
   /control/current_gate_mode:
-    type: tier4_control_msgs/msg/GateMode  # confirmed by Phase 36 runtime enforcement
+    type: tier4_control_msgs/msg/GateMode
     sub: [external_cmd_converter/current_gate_mode]
-  # out/control_cmd → /external/selected/control_cmd
   /external/selected/control_cmd:
     type: autoware_control_msgs/msg/Control
     pub: [external_cmd_converter/control_cmd]
-    qos:
-      reliability: reliable           # QoS(1)
-      depth: 1
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [external_cmd_converter/diagnostics]

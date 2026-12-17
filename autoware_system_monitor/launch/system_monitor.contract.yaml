@@ -1,0 +1,87 @@
+# system_monitor — eight host monitors in one multi-threaded container.
+# Scope: autoware_system_monitor/launch/system_monitor.launch.xml under /system/system_monitor.
+# Register: docs/requirements/system.md.
+#
+# Every monitor reports through a diagnostic_updater onto /diagnostics. The
+# graph's hardware.yaml exists but autoware-main.yaml does not include it
+# (autoware-main.yaml:L1-L8), so no host fault (CPU, memory, NTP offset, disk)
+# removes a mode in 2.1.0 ([GAP-SYS-018]). mem_monitor and voltage_monitor have
+# no collection timer of their own; only their updater publishes.
+#
+# No criticality is written: every /diagnostics publisher is counted as feeding the
+# fault_diagnosed hazard through the aggregator, although these diagnostic names
+# are not units of the loaded graph (see the register, "Upstream tool issues").
+rlm: ">=0.3.45"
+
+nodes:
+  cpu_monitor:
+    pub:
+      diagnostics: {}
+    paths:
+      collect:
+        # [AWF-SYS-031] autoware_universe@0.53.2:system/autoware_system_monitor/src/cpu_monitor/cpu_monitor_base.cpp:L119-L120 "this, get_clock(), 1s, std::bind(&CPUMonitorBase::onTimer, this), timer_callback_group_);"
+        trigger: { timer: { period: 1s } }
+        output: [diagnostics]
+        # [GAP-SYS-014] collection runs external commands; budget to be measured
+        max_latency: 500ms
+  net_monitor:
+    pub:
+      diagnostics: {}
+    paths:
+      collect:
+        # [AWF-SYS-031] autoware_universe@0.53.2:system/autoware_system_monitor/src/net_monitor/net_monitor.cpp:L90 "timer_ = rclcpp::create_timer(this, get_clock(), 1s, std::bind(&NetMonitor::on_timer, this));"
+        trigger: { timer: { period: 1s } }
+        output: [diagnostics]
+        # [GAP-SYS-014] collection runs external commands; budget to be measured
+        max_latency: 500ms
+  ntp_monitor:
+    pub:
+      diagnostics: {}
+    paths:
+      collect:
+        # [AWF-SYS-031] autoware_universe@0.53.2:system/autoware_system_monitor/src/ntp_monitor/ntp_monitor.cpp:L58-L59 "this, get_clock(), 1s, std::bind(&NTPMonitor::onTimer, this), timer_callback_group_);"
+        trigger: { timer: { period: 1s } }
+        output: [diagnostics]
+        # [GAP-SYS-014] collection runs external commands; budget to be measured
+        max_latency: 500ms
+  process_monitor:
+    pub:
+      diagnostics: {}
+    paths:
+      collect:
+        # [AWF-SYS-031] autoware_universe@0.53.2:system/autoware_system_monitor/src/process_monitor/process_monitor.cpp:L496-L497 "this, get_clock(), 1s, std::bind(&ProcessMonitor::onTimer, this), timer_callback_group_);"
+        trigger: { timer: { period: 1s } }
+        output: [diagnostics]
+        # [GAP-SYS-014] collection runs external commands; budget to be measured
+        max_latency: 500ms
+  hdd_monitor:
+    pub:
+      diagnostics: {}
+    paths:
+      collect:
+        # [AWF-SYS-031] autoware_universe@0.53.2:system/autoware_system_monitor/src/hdd_monitor/hdd_monitor.cpp:L415 "timer_ = rclcpp::create_timer(this, get_clock(), 1s, std::bind(&HddMonitor::onTimer, this));"
+        trigger: { timer: { period: 1s } }
+        output: [diagnostics]
+        # [GAP-SYS-014] collection runs external commands; budget to be measured
+        max_latency: 500ms
+  gpu_monitor:
+    pub:
+      diagnostics: {}
+    paths:
+      collect:
+        # [AWF-SYS-031] autoware_universe@0.53.2:system/autoware_system_monitor/src/gpu_monitor/gpu_monitor_base.cpp:L55 "timer_ = rclcpp::create_timer(this, get_clock(), 1s, std::bind(&GPUMonitorBase::onTimer, this));"
+        trigger: { timer: { period: 1s } }
+        output: [diagnostics]
+        # [GAP-SYS-014] collection runs external commands; budget to be measured
+        max_latency: 500ms
+  mem_monitor:
+    pub:
+      diagnostics: {}
+  voltage_monitor:
+    pub:
+      diagnostics: {}
+
+topics:
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [cpu_monitor/diagnostics, net_monitor/diagnostics, ntp_monitor/diagnostics, process_monitor/diagnostics, hdd_monitor/diagnostics, gpu_monitor/diagnostics, mem_monitor/diagnostics, voltage_monitor/diagnostics]
