@@ -471,9 +471,9 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 ### REC-SYS-001 — informational nodes run below the MRM chain
 - **Class:** 3 (recommended)
-- **Applies to:** autoware_hazard_status_converter/launch/hazard_status_converter.contract.yaml, autoware_diagnostic_graph_utils/launch/logging.contract.yaml, autoware_processing_time_checker/launch/processing_time_checker.contract.yaml, autoware_component_state_monitor/launch/component_state_monitor.contract.yaml — nodes.*.criticality (low)
+- **Applies to:** autoware_hazard_status_converter/launch/hazard_status_converter.contract.yaml, autoware_diagnostic_graph_utils/launch/logging.contract.yaml, autoware_processing_time_checker/launch/processing_time_checker.contract.yaml — nodes.*.criticality (low)
 - **Statement:** Nodes no hazard reaches are scheduled low.
-- **Reason:** They feed no mode; a low criticality keeps them from competing with the MRM chain. Written only where the checker confirms no hazard reaches the node (it derives criticality for every /diagnostics publisher, so system_monitor and pipeline_latency_monitor stay unwritten).
+- **Reason:** They feed no mode; a low criticality keeps them from competing with the MRM chain. Written only where the checker confirms no hazard reaches the node (it derives criticality for every /diagnostics publisher, so system_monitor and pipeline_latency_monitor stay unwritten). component_state_monitor is not covered: its launch states reach fault_diagnosed through the legacy /autoware/state that autonomous_emergency_braking polls (AWF-CTL-031), so its criticality is derived.
 - **Status:** adopted
 - **Autoware 2.1.0 meets it:** n/a (deployment choice)
 

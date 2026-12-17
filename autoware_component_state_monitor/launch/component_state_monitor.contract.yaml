@@ -24,8 +24,9 @@ args:
 
 nodes:
   component:
-    # [REC-SYS-001] its outputs feed only the legacy AutowareState API, no mode
-    criticality: low
+    # criticality derived (not written): its launch states feed /adapi/node/autoware_state,
+    # whose /autoware/state AEB polls (AWF-CTL-031), and AEB's /diagnostics reach
+    # fault_diagnosed through the diagnostic graph
     sub:
       # [AWF-SYS-027] autoware_universe@0.53.2:system/autoware_component_state_monitor/src/main.cpp:L86-L87 "\"/diagnostics\", 100, std::bind(&StateMonitor::on_diag, this, std::placeholders::_1));"
       diagnostics: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 100 } }
