@@ -4,7 +4,7 @@
 # Strips the cluster features from the clustering result; a standalone process
 # [AWF-PER-003], one output per input, header kept [AWF-PER-007].
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   detected_object_feature_remover:

@@ -19,7 +19,7 @@
 # subscription triggers or a timer path, and its age check belongs in the path_with_lane_id
 # callback (see the planning register, GAP-PLN-006).
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   behavior_path_planner:
@@ -41,7 +41,9 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] 3 EKF periods + transport and cache wait; Autoware's own check is
         #   0.9 s of publish-time age and is ignored (AWF-PLN-003)
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-PLN-006] a stale input is a diagnosed fault: the timeout check runs in the
         #   next tick and its ERROR goes out with that tick (one period + the tick's budget)
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
@@ -50,7 +52,9 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-PLN-006]
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
       # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L101 "autoware_utils::InterProcessPollingSubscriber<Scenario> scenario_subscriber_{"
@@ -62,7 +66,9 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] 10 Hz perception: two lost messages + the newest in transit
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-PLN-006]
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
       # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L106 "this, "~/input/occupancy_grid_map"};"
@@ -70,7 +76,9 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-PLN-006]
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
       # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L108 "this, "~/input/costmap"};"
@@ -129,25 +137,33 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] any cached message is accepted regardless of age (AWF-PLN-005)
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L66 "this, "~/input/no_ground_pointcloud", autoware_utils_rclcpp::single_depth_sensor_qos()};"
       no_ground_pointcloud:
         sampled: true
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L69 "sub_vehicle_odometry_{this, "~/input/vehicle_odometry"};"
       vehicle_odometry:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L73 "sub_acceleration_{this, "~/input/accel"};"
       accel:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L77 "sub_traffic_signals_{this, "~/input/traffic_signals"};"
       traffic_signals:
         sampled: true
@@ -157,7 +173,9 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L84 "sub_lanelet_map_{this, "~/input/vector_map", rclcpp::QoS{1}.transient_local()};"
       vector_map:
         sampled: true

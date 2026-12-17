@@ -10,7 +10,7 @@
 # [REC-PER-004] add a topic monitor on /perception/occupancy_grid_map/map (10 Hz nominal,
 #   0.3 s timeout) linked into /autoware/perception.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   occupancy_grid_map_node:

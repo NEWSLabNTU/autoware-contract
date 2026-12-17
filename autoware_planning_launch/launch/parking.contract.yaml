@@ -4,7 +4,7 @@
 # (component_container_mt). Both run on 10 Hz timers and produce output only while the
 # scenario selector selects PARKING.
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 args:
   launch_parking_module: { type: bool }

@@ -4,7 +4,7 @@
 # subscription callback, dropping one whose header.stamp is older than
 # th_max_message_delay_sec with a throttled WARN only (Findings 12).
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   scenario_selector:
@@ -19,12 +19,16 @@ nodes:
         #   autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L429 "if (delay_sec <= th_max_message_delay_sec_) {"
         #   [REC-PLN-002] lower it to the 0.2 s chain budget (GAP-PLN-003): at 1.0 s it is
         #   ten planning periods wide and equal to the validator's latency threshold
-        max_age: { duration: 1s, param: th_max_message_delay_sec, source: requirement }
+        max_outage: { duration: 1s, param: th_max_message_delay_sec, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L461 ""input/parking/trajectory", rclcpp::QoS{1},"
       parking_trajectory:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-PLN-010] same gate as the lane-driving trajectory
-        max_age: { duration: 1s, param: th_max_message_delay_sec, source: requirement }
+        max_outage: { duration: 1s, param: th_max_message_delay_sec, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L465 ""input/lanelet_map", rclcpp::QoS{1}.transient_local(),"
       #   (onMap and onRoute store their message; the timer reads it)
       lanelet_map:

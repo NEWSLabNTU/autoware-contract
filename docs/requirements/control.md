@@ -68,7 +68,7 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### AWF-CTL-007 — trajectory staleness 0.9 s
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.controller_node_exe.sub.reference_trajectory.max_age
+- **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.controller_node_exe.sub.reference_trajectory.max_outage
 - **Statement:** The controller reports a diagnostic ERROR when the last trajectory is older than `cyclic_message_timeout_thr_sec` = 0.9 s. The age is measured from the DDS source timestamp (publish time), not header.stamp, and the ERROR is not linked into the 2.1.0 control diagnostic graph (only `control_state` is), so it is a requirement with no fault reaction here.
 - **Citation:**
   - autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/trajectory_follower/trajectory_follower_node.param.yaml:L22 "cyclic_message_timeout_thr_sec: 0.9"
@@ -96,7 +96,7 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### AWF-CTL-010 — lane departure checker pose timeout 1.0 s
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.lane_departure_checker_node.sub.odometry.max_age
+- **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.lane_departure_checker_node.sub.odometry.max_outage
 - **Statement:** The checker intends to treat odometry older than 1.0 s as timed out. The implementation computes `stamp - now` and so never fires on stale data (see Upstream defects); the contract states the intended requirement.
 - **Citation:**
   - autoware_universe@0.53.2:control/autoware_lane_departure_checker/src/lane_departure_checker_node/lane_departure_checker_node.cpp:L220 "constexpr double th_pose_timeout = 1.0;"
@@ -176,7 +176,7 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### AWF-CTL-019 — MRM state heartbeat 0.5 s at the gate
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.sub.mrm_state.{max_age,fault_reaction}, paths.heartbeat_stop (a timer path: the check runs in onTimer)
+- **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.sub.mrm_state.{max_outage,fault_reaction}, paths.heartbeat_stop (a timer path: the check runs in onTimer)
 - **Statement:** When no MRM state has arrived for `system_emergency_heartbeat_timeout` = 0.5 s, the gate publishes its own emergency stop. The age is the arrival time of the last message (an application watchdog evaluated on the 10 Hz timer), not header.stamp.
 - **Citation:**
   - autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/vehicle_cmd_gate/vehicle_cmd_gate.param.yaml:L17 "system_emergency_heartbeat_timeout: 0.5"
@@ -223,7 +223,7 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### AWF-CTL-024 — transition manager input timeout 3.0 s
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.autoware_operation_mode_transition_manager.sub.{kinematics,trajectory,trajectory_follower_control_cmd,control_cmd}.max_age
+- **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.autoware_operation_mode_transition_manager.sub.{kinematics,trajectory,trajectory_follower_control_cmd,control_cmd}.max_outage
 - **Statement:** Inputs older than `input_timeout` = 3.0 s (header/command stamp) are left out of the mode-change checks; the only other effect is a WARN log, so no fault reaction is stated.
 - **Citation:**
   - autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/operation_mode_transition_manager/operation_mode_transition_manager.param.yaml:L16 "input_timeout: 3.0"
@@ -266,7 +266,7 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### AWF-CTL-029 — command latency bound 10 ms
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_control_launch/launch/control_checker.contract.yaml — nodes.control_validator.sub.control_cmd.{max_age,fault_reaction}
+- **Applies to:** autoware_control_launch/launch/control_checker.contract.yaml — nodes.control_validator.sub.control_cmd.{max_outage,fault_reaction}
 - **Statement:** The validator flags a command whose stamp is 10 ms or more older than its arrival. The gate keeps the controller stamp (the cycle start), so this bounds controller cycle start -> controller -> gate -> validator. The check runs only in AUTONOMOUS with Autoware control enabled, and its diagnostic is not linked into the 2.1.0 control diagnostic graph.
 - **Citation:**
   - autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/control_validator/control_validator.param.yaml:L31 "nominal_latency: 0.01"
@@ -372,7 +372,7 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### AWF-CTL-041 — external command timeouts 1.0 s / 3.0 s (diagnostic)
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_external_cmd_converter/launch/external_cmd_converter.contract.yaml — nodes.external_cmd_converter.sub.{pedals_cmd,heartbeat}.max_age
+- **Applies to:** autoware_external_cmd_converter/launch/external_cmd_converter.contract.yaml — nodes.external_cmd_converter.sub.{pedals_cmd,heartbeat}.max_outage
 - **Statement:** While the gate mode is EXTERNAL, the converter reports ERROR when no pedals command arrived for `control_command_timeout` = 1.0 s or no heartbeat for `emergency_stop_timeout` = 3.0 s (arrival times). This is a diagnostic only; it is linked into /autoware/control/local and /remote.
 - **Citation:**
   - autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/launch/external_cmd_converter.launch.py:L66 "default_value="1.0","
@@ -439,7 +439,7 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### GAP-CTL-004 — controller odometry age 100 ms with a reaction
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.controller_node_exe.sub.current_odometry.{max_age,fault_reaction}
+- **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.controller_node_exe.sub.current_odometry.{max_outage,fault_reaction}
 - **Statement:** The controller shall not use odometry older than 100 ms (header.stamp); on omission or late odometry it shall command its emergency stop (path odometry_fault_stop) within the next control cycle (30 ms).
 - **Reason:** The controller never checks odometry age and the polling cache returns the last pose forever (AWF-CTL-002), so a dead localizer leaves MPC/PID tracking a frozen pose. Arithmetic: the EKF publishes at 50 Hz (autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/ekf_localizer.param.yaml:L19 "predict_frequency: 50.0"); allow 3 EKF periods (60 ms: two lost outputs) + one control period of waiting in the cache (30 ms) + 10 ms transport and compute = 100 ms. At 25 m/s that is 2.5 m of unobserved motion.
 - **Inputs:** AWF-CTL-001, AWF-CTL-002
@@ -457,7 +457,7 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### GAP-CTL-006 — steering report age 300 ms
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.controller_node_exe.sub.current_steering.max_age; autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.sub.steering.max_age
+- **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.controller_node_exe.sub.current_steering.max_outage; autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.sub.steering.max_outage
 - **Statement:** Controller and gate shall not use a steering report older than 300 ms.
 - **Reason:** AWF documents that both read the latest steering angle and do not check its age: autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/list/vehicle-status-steering-status.md:L23 "read the latest steering angle and do not check its age". MPC uses the measured steer as its initial state and the gate's steer-difference filter and stop command use it, so a frozen report biases both. 300 ms = 3 x the 10 Hz design period (same file L7 "rate: 10 (design value)").
 - **Status:** proposed (multiplier 3 is a choice; confirm against the vehicle interface rate)
@@ -492,7 +492,7 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### GAP-CTL-010 — gate rejects stale external commands (1 s)
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.sub.external_control_cmd.{max_age,fault_reaction}
+- **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.sub.external_control_cmd.{max_outage,fault_reaction}
 - **Statement:** While in EXTERNAL, the gate shall stop (cmd_watchdog_stop) when the external control command is older than 1 s, starting the stop within 100 ms of detection.
 - **Reason:** The converter's 1.0 s pedals timeout and 3.0 s heartbeat timeout are diagnostics only (AWF-CTL-041) and the gate's own external heartbeat check is disabled by default (autoware_launch@0.53.0:autoware_universe_launch/autoware_control_launch/launch/control.launch.xml:L14 "<arg name="check_external_emergency_heartbeat" default="false"/>"). A lost operator link leaves the vehicle executing the last command. 1 s re-uses AWF's own pedals timeout as the bound so the gate acts where the converter only reports.
 - **Inputs:** AWF-CTL-041
@@ -536,7 +536,7 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### GAP-CTL-015 — AEB input freshness with a reaction
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_control_launch/launch/control_checker.contract.yaml — nodes.autonomous_emergency_braking.sub.{pointcloud,velocity}.{max_age,fault_reaction}
+- **Applies to:** autoware_control_launch/launch/control_checker.contract.yaml — nodes.autonomous_emergency_braking.sub.{pointcloud,velocity}.{max_outage,fault_reaction}
 - **Statement:** AEB shall treat a point cloud or a velocity report older than 300 ms as a fault and report ERROR (path input_fault) within one AEB period.
 - **Reason:** With a missing input AEB returns "no collision" and reports OK: autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/src/node.cpp:L452 "const std::string error_msg = "[AEB]: No Collision";" (reached through checkCollision returning false at L470-L471 when fetchLatestData fails), and it uses stale cached data otherwise. The point-cloud timeout was requested in https://github.com/autowarefoundation/autoware_universe/issues/5633 and is still absent. AEB is the last-resort function, so failing silent defeats it. 300 ms = 3 periods of the 10 Hz LiDAR/velocity cycle (velocity status design rate: autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/list/vehicle-status-velocity-status.md:L7 "rate: 10 (design value)").
 - **Inputs:** AWF-CTL-030, AWF-CTL-031
@@ -563,7 +563,7 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### GAP-CTL-018 — shift decider command age 300 ms
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.autoware_shift_decider.sub.control_cmd.max_age
+- **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.autoware_shift_decider.sub.control_cmd.max_outage
 - **Statement:** The shift decider shall not decide the gear from a controller command older than 300 ms.
 - **Reason:** It publishes a gear derived from the last cached command forever (AWF-CTL-012); a drive/reverse decision from a stale command is a direction hazard at low speed. 300 ms = 10 control periods, well inside AWF's 0.5-2.0 s mechanical shift time (autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/list/control-command-gear-cmd.md:L51 "Mechanical gear shifting takes time (typically 0.5s - 2.0s).").
 - **Inputs:** AWF-CTL-012

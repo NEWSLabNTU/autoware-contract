@@ -7,7 +7,7 @@ lost.
 
 The contracts are written in the
 [ros-launch-manifest](https://github.com/NEWSLabNTU/ros-launch-manifest) (rlm)
-grammar, **v0.3.46**, and are runtime-agnostic. They state no vehicle speed:
+grammar, **v0.3.48**, and are runtime-agnostic. They state no vehicle speed:
 FTTIs and stop settles are derived from the deployment's own parameters
 ([docs/odd.md](docs/odd.md)), and the vehicle interface, sensor kit, map and
 platform plug in per deployment ([docs/deployment.md](docs/deployment.md)). Two realizers consume them:

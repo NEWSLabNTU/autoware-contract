@@ -24,7 +24,7 @@
 # [AWF-PER-011]:
 # [REC-PER-001] set diagnostics_warn_extrapolation 0.4 s, diagnostics_error_extrapolation 0.0 s.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 args:
   input/detection01/channel: {}
@@ -40,7 +40,9 @@ nodes:
         sampled: true
         # [GAP-PER-005] at each publication the newest measurement reflected is at most
         #   400 ms old (150 sensing + 100 detection + 20 update + 100 publication + 5 transport)
-        max_age: { duration: 400ms, source: requirement }
+        max_outage: { duration: 390ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-PER-006] a silent or late channel is a diagnostic ERROR within one publish
         #   period (the tracker's own 100 ms diagnostic period), also with no tracks
         fault_reaction: { on: [omission, late], reaction: publish, within: 100ms }
@@ -50,7 +52,9 @@ nodes:
         # [AWF-PER-009] buffered on arrival, reflected in the output only at the next publication
         sampled: true
         # [GAP-PER-005] same measurement-age bound as detection01
-        max_age: { duration: 400ms, source: requirement }
+        max_outage: { duration: 390ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-PER-006] same silence reaction as detection01
         fault_reaction: { on: [omission, late], reaction: publish, within: 100ms }
     pub:

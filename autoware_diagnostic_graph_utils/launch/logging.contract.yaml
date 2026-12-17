@@ -2,7 +2,7 @@
 # Scope: autoware_diagnostic_graph_utils/launch/logging.launch.xml, included by
 # autoware_launch/launch/components/tier4_system_component.launch.xml (outside /system).
 # Register: docs/requirements/system.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   logging_diag_graph:

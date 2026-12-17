@@ -15,7 +15,7 @@
 # [REC-SEN-002] the kit's 0.2 s timeout_sec makes every cloud of a degraded sensor set
 #   200 ms late; about 50 ms covers the sample kit's offsets, noise window and jitter.
 # Register: docs/requirements/sensing.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 args:
   use_concat_filter: { type: bool }
@@ -39,7 +39,9 @@ nodes:
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
         # [GAP-SEN-006] its share of the 150 ms cloud age: 100 ms rotation (the stamp is the
         #   scan's first point) + 30 ms per-LiDAR chain (GAP-SEN-008)
-        max_age: { duration: 130ms, source: requirement }
+        max_outage: { duration: 120ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
         #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
         #   but links it nowhere (AWF-SEN-016), and not at all when every input stops
@@ -51,7 +53,9 @@ nodes:
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
         # [GAP-SEN-006] its share of the 150 ms cloud age: 100 ms rotation (the stamp is the
         #   scan's first point) + 30 ms per-LiDAR chain (GAP-SEN-008)
-        max_age: { duration: 130ms, source: requirement }
+        max_outage: { duration: 120ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
         #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
         #   but links it nowhere (AWF-SEN-016), and not at all when every input stops
@@ -63,7 +67,9 @@ nodes:
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
         # [GAP-SEN-006] its share of the 150 ms cloud age: 100 ms rotation (the stamp is the
         #   scan's first point) + 30 ms per-LiDAR chain (GAP-SEN-008)
-        max_age: { duration: 130ms, source: requirement }
+        max_outage: { duration: 120ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
         #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
         #   but links it nowhere (AWF-SEN-016), and not at all when every input stops
@@ -77,7 +83,9 @@ nodes:
         sampled: true
         buffer: queue
         # [GAP-SEN-011] the 0.1 s motion-compensation window, as for the distortion corrector
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
     pub:
       output:
         # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenate_and_time_sync_node.cpp:L38 "\"output\", rclcpp::SensorDataQoS().keep_last(params_.maximum_queue_size));"

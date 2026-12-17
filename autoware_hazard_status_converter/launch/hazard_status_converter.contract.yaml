@@ -7,7 +7,7 @@
 # availability instead). The node subscribes the absolute graph topics
 # (autoware_universe@0.53.2:system/autoware_diagnostic_graph_utils/src/lib/subscription.cpp:L38-L43), so the launch file's
 # ~/diagnostics_graph remap has no effect.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   hazard_status_converter:

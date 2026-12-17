@@ -11,7 +11,7 @@
 # queues on every attempt [AWF-VEH-010].
 # Node key: the launch file does not name the node (ROS name: vehicle_velocity_converter).
 # Register: docs/requirements/vehicle.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   autoware_vehicle_velocity_converter_node:
@@ -27,7 +27,9 @@ nodes:
         arrival_curve: { rate: 100Hz, burst: 2 }
         # [GAP-VEH-003] report age at receipt; keeps the twist/IMU stamp spread at
         #   gyro_odometer well inside its 0.2 s pairing window
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
     pub:
       twist_with_covariance:
         # [AWF-VEH-013] autoware_core@1.10.0:sensing/autoware_vehicle_velocity_converter/src/vehicle_velocity_converter_node.cpp:L34 "\"twist_with_covariance\", rclcpp::QoS{10});"

@@ -8,7 +8,7 @@
 # occlusion; it publishes once both the car and the pedestrian results are in, with the
 # signal header [AWF-PER-015]. A standalone process [AWF-PER-003].
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 deviations:
   # sync-budget is a cross-scope diagnostic keyed by the node's FQN, one per camera instance

@@ -3,7 +3,7 @@
 # trajectories, objects and the ego state and publishes metrics on a hard-coded 100 ms timer.
 # It feeds no trajectory and no diagnostic-graph unit.
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   planning_evaluator:

@@ -3,7 +3,7 @@
 # command for the gate. A standalone process (single-threaded executor; the
 # target_container argument it receives is ignored).
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   external_cmd_converter:
@@ -16,7 +16,9 @@ nodes:
       pedals_cmd:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-041] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/launch/external_cmd_converter.launch.py:L66 "default_value="1.0","
-        max_age: { duration: 1s, param: control_command_timeout, source: requirement }
+        max_outage: { duration: 1s, param: control_command_timeout, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-CTL-014] relayed 1:1 from the operator inputs of the selector
         arrival_curve: { rate: 50Hz, burst: 5 }
       # [AWF-CTL-038] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/src/node.cpp:L34-L35 "heartbeat_sub_ = create_subscription<ManualOperatorHeartbeat>("in/heartbeat", 1, std::bind(&ExternalCmdConverterNode::on_heartbeat, this, _1));"
@@ -24,7 +26,9 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-041] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/launch/external_cmd_converter.launch.py:L71 "default_value="3.0","
-        max_age: { duration: 3s, param: emergency_stop_timeout, source: requirement }
+        max_outage: { duration: 3s, param: emergency_stop_timeout, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-CTL-014]
         arrival_curve: { rate: 50Hz, burst: 5 }
       # [AWF-CTL-040] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/include/autoware_external_cmd_converter/node.hpp:L68-L69 "create_polling_subscriber<SteeringCommand>(this, "in/steering_cmd");"

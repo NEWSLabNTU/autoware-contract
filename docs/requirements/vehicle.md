@@ -134,7 +134,7 @@ vehicle must confirm them.
 
 ### GAP-VEH-003 — status age at receipt at most 100 ms
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_vehicle_velocity_converter/launch/vehicle_velocity_converter.contract.yaml — nodes.autoware_vehicle_velocity_converter_node.sub.velocity_status.max_age
+- **Applies to:** autoware_vehicle_velocity_converter/launch/vehicle_velocity_converter.contract.yaml — nodes.autoware_vehicle_velocity_converter_node.sub.velocity_status.max_outage
 - **Statement:** A velocity (or steering) report is at most 100 ms old (now - header.stamp) when Autoware receives it.
 - **Reason:** Only gyro_odometer checks the twist's age (relative to the IMU, 0.2 s, AWF-LOC-018); vehicle_velocity_converter, the controller and the gate's steering input check none (AWF-VEH-005). gyro_odometer pairs the vehicle twist with the IMU within a 0.2 s window (AWF-LOC-018): bounding both sources at 100 ms (this entry and GAP-SEN-002) keeps the spread under the window with 2x margin. A stale steering angle feeds the gate's steering limits and the MPC state.
 - **Inputs:** AWF-VEH-005, AWF-LOC-018

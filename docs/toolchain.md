@@ -2,7 +2,7 @@
 
 ## play_launch (Linux checker and realizer)
 
-Needs play_launch main ≥ d88ca5d8, which embeds rlm v0.3.46. Build from source on
+Needs play_launch main ≥ ffeeb213, which embeds rlm v0.3.48. Build from source on
 ROS 2 Humble:
 
 ```bash

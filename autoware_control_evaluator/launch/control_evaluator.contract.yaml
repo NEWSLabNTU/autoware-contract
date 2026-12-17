@@ -2,7 +2,7 @@
 # (scope ns /control, included when launch_control_evaluator is true): a QM observer
 # that publishes control metrics. A standalone process (single-threaded executor).
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   control_evaluator:

@@ -6,7 +6,7 @@
 # lanes; a standalone process [AWF-PER-003], one output per input, header kept, nothing
 # until the vector map arrives (ERROR log) [AWF-PER-007].
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   object_lanelet_filter:

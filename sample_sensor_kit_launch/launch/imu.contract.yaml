@@ -7,7 +7,7 @@
 # age it must meet (imu_corrector.contract.yaml, GAP-SEN-001/002).
 # Localization assumes the IMU "keeps the proper frequency" and exact stamps [AWF-LOC-029].
 # Register: docs/requirements/localization.md (SEN entries).
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 topics:
   # [AWF-SEN-006] autoware_launch@0.53.0:sensor_kit/sample_sensor_kit_launch/sample_sensor_kit_launch/launch/imu.launch.xml:L7 "<!-- <group>"

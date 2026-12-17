@@ -29,7 +29,7 @@
 # [GAP-VEH-008], an offered QoS deadline [REC-VEH-001] and E2E protection of the
 # command path [REC-VEH-002].
 # Register: docs/requirements/vehicle.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 topics:
   # ---- commands: Autoware -> vehicle ------------------------------------

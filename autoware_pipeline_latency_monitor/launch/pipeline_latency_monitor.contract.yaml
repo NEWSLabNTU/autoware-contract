@@ -5,7 +5,7 @@
 #
 # Its "Total Latency" diagnostic is not a unit of autoware-main.yaml, so a
 # violated end-to-end budget reaches no MRM in 2.1.0 ([GAP-SYS-018]).
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   pipeline_latency_monitor:

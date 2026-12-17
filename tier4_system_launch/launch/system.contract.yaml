@@ -20,7 +20,7 @@
 # own planning parameters (let: below), so a vehicle that drives faster, stops
 # harder or keeps a larger margin re-derives them by its parameter files alone
 # (docs/odd.md). Autoware's sample configuration gives 4.17 m/s and 3.77 s.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 use: { iso26262: "^1", vehicle.braking: "^1", vehicle.stop_ftti: "^0.1" }
 
 # The operating domain, read from the nominal planner the deployment launches.

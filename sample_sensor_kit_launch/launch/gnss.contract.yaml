@@ -6,7 +6,7 @@
 # initialise localization (pose_initializer, pose_initialization_requester),
 # not at run time. The driver is respawned 1.0 s after it exits [AWF-SEN-007].
 # Register: docs/requirements/localization.md (SEN entries).
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   ublox:

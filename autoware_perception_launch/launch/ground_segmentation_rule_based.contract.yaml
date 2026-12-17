@@ -13,7 +13,7 @@
 # Consumers: the occupancy grid and the clustering branch (this subsystem), the planners,
 # the planning validator, AEB and the collision detector.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   crop_box_filter:

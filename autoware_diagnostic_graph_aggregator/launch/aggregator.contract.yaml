@@ -9,7 +9,7 @@
 # (AWF-SYS-022); a unit without a status for its timeout (default 1.0 s,
 # [AWF-SYS-023]) turns STALE, which counts as ERROR, and a mode is available only
 # while its unit is OK (AWF-SYS-021).
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   aggregator_node:

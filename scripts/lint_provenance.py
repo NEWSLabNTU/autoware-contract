@@ -22,7 +22,7 @@ TAG = re.compile(r"\[((?:AWF|GAP|REC)-[A-Z0-9]+-\d{3})\]")
 ENTRY = re.compile(r"^###\s+((?:AWF|GAP|REC)-[A-Z0-9]+-\d{3})\b", re.M)
 KEYS = {
     # requirements
-    "min_rate", "max_rate", "max_age", "max_latency", "max_jitter", "drop",
+    "min_rate", "max_rate", "max_age", "max_outage", "availability", "max_latency", "max_jitter", "drop",
     "miss", "arrival_curve", "max_response", "fault_reaction", "within",
     "max_transport", "integrity", "ftti", "settle", "fallback", "overrides",
     "commands", "independence", "deadline_by",

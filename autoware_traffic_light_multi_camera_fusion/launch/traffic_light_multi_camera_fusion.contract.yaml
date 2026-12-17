@@ -8,7 +8,7 @@
 # camera_info's stamp. Event-driven: nothing is published when no camera delivers
 # [AWF-PER-016]. A standalone process [AWF-PER-003].
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   traffic_light_multi_camera_fusion:

@@ -9,7 +9,7 @@
 # control node is its own process with a single-threaded executor.
 # This file states the subsystem's end-to-end bounds and its independence requirement.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 event_chains:
   # [GAP-CTL-017] a sampled hop (30ms) + controller (7ms) + gate (2ms) + two local

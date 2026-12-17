@@ -11,7 +11,7 @@
 # No criticality is written: every /diagnostics publisher is counted as feeding the
 # fault_diagnosed hazard through the aggregator, although these diagnostic names
 # are not units of the loaded graph (see the register, "Upstream tool issues").
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   cpu_monitor:

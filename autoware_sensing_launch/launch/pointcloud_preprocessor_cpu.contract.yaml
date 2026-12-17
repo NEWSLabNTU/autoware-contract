@@ -14,7 +14,7 @@
 # a fault, which Autoware 2.1.0 does not implement.
 # Topic names: the launch defaults, which every sample-kit LiDAR uses.
 # Register: docs/requirements/sensing.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   distortion_corrector_node:
@@ -32,7 +32,9 @@ nodes:
         buffer: queue
         # [GAP-SEN-011] Autoware's own 0.1 s association window (AWF-SEN-013): an older
         #   twist corrects the scan with the wrong motion
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-SEN-011] a missing or stale twist must be a diagnostic ERROR, not a silent
         #   pass-through of the uncorrected cloud; reported with the next cloud
         fault_reaction: { on: [omission, late], reaction: motion_input_fault, within: 100ms }
@@ -43,7 +45,9 @@ nodes:
         sampled: true
         buffer: queue
         # [GAP-SEN-011] same window as the twist (used while use_imu is true, the default)
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-SEN-011]
         fault_reaction: { on: [omission, late], reaction: motion_input_fault, within: 100ms }
     pub:

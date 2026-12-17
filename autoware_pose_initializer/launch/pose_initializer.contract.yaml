@@ -9,7 +9,7 @@
 # INITIALIZED [GAP-LOC-012].
 # Node key: the launch file does not name the node (ROS name: pose_initializer).
 # Register: docs/requirements/localization.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 # The simulator includes this launch file with ndt/gnss/stop_check (and, for the
 # real-vehicle-in-simulation variant, ekf) disabled: the module wiring follows.
@@ -32,7 +32,9 @@ nodes:
         sampled: true
         buffer: latest
         # [AWF-LOC-024] autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/pose_initializer.param.yaml:L20 "gnss_pose_timeout: 3.0 # [sec]"
-        max_age: $(param gnss_pose_timeout) s
+        max_outage: $(param gnss_pose_timeout) s
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       stop_check_twist:
         # [AWF-LOC-025] autoware_core@1.10.0:localization/autoware_pose_initializer/src/stop_check_module.cpp:L23 "\"stop_check_twist\", 1, std::bind(&StopCheckModule::on_twist, this, std::placeholders::_1));"
         qos: { depth: 1 }

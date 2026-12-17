@@ -22,7 +22,7 @@
 # Node key: the launch file does not name the node, so the launch tree keys it
 # by its executable (ROS name: ekf_localizer, set in the constructor).
 # Register: docs/requirements/localization.md (AWF/GAP/REC-LOC-nnn).
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   autoware_ekf_localizer_node:
@@ -41,7 +41,9 @@ nodes:
         buffer: queue
         # [AWF-LOC-004] autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/ekf_localizer.param.yaml:L21 "extend_state_step: 50"
         # [AWF-LOC-004] autoware_core@1.10.0:localization/autoware_ekf_localizer/src/ekf_localizer.cpp:L575 "if (delay_step >= params_.extend_state_step) {"
-        max_age: 1s  # extend_state_step 50 x ekf_dt 20 ms
+        max_outage: 990ms  # extend_state_step 50 x ekf_dt 20 ms
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-LOC-003] a pose source quieter than 5 Hz leaves the EKF dead-reckoning
         #   for more than 10 ticks; AWF notices only after 50 ticks (WARN)
         min_rate: 5Hz
@@ -52,7 +54,9 @@ nodes:
         sampled: true
         buffer: queue
         # [AWF-LOC-004] autoware_core@1.10.0:localization/autoware_ekf_localizer/src/ekf_localizer.cpp:L714 "if (delay_step >= params_.extend_state_step) {"
-        max_age: 1s  # extend_state_step 50 x ekf_dt 20 ms
+        max_outage: 990ms  # extend_state_step 50 x ekf_dt 20 ms
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-LOC-004] twist must update at least every 2 EKF ticks at the slowest
         #   allowed vehicle status rate; below it yaw rate is held across ticks
         min_rate: 25Hz

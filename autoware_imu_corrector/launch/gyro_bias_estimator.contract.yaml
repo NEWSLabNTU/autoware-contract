@@ -8,7 +8,7 @@
 # default) the bias is diagnostic only.
 # Node key: the launch file does not name the node (ROS name: gyro_bias_scale_validator).
 # Register: docs/requirements/localization.md (SEN entries).
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   gyro_bias_estimator_node:

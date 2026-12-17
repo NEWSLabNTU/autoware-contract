@@ -12,7 +12,7 @@
 # subscribes the static map topic its launch file remaps.
 # [REC-PER-002] keep-last 1 at both inputs (max_queue_size := 1).
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   voxel_grid_downsample_filter:

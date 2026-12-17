@@ -11,7 +11,7 @@
 # Consumers: the planners, the planning validator, AEB, the collision detector, the
 # evaluators and the analytics publisher.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   map_based_prediction:

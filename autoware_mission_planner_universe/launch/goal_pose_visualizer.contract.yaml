@@ -2,7 +2,7 @@
 # ns /planning/mission_planning): echoes the route's goal pose for visualization, a standalone
 # informational process.
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   goal_pose_visualizer:

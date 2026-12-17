@@ -60,7 +60,7 @@ Rules:
 
 Every line (or an ancestor of it) that writes one of:
 
-- requirement keys: `min_rate` / `max_rate` (on subscribers), `max_age`,
+- requirement keys: `min_rate` / `max_rate` (on subscribers), `max_outage`,
   `max_latency`, `max_jitter`, `drop`, `miss`, `arrival_curve`,
   `max_response`, `fault_reaction`, `within`, `max_transport`,
   `integrity`, `ftti`, `settle`, `fallback`, `overrides`, `commands`,

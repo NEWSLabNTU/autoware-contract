@@ -12,7 +12,7 @@
 # Node and topic names: the launch defaults (secondary_crop_box "mirror",
 # input pointcloud_raw_ex), which every sample-kit LiDAR uses.
 # Register: docs/requirements/sensing.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   crop_box_filter_self:

@@ -5,7 +5,7 @@
 # (launch_obstacle_collision_checker / launch_predicted_path_checker = false) and are
 # not contracted here.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 args:
   launch_control_validator: { type: bool }
@@ -20,7 +20,8 @@ nodes:
       control_cmd:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-029] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/control_validator/control_validator.param.yaml:L31 "nominal_latency: 0.01"
-        max_age: { duration: 10ms, param: latency_validator.nominal_latency, source: requirement }
+        #   the validator judges each command's stamp latency, so this is a latency bound, not an outage
+        max_latency: $(param latency_validator.nominal_latency) s
         # [AWF-CTL-029] autoware_universe@0.53.2:control/autoware_control_validator/src/control_validator.cpp:L42 "res.is_valid_latency = res.latency < params_.nominal_latency;"
         fault_reaction: { on: [late], reaction: validate }
       # [AWF-CTL-028] autoware_universe@0.53.2:control/autoware_control_validator/src/control_validator.cpp:L273-L274 "create_polling_subscriber<OperationModeState>(this, "~/input/operational_mode_state", 1);"
@@ -55,7 +56,9 @@ nodes:
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
         # [GAP-CTL-015] AEB reports OK "No Collision" when a cloud is missing and
         #   checks stale clouds otherwise; 3 LiDAR periods at 10 Hz
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-CTL-015] the last-resort braking function must not fail silent
         fault_reaction: { on: [omission, late], reaction: input_fault, within: 100ms }
       # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L341-L342 "create_polling_subscriber<VelocityReport>(this, "~/input/velocity");"
@@ -63,7 +66,9 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-CTL-015] the braking distance is computed from this speed; 3 x 10 Hz design period
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-CTL-015]
         fault_reaction: { on: [omission, late], reaction: input_fault, within: 100ms }
       # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L344 "create_polling_subscriber<Imu>(this, "~/input/imu");"

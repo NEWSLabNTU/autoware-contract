@@ -9,7 +9,7 @@
 # Nothing in the tree publishes the external input: it is a V2I interface left to the
 # deployment.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   traffic_light_arbiter:

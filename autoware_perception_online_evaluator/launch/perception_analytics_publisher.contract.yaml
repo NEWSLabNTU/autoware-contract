@@ -7,7 +7,7 @@
 # Node key: the launch file does not name the node, so the launch tree keys it by its
 # executable.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   autoware_perception_analytics_publisher_node:

@@ -5,7 +5,7 @@
 # ~/output/traffic_light -> traffic_signals/markers); not on the traffic light path and
 # bound by no requirement, so only its wiring is stated.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   traffic_light_map_visualizer:

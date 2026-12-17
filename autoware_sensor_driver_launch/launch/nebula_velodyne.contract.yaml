@@ -23,7 +23,7 @@
 # aw_points / aw_points_ex are created too but publish only with a subscriber;
 # none exists in the tree, so they are left out.
 # Register: docs/requirements/sensing.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   velodyne_ros_wrapper_node:

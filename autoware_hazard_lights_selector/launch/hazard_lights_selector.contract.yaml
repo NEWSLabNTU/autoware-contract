@@ -3,7 +3,7 @@
 # hazard-lights command on a timer, a standalone process. The two inputs are stored in their
 # callbacks with no age check (Findings 11).
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   autoware_hazard_lights_selector:
@@ -16,13 +16,15 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [REC-PLN-003] a dead behavior path planner that last requested ENABLE keeps the
         #   hazards on forever; 10 selector periods
-        max_age: { duration: 1s, source: requirement }
+        max_outage: { duration: 990ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-013] autoware_universe@0.53.2:planning/autoware_hazard_lights_selector/src/node.cpp:L44 ""input/system/hazard_lights_command", 1,"
       system_hazard_lights_command:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
-        # [REC-PLN-003]
-        max_age: { duration: 1s, source: requirement }
+        # No outage bound: nothing in the 2.1.0 tree publishes /system/hazard_lights_cmd
+        #   (issue #79), and rlm refuses an outage on a topic no publisher is expected to send.
     pub:
       # [AWF-PLN-013] autoware_universe@0.53.2:planning/autoware_hazard_lights_selector/src/node.cpp:L50 ""output/hazard_lights_command", 1);"
       hazard_lights_command: { qos: { reliability: reliable, durability: volatile, depth: 1 } }

@@ -14,7 +14,7 @@
 # The sample sensor kit publishes no camera image or camera_info (#65): the camera
 # topics come from outside this tree until a kit provides them.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 args:
   camera_namespace: {}

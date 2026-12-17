@@ -8,7 +8,7 @@
 # header [AWF-PER-013]. A standalone process [AWF-PER-003]. camera6 reads the base
 # parameters (pose window -0.3..0.0 s), camera7 the extra ones (-0.04..0.0 s).
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 args:
   camera_namespace: {}

@@ -15,7 +15,7 @@
 #   monitor (1.0 s) is linked to no unit, and with no camera input (the sample kit, #65)
 #   the autonomous mode stays available without traffic light recognition.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 event_chains:
   # [GAP-PER-010] decompress 10 + fine detector 40 + classifiers 25 (parallel) + occlusion

@@ -5,7 +5,7 @@
 # and publishes the hardest limit once. Its output is what the comfortable-stop level of
 # tier4_system_launch/launch/system.contract.yaml commands.
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   external_velocity_limit_selector:

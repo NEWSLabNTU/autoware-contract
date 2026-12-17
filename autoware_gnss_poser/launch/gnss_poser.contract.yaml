@@ -5,7 +5,7 @@
 # projection; the INS orientation and the projector info are cached.
 # Initialization-only consumer chain in the 2.1.0 default (see gnss.contract.yaml).
 # Register: docs/requirements/localization.md (SEN entries).
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   gnss_poser:

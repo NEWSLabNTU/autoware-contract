@@ -4,7 +4,7 @@
 #
 # The OperateMrm callback publishes the velocity limit itself (autoware_universe@0.53.2:system/autoware_mrm_comfortable_stop_operator/src/mrm_comfortable_stop_operator_core.cpp:L71-L84),
 # so the request triggers the path; the status is published by the timer.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 use: { vehicle.braking: "^1" }
 
 nodes:
@@ -42,7 +42,7 @@ nodes:
           #   speed) and this node's min_acceleration / min_jerk (AWF-SYS-008); Autoware's
           #   sample: 4.17 m/s, -1.0 m/s^2, -0.3 m/s^3 = 5.837 s. Response 330 ms = Autoware's
           #   planning 100 + control 30 + vehicle-interface 200 ms offsets ([AWF-SYS-039])
-          settle: { decel: min_acceleration, jerk: min_jerk, response: 330ms }
+          settle: { decel: $(param min_acceleration) m/s^2, jerk: $(param min_jerk) m/s^3, response: 330ms }
       on_timer:
         # [AWF-SYS-008] autoware_launch@0.53.0:autoware_launch/config/system/mrm_comfortable_stop_operator/mrm_comfortable_stop_operator.param.yaml:L16 "update_rate: 10               # Node Parameters"
         trigger: { timer: { rate: $(param update_rate) Hz } }

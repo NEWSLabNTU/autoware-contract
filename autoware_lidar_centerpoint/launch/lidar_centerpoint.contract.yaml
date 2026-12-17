@@ -12,7 +12,7 @@
 #   completed in 300 ms.
 # [REC-PER-002] cuda_blackboard's fixed SensorDataQoS (keep-last 5) should be keep-last 1.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   lidar_centerpoint:

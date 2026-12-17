@@ -33,7 +33,7 @@
 # Kinematic state -> control_cmd is control.contract.yaml's odometry_to_command
 # (GAP-CTL-017) and LiDAR -> kinematic state is component_localization's
 # lidar_to_kinematic_state (GAP-LOC-006); neither is repeated here.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 # The operating domain, read from the nominal planner the deployment launches (the
 # same reads as tier4_system_launch/launch/system.contract.yaml).

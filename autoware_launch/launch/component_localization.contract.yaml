@@ -15,7 +15,7 @@
 #     gyro_odometer, pose_instability_detector and the IMU/GNSS diagnostics
 #     must reach the MRM decision too.
 # Register: docs/requirements/localization.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 event_chains:
   lidar_to_ndt_pose:

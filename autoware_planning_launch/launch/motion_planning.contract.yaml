@@ -12,7 +12,7 @@
 # without a fault_reaction because each check belongs in the path callback, which rlm does
 # not accept as the reaction of a polled input (see behavior_planning.contract.yaml).
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   elastic_band_smoother:
@@ -25,7 +25,9 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] the smoother only checks that odometry was ever received
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
     pub:
       # [AWF-PLN-007] autoware_universe@0.53.2:planning/autoware_path_smoother/src/elastic_band_smoother.cpp:L80 "path_pub_ = create_publisher<Path>("~/output/path", 1);"
       path_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
@@ -49,7 +51,9 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
     pub:
       # [AWF-PLN-007] autoware_universe@0.53.2:planning/autoware_path_optimizer/src/node.cpp:L97 "traj_pub_ = create_publisher<Trajectory>("~/output/path", 1);"
       trajectory: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
@@ -77,32 +81,42 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] the obstacle stop plans from whatever was cached last
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L76 "this, "~/input/no_ground_pointcloud", autoware_utils_rclcpp::single_depth_sensor_qos()};"
       no_ground_pointcloud:
         sampled: true
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
         # [GAP-PLN-005] a cloud 1.0 s or more old is re-anchored with the latest TF, not
         #   dropped (Findings 8)
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L78 "sub_vehicle_odometry_{this, "~/input/vehicle_odometry"};"
       vehicle_odometry:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L81 "sub_acceleration_{this, "~/input/accel"};"
       accel:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L83 "sub_occupancy_grid_{this, "~/input/occupancy_grid"};"
       occupancy_grid:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L86 "sub_traffic_signals_{this, "~/input/traffic_signals"};"
       traffic_signals:
         sampled: true

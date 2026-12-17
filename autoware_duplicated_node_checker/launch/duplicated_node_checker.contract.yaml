@@ -2,7 +2,7 @@
 # /autoware/system, so every mode depends on it (system.yaml:L5, L15-L18).
 # Scope: autoware_duplicated_node_checker/launch/duplicated_node_checker.launch.xml under /system.
 # Register: docs/requirements/system.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   duplicated_node_checker:

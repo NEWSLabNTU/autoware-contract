@@ -16,7 +16,7 @@
 # [REC-PLN-005] measure the stage budgets below from each node's ~/debug/processing_time_ms
 #   and the validator status latency before tightening them.
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 event_chains:
   # [GAP-PLN-003] two planning periods from the tick to /planning/trajectory: one for the

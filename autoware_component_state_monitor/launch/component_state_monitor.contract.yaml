@@ -17,7 +17,7 @@
 # 1/update_rate timer that judges NotReceived / Timeout / ErrorRate / WarnRate
 # (topic_state_monitor_core.cpp:L100-L102, L126-L195). All 14 share the
 # container's one thread ([GAP-SYS-019]).
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 args:
   mode: { choices: [online, logging_simulation, planning_simulation] }

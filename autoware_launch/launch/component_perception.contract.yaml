@@ -24,7 +24,7 @@
 # detection-channel and measurement-age reactions sit on the tracker (GAP-PER-005,
 # GAP-PER-006 in multi_object_tracker.contract.yaml).
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 event_chains:
   # [GAP-PER-002] detection within one LiDAR period, on each branch: a slower branch

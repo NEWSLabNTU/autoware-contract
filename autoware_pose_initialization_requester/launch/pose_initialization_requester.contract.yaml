@@ -5,7 +5,7 @@
 # (GNSS) initialization. The call blocks without a timeout.
 # Node key: the launch file does not name the node (ROS name: pose_initialization_requester).
 # Register: docs/requirements/localization.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   autoware_pose_initialization_requester_node:

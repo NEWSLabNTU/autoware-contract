@@ -9,7 +9,7 @@
 # MultiThreadedExecutor with the scan, the EKF-pose buffer and the map timer
 # in three separate callback groups, so the two paths may overlap.
 # Register: docs/requirements/localization.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   ndt_scan_matcher:
@@ -20,7 +20,9 @@ nodes:
         # [AWF-LOC-011] autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/ndt_scan_matcher/ndt_scan_matcher.param.yaml:L29 "timeout_sec: 1.0"
         #   (Autoware raises a WARN beyond it and keeps processing: core ndt_scan_matcher_core.cpp:L421-L434)
         #   [REC-LOC-003] reject such a scan instead of matching it: the EKF drops the result anyway
-        max_age: $(param sensor_points.timeout_sec) s
+        max_outage: $(param sensor_points.timeout_sec) s
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       ekf_pose_with_covariance:
         # [AWF-LOC-013] autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/src/ndt_scan_matcher_core.cpp:L100 "\"ekf_pose_with_covariance\", 10,"
         qos: { depth: 10 }

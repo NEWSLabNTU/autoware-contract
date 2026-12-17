@@ -11,7 +11,7 @@
 #   perception.yaml and topics.yaml; Findings 4).
 # Consumers: the planners, the planning validator, map_based_prediction, the map visualizer.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   crosswalk_traffic_light_estimator:

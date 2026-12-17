@@ -24,7 +24,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 ### AWF-SYS-002 — availability silent for 0.5 s gives an emergency stop
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — nodes.mrm_handler.sub.operation_mode_availability.max_age
+- **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — nodes.mrm_handler.sub.operation_mode_availability.max_outage
 - **Statement:** If /system/operation_mode/availability is not received for more than timeout_operation_mode_availability (0.5 s), the handler selects EMERGENCY_STOP.
 - **Citation:** autoware_launch@0.53.0:autoware_launch/config/system/mrm_handler/mrm_handler.param.yaml:L19 "timeout_operation_mode_availability: 0.5"; autoware_universe@0.53.2:system/autoware_mrm_handler/schema/mrm_handler.schema.json:L16 "cannot be received for more than `timeout_operation_mode_availability`, vehicle will make an emergency stop."; code autoware_universe@0.53.2:system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:L349-L361, L474-L475
 - **Status:** adopted
@@ -433,7 +433,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 ### GAP-SYS-016 — age limits on the handler's polled inputs
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — nodes.mrm_handler.sub.{odometry,comfortable_stop_status,emergency_stop_status}.max_age
+- **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — nodes.mrm_handler.sub.{odometry,comfortable_stop_status,emergency_stop_status}.max_outage
 - **Statement:** Odometry is at most 100 ms old, the operator statuses at most 3 of their periods (300 ms, 100 ms) when read.
 - **Reason:** Polling returns the cached message forever (AWF-SYS-012) and no stamp is checked (mrm_handler_core.cpp:L548-L589): a dead operator reads AVAILABLE, and frozen odometry blocks or fakes MRM_SUCCEEDED.
 - **Inputs:** AWF-SYS-012

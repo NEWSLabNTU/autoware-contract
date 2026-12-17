@@ -33,6 +33,15 @@ proposes RT executors only in discussions), so every entry is class 2 or 3.
 
 ## Class 3 — recommended
 
+### GAP-PLT-004 — one hop delivers within 10 ms on one host
+- **Class:** 2 (missing from AWF)
+- **Applies to:** every subscriber that states `max_outage`: its `max_latency` (all contracts)
+- **Statement:** A sample is taken by its subscriber at most 10 ms after it is published; a later sample counts as lost.
+- **Reason:** rlm v0.3.48 retired a subscriber's `max_outage` for `max_latency` (one hop, publish to take) plus `max_outage` (longest interval with no on-time sample). Autoware states no transport bound. On one host with shared-memory or loopback DDS a hop takes well under a millisecond unloaded; 10 ms covers scheduling delay of the receiving executor under the priority plan (GAP-PLT-001) and large point clouds (a VLS-128 scan, about 5 MB, serialized once). Where a requirement was written as an age bound X ("never use a report older than X"), the outage is X - 10 ms so the two together keep X. Where Autoware's own timeout parameter measures time since the last receipt, the outage stays bound to that parameter and the 10 ms is added on top.
+- **Inputs:** GAP-PLT-001
+- **Status:** proposed (measure per deployment: `play_launch measure`, #24)
+- **Autoware 2.1.0 meets it:** unknown — measure
+
 ### REC-PLT-001 — isolate CPUs for the control and MRM chain
 - **Class:** 3 (recommended)
 - **Applies to:** autoware_launch/launch/autoware.system.posix.yaml — resources.isolated_cpus (not set)

@@ -8,7 +8,7 @@
 # Those debug topics are not declared by the publishing subsystems' contracts,
 # so they are not wired here; it has no thresholds and no diagnostics, so
 # nothing reacts to a slow node ([GAP-SYS-018]).
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   processing_time_checker:

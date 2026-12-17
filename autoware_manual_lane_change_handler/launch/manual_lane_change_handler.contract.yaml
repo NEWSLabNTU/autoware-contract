@@ -2,7 +2,7 @@
 # (scope ns /planning/mission_planning): turns an operator's preferred-lane request into a
 # preferred primitive for the mission planner, a standalone informational process.
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   manual_lane_change_handler:

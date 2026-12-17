@@ -13,7 +13,7 @@
 # [AWF-SEN-016]; [REC-SEN-003] recommends linking velodyne_connection and
 # velodyne_rpm (with the model's own parameter file) into /autoware/perception.
 # Register: docs/requirements/sensing.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   velodyne_monitor:

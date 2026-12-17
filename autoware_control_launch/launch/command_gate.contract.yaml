@@ -4,7 +4,7 @@
 # (a multi-threaded executor: the two nodes run in parallel, each node's callbacks
 # serialize), and the standalone shift decider.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 let:
   # [AWF-SYS-037] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/common.param.yaml:L16 "max_vel: 4.17           # max velocity limit [m/s]"
@@ -43,7 +43,9 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-CTL-010] the converter's 1.0s timeout is a diagnostic only; a lost operator
         #   link leaves the vehicle on the last external command
-        max_age: { duration: 1s, source: requirement }
+        max_outage: { duration: 990ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-CTL-010] the gate itself must stop on a stale external command
         fault_reaction: { on: [omission, late], reaction: cmd_watchdog_stop, within: 100ms }
       # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L126 ""input/emergency/control_cmd", 1, std::bind(&VehicleCmdGate::onEmergencyCtrlCmd, this, _1));"
@@ -59,7 +61,9 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-019] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/vehicle_cmd_gate/vehicle_cmd_gate.param.yaml:L17 "system_emergency_heartbeat_timeout: 0.5"
-        max_age: { duration: 500ms, param: system_emergency_heartbeat_timeout, source: requirement }
+        max_outage: { duration: 500ms, param: system_emergency_heartbeat_timeout, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [AWF-CTL-019] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L463-L466 "if (is_emergency_state_heartbeat_timeout_) {"
         #   the check runs in onTimer: a polled reaction of the timer path heartbeat_stop (rlm K34)
         fault_reaction:
@@ -87,7 +91,9 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-CTL-006] the limit filter and the stop command use the measured steer
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
         # [GAP-CTL-013] simulator status at 40 Hz is the fastest documented source; burst 2
         arrival_curve: { rate: 50Hz, burst: 2 }
       # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L111 ""input/operation_mode", rclcpp::QoS(1).transient_local(),"
@@ -228,7 +234,9 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-CTL-018] the gear is decided from the last cached command forever; a
         #   drive/reverse decision from a stale command is a direction hazard
-        max_age: { duration: 300ms, source: requirement }
+        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-CTL-012] autoware_universe@0.53.2:control/autoware_shift_decider/include/autoware/shift_decider/autoware_shift_decider.hpp:L51-L52 "autoware_system_msgs::msg::AutowareState>(this, "input/state");"
       state: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
       # [AWF-CTL-012] autoware_universe@0.53.2:control/autoware_shift_decider/include/autoware/shift_decider/autoware_shift_decider.hpp:L55-L56 "autoware_vehicle_msgs::msg::GearReport>(this, "input/current_gear");"
@@ -256,25 +264,33 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L258 "if (input_timeout_ < (now() - kinematics_ptr->header.stamp).seconds()) {"
-        max_age: { duration: 3s, param: input_timeout, source: requirement }
+        max_outage: { duration: 3s, param: input_timeout, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L59 "autoware_utils::InterProcessPollingSubscriber<Trajectory> sub_trajectory_{this, "trajectory"};"
       trajectory:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L267 "if (input_timeout_ < (now() - trajectory_ptr->header.stamp).seconds()) {"
-        max_age: { duration: 3s, param: input_timeout, source: requirement }
+        max_outage: { duration: 3s, param: input_timeout, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L60-L61 "autoware_utils::InterProcessPollingSubscriber<Control> sub_trajectory_follower_control_cmd_{"
       trajectory_follower_control_cmd:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L276 "if (input_timeout_ < (now() - trajectory_follower_control_cmd_ptr->stamp).seconds()) {"
-        max_age: { duration: 3s, param: input_timeout, source: requirement }
+        max_outage: { duration: 3s, param: input_timeout, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L62 "autoware_utils::InterProcessPollingSubscriber<Control> sub_control_cmd_{this, "control_cmd"};"
       control_cmd:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L287 "if (input_timeout_ < (now() - control_cmd_ptr->stamp).seconds()) {"
-        max_age: { duration: 3s, param: input_timeout, source: requirement }
+        max_outage: { duration: 3s, param: input_timeout, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L63-L64 "autoware_utils::InterProcessPollingSubscriber<OperationModeState> sub_gate_operation_mode_{"
       gate_operation_mode: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L65-L66 "autoware_utils::InterProcessPollingSubscriber<ControlModeReport> sub_control_mode_report_{"

@@ -3,7 +3,7 @@
 # contracted beside their own launch files (external_cmd_selector.contract.yaml,
 # external_cmd_converter.contract.yaml); this file states the unit's end-to-end bound.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 args:
   launch_external_cmd_selector: { type: bool }

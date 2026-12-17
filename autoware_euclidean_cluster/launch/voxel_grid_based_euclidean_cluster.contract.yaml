@@ -8,7 +8,7 @@
 # The package's voxel_grid_based_euclidean_cluster.launch.xml has the same stem and only
 # includes this .launch.py; it declares no node, so this file applies to it as an empty scope.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   euclidean_cluster:

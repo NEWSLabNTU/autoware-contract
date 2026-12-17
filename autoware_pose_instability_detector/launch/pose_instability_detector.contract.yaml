@@ -5,7 +5,7 @@
 # with the change of /localization/kinematic_state and reports /diagnostics.
 # Its diagnostic is not part of the 2.1.0 diagnostic graph [GAP-LOC-010].
 # Register: docs/requirements/localization.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   pose_instability_detector:

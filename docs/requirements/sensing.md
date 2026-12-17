@@ -174,7 +174,7 @@ and `camera_info` are boundary inputs.
 
 ### GAP-SEN-006 — the concatenated cloud reaches its consumers within 150 ms of its stamp
 - **Class:** 2 (missing from AWF)
-- **Applies to:** the consumers of GAP-SEN-005 — sub.*.max_age = 150 ms (age of header.stamp at arrival); sample_sensor_kit_launch/launch/lidar.contract.yaml (template) — event_chains.{top,left,right}_scan_to_cloud.max_latency = 50 ms (the share after the 100 ms rotation); autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml — nodes.concatenate_data.sub.{right,top,left}.max_age = 130 ms
+- **Applies to:** the consumers of GAP-SEN-005 — sub.*.max_outage = 150 ms (age of header.stamp at arrival); sample_sensor_kit_launch/launch/lidar.contract.yaml (template) — event_chains.{top,left,right}_scan_to_cloud.max_latency = 50 ms (the share after the 100 ms rotation); autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml — nodes.concatenate_data.sub.{right,top,left}.max_outage = 130 ms
 - **Statement:** At arrival at each consumer, now − header.stamp of the concatenated cloud is at most 150 ms (header.stamp = the first point of the oldest scan, AWF-SEN-014).
 - **Reason:** The stamp is the scan's first point (AWF-SEN-009), so a cloud is already one rotation (100 ms, AWF-SEN-008) old when its driver publishes it. Arithmetic: 100 ms rotation + 30 ms per-LiDAR chain (GAP-SEN-008) + 16 ms largest LiDAR offset (AWF-SEN-014) + 4 ms concatenation and hop = 150 ms. This segment lies before the start of the end-to-end chain of GAP-E2E-001, which begins at the concatenated cloud; the obstacle is seen at the stamp, so these 150 ms are driven toward it as well and are charged nowhere today (raised against the e2e register). It is also the floor of every planner input age derived from the cloud (obstacle pointcloud, occupancy grid, GAP-PLN-005).
 - **Inputs:** AWF-SEN-008, AWF-SEN-009, AWF-SEN-014, AWF-SEN-019, GAP-SEN-008, GAP-E2E-001, GAP-PLN-005
@@ -219,7 +219,7 @@ and `camera_info` are boundary inputs.
 
 ### GAP-SEN-011 — distortion correction runs on fresh motion data or reports a fault
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml — nodes.distortion_corrector_node.sub.{twist,imu}.{max_age = 100 ms, fault_reaction}, paths.motion_input_fault; pointcloud_concatenation_cpu.contract.yaml — nodes.concatenate_data.sub.twist.max_age = 100 ms
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml — nodes.distortion_corrector_node.sub.{twist,imu}.{max_outage = 100 ms, fault_reaction}, paths.motion_input_fault; pointcloud_concatenation_cpu.contract.yaml — nodes.concatenate_data.sub.twist.max_outage = 100 ms
 - **Statement:** At each cloud the twist and IMU samples used are within 100 ms of every point (Autoware's own association window); an empty or older queue is a diagnostic ERROR, not a silent pass-through of the uncorrected cloud.
 - **Reason:** A point is up to 100 ms younger than its cloud's stamp; uncorrected it is displaced by speed × 0.1 s (0.42 m at Autoware's sample 4.17 m/s, AWF-SYS-037) and by yaw rate × range, which shifts obstacles and degrades NDT matching. Autoware counts mismatches only while a queue exists and reports OK when no twist ever arrived (AWF-SEN-013, Findings 3). The producers' ages are bounded by GAP-VEH-003 (twist) and GAP-SEN-002 (IMU).
 - **Inputs:** AWF-SEN-013, AWF-SEN-014, AWF-SYS-037, GAP-VEH-003, GAP-SEN-002
@@ -228,7 +228,7 @@ and `camera_info` are boundary inputs.
 
 ### GAP-SEN-012 — traffic light camera inputs: at least 8 Hz, identical image and camera_info stamps
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_perception_launch/launch/traffic_light_recognition/traffic_light_detector_fine.contract.yaml (planned) — nodes.traffic_light_image_decompressor.sub.compressed_image.{min_rate,max_age}; autoware_traffic_light_map_based_detector/launch/traffic_light_map_based_detector.contract.yaml (planned) — sub.camera_info.min_rate
+- **Applies to:** autoware_perception_launch/launch/traffic_light_recognition/traffic_light_detector_fine.contract.yaml (planned) — nodes.traffic_light_image_decompressor.sub.compressed_image.{min_rate,max_outage}; autoware_traffic_light_map_based_detector/launch/traffic_light_map_based_detector.contract.yaml (planned) — sub.camera_info.min_rate
 - **Statement:** Each traffic light camera delivers the compressed image and camera_info at no less than 8 Hz (nominal 10 Hz), each pair with the same header.stamp, at most 50 ms old at the decompressor.
 - **Reason:** Recognition runs once per camera_info (AWF-PER-013) and joins the camera_info-stamped ROIs with the image by exact time (AWF-PER-014, AWF-PER-016): an image whose stamp differs from its camera_info is never classified, and the chain produces nothing without an error. Autoware documents 10 Hz for the recognition (APER-001, AWF-PER-002); 8 Hz tolerates one lost frame in five. 50 ms of the 200 ms recognition budget (GAP-PER-010) is left for exposure to arrival.
 - **Inputs:** AWF-SEN-017, AWF-PER-002, AWF-PER-013, AWF-PER-014, AWF-PER-016, GAP-PER-010

@@ -7,7 +7,7 @@
 #   [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/route_selector.cpp:L223 "res->status = service_utils::sync_call(cli_set_lanelet_route_, req);"
 #   autoware_universe@0.53.2:planning/autoware_mission_planner_universe/include/autoware/mission_planner_universe/service_utils.hpp:L83 "return future.get()->status;"
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   mission_planner:

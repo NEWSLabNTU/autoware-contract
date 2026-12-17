@@ -6,7 +6,7 @@
 # [AWF-PLN-011] JerkFiltered optimizer, the default preset:
 #   autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/preset/default_preset.yaml:L137-L138 "name: velocity_smoother_type" "default: JerkFiltered"
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   velocity_smoother:
@@ -19,13 +19,17 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] the smoother starts the profile from this state and never checks its age
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-011] autoware_core@1.10.0:planning/autoware_velocity_smoother/include/autoware/velocity_smoother/node.hpp:L101 "this, "~/input/acceleration");"
       acceleration:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_age: { duration: 100ms, source: requirement }
+        max_outage: { duration: 90ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        max_latency: 10ms
       # [AWF-PLN-011] autoware_core@1.10.0:planning/autoware_velocity_smoother/include/autoware/velocity_smoother/node.hpp:L106 "this, "~/input/external_velocity_limit_mps");"
       #   Newest policy: the last received limit is kept in node state
       external_velocity_limit:

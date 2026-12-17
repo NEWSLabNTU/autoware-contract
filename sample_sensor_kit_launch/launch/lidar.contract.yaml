@@ -25,7 +25,7 @@
 # The chains below are the per-LiDAR share of [GAP-SEN-006] (the concatenated cloud
 # at most 150 ms old at its consumers), from the driver's publication.
 # Register: docs/requirements/sensing.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 event_chains:
   top_scan_to_cloud:

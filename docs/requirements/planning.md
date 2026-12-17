@@ -57,7 +57,7 @@ and says so. Hazards and modes belong to the system contract.
 
 ### AWF-PLN-003 — behavior path planner input timeout 0.9 s, diagnostic only
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml — nodes.behavior_path_planner.pub.diagnostics (the timeout diagnostic); the max_age values on its subscribers are GAP-PLN-005's, not the 0.9 s publish-time timeout
+- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml — nodes.behavior_path_planner.pub.diagnostics (the timeout diagnostic); the max_outage values on its subscribers are GAP-PLN-005's, not the 0.9 s publish-time timeout
 - **Statement:** Each tick checks that objects, odometry and the occupancy grid were taken within `cyclic_timeout` = 0.9 s (traffic signals only if `enable_traffic_signal_timeout`, false by default). The age is measured from the DDS source timestamp of the last taken message, not header.stamp. A timeout sets the diagnostic "incoming_message_timeout" to ERROR, but the planner deliberately keeps planning with the stale data; it returns early only when a mandatory input was never received. No diagnostic-graph unit links this diagnostic (see Findings 1).
 - **Citation:**
   - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/behavior_path_planner.param.yaml:L6 "# The timeout means the time between source timestamp and current time.", L7 "cyclic_timeout: 0.90", L8 "enable_traffic_signal_timeout: false"
@@ -119,7 +119,7 @@ and says so. Hazards and modes belong to the system contract.
 
 ### AWF-PLN-010 — scenario selector: 10 Hz scenario, trajectory relayed on arrival, 1.0 s delay gate
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_scenario_selector/launch/scenario_selector.contract.yaml — nodes.scenario_selector.paths.{select,relay,relay_parking}, sub.{lane_driving,parking}_trajectory.max_age (param th_max_message_delay_sec)
+- **Applies to:** autoware_scenario_selector/launch/scenario_selector.contract.yaml — nodes.scenario_selector.paths.{select,relay,relay_parking}, sub.{lane_driving,parking}_trajectory.max_outage (param th_max_message_delay_sec)
 - **Statement:** The scenario is decided on a timer of `update_rate` = 10 Hz (odometry polled with QoS{100}, all messages). The lane-driving and parking trajectories (QoS{1}) are relayed inside their subscription callback when their scenario is active; a trajectory whose header.stamp is older than `th_max_message_delay_sec` = 1.0 s is dropped with a throttled WARN log only. Outputs are QoS{1}.
 - **Citation:**
   - autoware_universe@0.53.2:planning/autoware_scenario_selector/config/scenario_selector.param.yaml:L3 "update_rate: 10.0", L4 "th_max_message_delay_sec: 1.0"
@@ -183,7 +183,7 @@ and says so. Hazards and modes belong to the system contract.
 
 ### AWF-PLN-017 — validator latency check 1.0 s from the planning tick
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_planning_validator/launch/planning_validator.contract.yaml — nodes.planning_validator.sub.trajectory.max_age
+- **Applies to:** autoware_planning_validator/launch/planning_validator.contract.yaml — nodes.planning_validator.sub.trajectory.max_outage
 - **Statement:** The latency checker judges now - header.stamp of the incoming trajectory (the behavior path planner tick, AWF-PLN-004) against `latency_checker.threshold` = 1.0 s and reports "trajectory_validation_latency". It requests no handling type, so with the default handling a late trajectory is still published.
 - **Citation:**
   - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/latency_checker.param.yaml:L17 "enable: true", L18 "threshold: 1.0"
@@ -192,7 +192,7 @@ and says so. Hazards and modes belong to the system contract.
 
 ### AWF-PLN-018 — validator drops traffic signals older than 0.5 s
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_planning_validator/launch/planning_validator.contract.yaml — nodes.planning_validator.sub.traffic_signals.max_age
+- **Applies to:** autoware_planning_validator/launch/planning_validator.contract.yaml — nodes.planning_validator.sub.traffic_signals.max_outage
 - **Statement:** The intersection checks ignore a traffic-signal message whose stamp is older than `th_traffic_light_timeout` = 0.5 s (treated as unknown). This is the only input age check in the planning chain that changes behaviour.
 - **Citation:**
   - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L38 "th_traffic_light_timeout: 0.5 # [s]"
@@ -344,7 +344,7 @@ and says so. Hazards and modes belong to the system contract.
 
 ### GAP-PLN-005 — input age limits at the planners
 - **Class:** 2 (missing from AWF)
-- **Applies to:** behavior_planning.contract.yaml, motion_planning.contract.yaml, scenario_planning.contract.yaml, planning_validator.contract.yaml — sub.{objects,obstacle_pointcloud,occupancy_grid}.max_age = 300 ms and sub.{odometry,acceleration}.max_age = 100 ms on behavior_path_planner, behavior_velocity_planner, elastic_band_smoother, path_optimizer, motion_velocity_planner, velocity_smoother, planning_validator
+- **Applies to:** behavior_planning.contract.yaml, motion_planning.contract.yaml, scenario_planning.contract.yaml, planning_validator.contract.yaml — sub.{objects,obstacle_pointcloud,occupancy_grid}.max_outage = 300 ms and sub.{odometry,acceleration}.max_outage = 100 ms on behavior_path_planner, behavior_velocity_planner, elastic_band_smoother, path_optimizer, motion_velocity_planner, velocity_smoother, planning_validator
 - **Statement:** At the moment a planner takes an input, objects, obstacle pointcloud and occupancy grid are at most 300 ms old, odometry and acceleration at most 100 ms old, measured from header.stamp.
 - **Reason:** All planners poll with the Latest policy, which returns the last message forever (AWF-PLN-002, -005, -007, -008, -011, -014); only the behavior path planner checks age, at 0.9 s, against the DDS publish time, and keeps planning anyway (AWF-PLN-003). A dead perception or localization therefore leaves obstacle stops and the trajectory start computed from frozen data while the outputs look fresh. Arithmetic: perception at 10 Hz (AWOV-001): 2 lost messages plus the newest one in transit = 3 periods = 300 ms. Odometry at 50 Hz (AWOV-009): 3 EKF periods (60 ms) plus 40 ms transport and cache wait = 100 ms, the same bound the controller gets (GAP-CTL-004). header.stamp, not the publish time, because a relayed or re-published old message must not look fresh (Findings 13).
 - **Inputs:** AWF-PLN-002, AWF-PLN-003, AWF-PLN-021, GAP-CTL-004
@@ -354,7 +354,7 @@ and says so. Hazards and modes belong to the system contract.
 ### GAP-PLN-006 — a stale planning input is a diagnosed fault by the end of the next tick
 - **Class:** 2 (missing from AWF)
 - **Applies to:** behavior_planning.contract.yaml — behavior_path_planner.sub.{odometry,accel,perception,occupancy_grid_map}.fault_reaction (reaction plan, within 200 ms); the input-triggered planners of GAP-PLN-005 state their ages without a fault_reaction (see the reason); autoware_launch/config/system/diagnostics/planning.yaml (deployment overlay) — a unit linking the age diagnostics into /autoware/planning
-- **Statement:** When an input of GAP-PLN-005 exceeds its max_age while Autoware drives autonomously, the node reports a diagnostic ERROR by the end of its next planning tick (one period of waiting + the tick's GAP-PLN-001 budget: 200 ms at planning_hz 10), and that diagnostic is linked into /autoware/planning so the autonomous mode becomes unavailable and the MRM handler acts (AWF-SYS-021, -022).
+- **Statement:** When an input of GAP-PLN-005 exceeds its max_outage while Autoware drives autonomously, the node reports a diagnostic ERROR by the end of its next planning tick (one period of waiting + the tick's GAP-PLN-001 budget: 200 ms at planning_hz 10), and that diagnostic is linked into /autoware/planning so the autonomous mode becomes unavailable and the MRM handler acts (AWF-SYS-021, -022).
 - **Reason:** A requirement without a reaction is not checkable at run time. Autoware's one existing age diagnostic (behavior path planner "incoming_message_timeout") is ERROR on a 0.9 s timeout but no graph unit reads it, and the planner keeps planning (AWF-PLN-003, Findings 1). Charging one period: the planners publish diagnostics from their trigger callback (the behavior path planner every tick), so the ERROR is out by the next tick; the route after the graph is the system register's (GAP-SYS-006 counts it inside the 1.2 s FDTI only for silent streams, so this is faster). As a contract hop the check is the behavior path planner's plan path polling the input on its timer, which play_launch charges one period plus the path's max_latency (`reaction-within`), hence 200 ms rather than one period. The input-triggered planners (behavior velocity planner, smoother, optimizer, motion velocity planner, velocity smoother, validator) would check the age in the callback of a different input; rlm v0.3.46 accepts as a reaction only a path the subscription triggers or a timer path (K34), so their reaction is not stated until the grammar can say it or the nodes get a watchdog timer.
 - **Inputs:** GAP-PLN-005, AWF-PLN-003, AWF-PLN-019, AWF-SYS-021, AWF-SYS-022
 - **Status:** proposed
@@ -371,7 +371,7 @@ and says so. Hazards and modes belong to the system contract.
 
 ### GAP-PLN-008 — trajectory freshness at control 330 ms
 - **Class:** 2 (missing from AWF)
-- **Applies to:** not placed yet (proposal for the e2e register): the freshness at the controller's take is a max_age on controller_node_exe.sub.reference_trajectory (trajectory_follower.contract.yaml, AWF-CTL-007's 900 ms today), and an event chain with these ends exists only at the root scope, where routes are wrong (#47); planning.launch.xml's subtree holds no control node
+- **Applies to:** not placed yet (proposal for the e2e register): the freshness at the controller's take is a max_outage on controller_node_exe.sub.reference_trajectory (trajectory_follower.contract.yaml, AWF-CTL-007's 900 ms today), and an event chain with these ends exists only at the root scope, where routes are wrong (#47); planning.launch.xml's subtree holds no control node
 - **Statement:** The trajectory the controller uses in a cycle was planned at most 330 ms earlier (age of its header.stamp at the controller's take).
 - **Reason:** AWF's only bound at control is 0.9 s of DDS publish-time age with no reaction (AWF-CTL-007). Arithmetic: chain 200 ms (GAP-PLN-003) + the controller keeps a trajectory until the next replaces it, one planning period (100 ms) + the controller samples it at its 30 ms period (AWF-CTL-001) = 330 ms. The planning tick stamp survives every stage (AWF-PLN-004), so the controller can check it.
 - **Inputs:** GAP-PLN-003, AWF-PLN-001, AWF-PLN-004, AWF-CTL-001, AWF-CTL-007
@@ -427,7 +427,7 @@ and says so. Hazards and modes belong to the system contract.
 
 ### REC-PLN-002 — tighten the two 1.0 s trajectory gates to the chain budget
 - **Class:** 3 (recommended)
-- **Applies to:** scenario_selector.contract.yaml — sub.lane_driving_trajectory.max_age (comment); planning_validator.contract.yaml — sub.trajectory.max_age (comment); deployment parameter overlay
+- **Applies to:** scenario_selector.contract.yaml — sub.lane_driving_trajectory.max_outage (comment); planning_validator.contract.yaml — sub.trajectory.max_outage (comment); deployment parameter overlay
 - **Statement:** Set th_max_message_delay_sec (scenario selector) and latency_checker.threshold (validator) to the GAP-PLN-003 budget (0.2 s), give the latency check a handling type, and link its diagnostic.
 - **Reason:** Both gates sit at 1.0 s (AWF-PLN-010, AWF-PLN-017), 5x the chain budget; because they are equal, a trajectory the selector passes almost never fails the validator's check, so the late-trajectory detector is effectively dead (Findings 2). At 0.2 s the validator detects a chain overrun instead of a near-total stall.
 - **Inputs:** GAP-PLN-003, AWF-PLN-010, AWF-PLN-017
@@ -436,7 +436,7 @@ and says so. Hazards and modes belong to the system contract.
 
 ### REC-PLN-003 — hazard lights selector ignores old commands
 - **Class:** 3 (recommended)
-- **Applies to:** hazard_lights_selector.contract.yaml — sub.{planning,system}_hazard_lights_command.max_age
+- **Applies to:** hazard_lights_selector.contract.yaml — sub.{planning,system}_hazard_lights_command.max_outage
 - **Statement:** A planning or system hazard-lights command older than 1.0 s (10 selector periods) is treated as absent.
 - **Reason:** The selector ORs the last command of each source forever (AWF-PLN-013): a behavior path planner that dies while requesting ENABLE keeps the hazards on indefinitely, and a dead source is never noticed. Hazard lights are a signal to other road users, not a control loop, so a generous 1.0 s is enough.
 - **Inputs:** AWF-PLN-013
@@ -463,7 +463,7 @@ and says so. Hazards and modes belong to the system contract.
 
 ### REC-PLN-006 — measure input age from header.stamp
 - **Class:** 3 (recommended)
-- **Applies to:** behavior_planning.contract.yaml — header comment on sub.*.max_age semantics
+- **Applies to:** behavior_planning.contract.yaml — header comment on sub.*.max_outage semantics
 - **Statement:** Planning input ages (GAP-PLN-005) are measured from header.stamp, not from the DDS source timestamp the polling helper records.
 - **Reason:** The behavior path planner's timeout measures publish-time age (AWF-PLN-003); a component that re-publishes an old message, or a bag replay, looks fresh to it. The same issue is recorded for the controller (control register, upstream defect 11).
 - **Inputs:** AWF-PLN-003, GAP-PLN-005

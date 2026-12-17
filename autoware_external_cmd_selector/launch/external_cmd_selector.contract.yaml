@@ -4,7 +4,7 @@
 # target_container argument it receives is ignored). Subscriptions and the timer share
 # one MutuallyExclusive callback group; the service has its own.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   external_cmd_selector:

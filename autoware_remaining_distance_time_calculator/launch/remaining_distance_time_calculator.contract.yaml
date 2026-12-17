@@ -3,7 +3,7 @@
 # preset) that publishes the remaining mission distance and time for the AD API. It feeds no
 # trajectory and no diagnostic-graph unit.
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.46"
+rlm: ">=0.3.48"
 
 nodes:
   remaining_distance_time_calculator:

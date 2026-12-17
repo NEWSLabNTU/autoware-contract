@@ -35,7 +35,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 
 ### AWF-LOC-004 — EKF accepts measurements up to 1.0 s old
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_ekf_localizer/launch/ekf_localizer.contract.yaml — sub.in_pose_with_covariance.max_age, sub.in_twist_with_covariance.max_age; autoware_launch/launch/component_localization.contract.yaml — event_chains.lidar_to_ndt_pose
+- **Applies to:** autoware_ekf_localizer/launch/ekf_localizer.contract.yaml — sub.in_pose_with_covariance.max_outage, sub.in_twist_with_covariance.max_outage; autoware_launch/launch/component_localization.contract.yaml — event_chains.lidar_to_ndt_pose
 - **Statement:** The delay compensation covers `extend_state_step` = 50 steps x 20 ms = 1.0 s; an older pose or twist fails the delay gate and is dropped.
 - **Citation:** autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/ekf_localizer.param.yaml:L21 "extend_state_step: 50"; autoware_core@1.10.0:localization/autoware_ekf_localizer/src/ekf_localizer.cpp:L575 "if (delay_step >= params_.extend_state_step) {"; autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/src/ndt_scan_matcher_core.cpp:L429-L430 "the estimated result will be rejected by ekf_localizer."
 - **Status:** adopted
@@ -84,7 +84,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 
 ### AWF-LOC-011 — NDT scan age tolerance 1.0 s (warning only)
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_ndt_scan_matcher/launch/ndt_scan_matcher.contract.yaml — sub.points_raw.max_age
+- **Applies to:** autoware_ndt_scan_matcher/launch/ndt_scan_matcher.contract.yaml — sub.points_raw.max_outage
 - **Statement:** NDT raises a WARN for a scan older than `sensor_points.timeout_sec` = 1.0 s and processes it anyway.
 - **Citation:** autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/ndt_scan_matcher/ndt_scan_matcher.param.yaml:L29 "timeout_sec: 1.0"; autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/src/ndt_scan_matcher_core.cpp:L434 "// return false;"
 - **Status:** adopted
@@ -133,7 +133,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 
 ### AWF-LOC-018 — gyro_odometer pairs inputs within a relative 0.2 s window
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_gyro_odometer/launch/gyro_odometer.contract.yaml — sub.*.max_age (number); paths.fuse (comment: no `sync:`)
+- **Applies to:** autoware_gyro_odometer/launch/gyro_odometer.contract.yaml — sub.*.max_outage (number); paths.fuse (comment: no `sync:`)
 - **Statement:** Each arrival attempts a fusion; the newer of the two latest stamps is the reference, and an input more than `message_timeout_sec` = 0.2 s older clears both queues. Output only when both queues hold data.
 - **Citation:** autoware_core@1.10.0:localization/autoware_gyro_odometer/config/gyro_odometer.param.yaml:L4 "message_timeout_sec: 0.2"; autoware_core@1.10.0:localization/autoware_gyro_odometer/src/gyro_odometer.cpp:L39 "concat_gyro_and_odometer(std::max(latest_vehicle_twist_ros_time_, latest_imu_ros_time_));"; same file:L100 "if (latest_vehicle_twist_dt > message_timeout_sec_) {"
 - **Status:** adopted
@@ -175,7 +175,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 
 ### AWF-LOC-024 — pose initializer rejects a GNSS pose older than 3.0 s
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_pose_initializer/launch/pose_initializer.contract.yaml — sub.gnss_pose_cov.{qos,sampled,max_age}
+- **Applies to:** autoware_pose_initializer/launch/pose_initializer.contract.yaml — sub.gnss_pose_cov.{qos,sampled,max_outage}
 - **Citation:** autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/pose_initializer.param.yaml:L20 "gnss_pose_timeout: 3.0 # [sec]"; autoware_core@1.10.0:localization/autoware_pose_initializer/src/gnss_module.cpp:L53 "if (is_pose_stale(rclcpp::Time(pose_->header.stamp), clock_->now(), timeout_)) {"
 - **Statement:** The cached GNSS pose is used for initialization only if it is at most 3.0 s old.
 - **Status:** adopted
@@ -219,7 +219,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 - **Class:** 1 (AWF)
 - **Applies to:** autoware_stop_filter/launch/stop_filter.contract.yaml — pub.odom_out (comment: the consumers in the control/system contracts)
 - **Citation:** https://github.com/orgs/autowarefoundation/discussions/7288 "| Kinematic state (reference) | `/localization/kinematic_state` | `nav_msgs/Odometry` | 50 Hz | 60 ms |"
-- **Statement:** The safety-island reference design discussion (open, not adopted by AWF) sets 50 Hz and a 60 ms age limit for `/localization/kinematic_state` at its consumer. Offered to the control/system contracts for their `max_age`.
+- **Statement:** The safety-island reference design discussion (open, not adopted by AWF) sets 50 Hz and a 60 ms age limit for `/localization/kinematic_state` at its consumer. Offered to the control/system contracts for their `max_outage`.
 - **Status:** proposed (an AWF discussion, not an AWF decision)
 
 ### AWF-LOC-031 — EKF delay compensation trusts header.stamp = sensor time
@@ -316,7 +316,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 
 ### GAP-LOC-004 — twist input bounds: absolute age 0.2 s, rate 25 Hz
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_gyro_odometer/launch/gyro_odometer.contract.yaml — sub.*.max_age; autoware_ekf_localizer/launch/ekf_localizer.contract.yaml — sub.in_twist_with_covariance.min_rate
+- **Applies to:** autoware_gyro_odometer/launch/gyro_odometer.contract.yaml — sub.*.max_outage; autoware_ekf_localizer/launch/ekf_localizer.contract.yaml — sub.in_twist_with_covariance.min_rate
 - **Statement:** The vehicle twist and the IMU are each at most 0.2 s old (absolute, now - stamp) at gyro_odometer, and the fused twist reaches the EKF at 25 Hz or more.
 - **Reason:** gyro_odometer's timeout is relative (AWF-LOC-018): a common stall of both inputs (one CAN gateway, one driver host) produces no timeout; only the EKF notices, after 1 s. The 0.2 s reuses AWF's own window. 25 Hz = one twist update at least every second EKF tick, below the 30 Hz floor of the vehicle status (GAP-VEH-002) to allow one lost pairing in six.
 - **Inputs:** AWF-LOC-018, GAP-VEH-002
@@ -406,7 +406,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 
 ### GAP-SEN-002 — raw IMU at most 100 ms old at the corrector
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_imu_corrector/launch/imu_corrector.contract.yaml — sub.input.max_age
+- **Applies to:** autoware_imu_corrector/launch/imu_corrector.contract.yaml — sub.input.max_outage
 - **Statement:** The raw IMU sample is at most 100 ms old when the corrector receives it.
 - **Reason:** As GAP-VEH-003: both gyro_odometer inputs within 100 ms keep their spread under the 0.2 s pairing window (AWF-LOC-018).
 - **Inputs:** AWF-LOC-018, GAP-VEH-003
@@ -451,7 +451,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 
 ### REC-LOC-003 — reject scans older than the EKF window
 - **Class:** 3 (recommended)
-- **Applies to:** autoware_ndt_scan_matcher/launch/ndt_scan_matcher.contract.yaml — sub.points_raw.max_age (comment)
+- **Applies to:** autoware_ndt_scan_matcher/launch/ndt_scan_matcher.contract.yaml — sub.points_raw.max_outage (comment)
 - **Statement:** NDT returns early for a scan older than `sensor_points.timeout_sec`.
 - **Reason:** The EKF drops such a result anyway (AWF-LOC-004); the code comment already argues for it and keeps `return false` commented out (AWF-LOC-011). Aligning it costs up to 100 ms of CPU under the overload that made it late.
 - **Status:** proposed (code change)

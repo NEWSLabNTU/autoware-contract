@@ -7,7 +7,7 @@
 # itself is included from $(var vehicle_model)_launch: see
 # sample_vehicle_launch/launch/vehicle_interface.contract.yaml for the boundary.
 # Register: docs/requirements/vehicle.md.
-rlm: ">=0.3.45"
+rlm: ">=0.3.48"
 
 nodes:
   robot_state_publisher:
