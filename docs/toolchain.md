@@ -2,14 +2,7 @@
 
 ## play_launch (Linux checker and realizer)
 
-Needs play_launch main ≥ 2a9468b5 (linear reaction walk, #78), which embeds rlm
-v0.3.48. Until rlm v0.3.49 is tagged, the rate-derivation fix (rlm 7384b7c) is
-only on rlm main; without it a full check still finishes but runs slower. To get
-it, add a `[patch."https://github.com/NEWSLabNTU/ros-launch-manifest.git"]` table
-to play_launch's `.cargo/config.toml` pointing the six ros-launch-manifest-*
-crates (check, model, derive, sched, types, rlx) at an rlm main checkout. With
-both, `planning_simulator.launch.xml` checks in about 20 s and
-`autoware.launch.xml` in about 40 s. Build from source on ROS 2 Humble:
+Needs play_launch main ≥ 2b268667, which embeds rlm v0.3.49 (linear reaction walk #78, routed chains #46/#47, rates derived once). `planning_simulator.launch.xml` checks in about 20 s and `autoware.launch.xml` in about 40 s. Build from source on ROS 2 Humble:
 
 ```bash
 git clone --recurse-submodules https://github.com/NEWSLabNTU/play_launch
