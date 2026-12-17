@@ -1,0 +1,60 @@
+# Contract for autoware_planning_launch/launch/planning.launch.xml (scope: the planning tree
+# under /planning). Its nodes are contracted beside the child launch files (behavior_planning,
+# motion_planning, parking and scenario_planning of this package; scenario_selector,
+# external_velocity_limit_selector, hazard_lights_selector, planning_validator,
+# planning_evaluator, remaining_distance_time_calculator, mission_planner,
+# goal_pose_visualizer and manual_lane_change_handler beside theirs). This file states the
+# subsystem's end-to-end bounds and its independence requirement.
+#
+# The nominal trajectory path: behavior_path_planner (10 Hz tick) -> behavior_velocity_planner
+# -> elastic_band_smoother -> path_optimizer -> motion_velocity_planner -> scenario_selector
+# -> velocity_smoother -> planning_validator -> /planning/trajectory. Every hop after the tick
+# is event-driven and the tick time travels in header.stamp.
+# [AWF-PLN-021] AWF's temporal metrics give the trajectory rate as 10 Hz (AWOV-011),
+#   localization at planning 50 Hz (AWOV-009) and perception 10 Hz (AWOV-001); the planning
+#   response time (AWOV-010) has no reference value.
+# [REC-PLN-005] measure the stage budgets below from each node's ~/debug/processing_time_ms
+#   and the validator status latency before tightening them.
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+event_chains:
+  # [GAP-PLN-003] two planning periods from the tick to /planning/trajectory: one for the
+  #   compute of the seven stages, one of slack for the shared containers and the hops.
+  #   The chain starts at the tick's output, the path the behavior path planner publishes;
+  #   its own compute is bounded by its 100 ms path budget (GAP-PLN-001).
+  #   [AWF-PLN-022] Autoware observes exactly this latency at the validator (its status,
+  #   read by the pipeline latency monitor with a fixed 100 ms planning offset)
+  tick_to_trajectory:
+    trigger: { input: [/planning/scenario_planning/lane_driving/behavior_planning/path_with_lane_id] }
+    output: [/planning/trajectory]
+    max_latency: { duration: 200ms, source: requirement }
+  # [GAP-PLN-004] a new objects message waits up to one planning period for the next take
+  #   (100 ms) + the pipeline from that take (190 ms): the system allocates planning 290 ms
+  #   on these ends (autoware.contract.yaml, GAP-E2E-003) and a subsystem bound may not
+  #   exceed it (latency-bound-overflow); 100 ms + GAP-PLN-003's 200 ms would not fit
+  objects_to_trajectory:
+    trigger: { input: [/perception/object_recognition/objects] }
+    output: [/planning/trajectory]
+    max_latency: { duration: 290ms, source: requirement }
+  # [GAP-PLN-004]
+  obstacle_pointcloud_to_trajectory:
+    trigger: { input: [/perception/obstacle_segmentation/pointcloud] }
+    output: [/planning/trajectory]
+    max_latency: { duration: 290ms, source: requirement }
+  # [GAP-PLN-011] the MRM comfortable stop acts only through this limit: up to one period
+  #   until the next trajectory reaches the velocity smoother + smoother and validator
+  velocity_limit_to_trajectory:
+    trigger: { input: [/planning/scenario_planning/max_velocity] }
+    output: [/planning/trajectory]
+    max_latency: { duration: 200ms, source: requirement }
+
+# [REC-PLN-001] the validator is the last gate before control: it must not share a process
+#   with the planners it checks (2.1.0 already runs it standalone, AWF-PLN-014)
+independence:
+  - { of: [/planning/planning_validator, /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner], coupling_factors: [process] }
+  - { of: [/planning/planning_validator, /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner], coupling_factors: [process] }
+  - { of: [/planning/planning_validator, /planning/scenario_planning/lane_driving/motion_planning/elastic_band_smoother], coupling_factors: [process] }
+  - { of: [/planning/planning_validator, /planning/scenario_planning/lane_driving/motion_planning/path_optimizer], coupling_factors: [process] }
+  - { of: [/planning/planning_validator, /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner], coupling_factors: [process] }
+  - { of: [/planning/planning_validator, /planning/scenario_planning/velocity_smoother], coupling_factors: [process] }

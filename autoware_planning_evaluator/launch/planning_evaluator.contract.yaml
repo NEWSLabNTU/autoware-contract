@@ -1,0 +1,80 @@
+# Contract for autoware_planning_evaluator/launch/planning_evaluator.launch.xml (scope ns
+# /planning): the planning evaluator, an informational node (standalone process) that polls
+# trajectories, objects and the ego state and publishes metrics on a hard-coded 100 ms timer.
+# It feeds no trajectory and no diagnostic-graph unit.
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+nodes:
+  planning_evaluator:
+    # [REC-PLN-004] informational: scheduled below the trajectory chain and the validator
+    criticality: low
+    sub:
+      # [AWF-PLN-025] autoware_universe@0.53.2:evaluator/autoware_planning_evaluator/include/autoware/planning_evaluator/planning_evaluator_node.hpp:L189 "this, "~/input/trajectory");"
+      #   every input is a polling subscriber with the default QoS{1}, taken in the timer
+      trajectory: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-025] (same declaration block)
+      reference_trajectory: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-025]
+      objects: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-025]
+      modified_goal: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-025] autoware_universe@0.53.2:evaluator/autoware_planning_evaluator/include/autoware/planning_evaluator/planning_evaluator_node.hpp:L202 "this, "~/input/odometry");"
+      odometry: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-025] route and map: Newest policy, transient_local
+      route: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-025]
+      vector_map: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-025]
+      acceleration: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-025]
+      steering_status: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-025]
+      turn_indicators_status: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    pub:
+      # [AWF-PLN-025] autoware_universe@0.53.2:evaluator/autoware_planning_evaluator/src/planning_evaluator_node.cpp:L138 "metrics_pub_ = create_publisher<MetricArrayMsg>("~/metrics", 1);"
+      metrics: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    paths:
+      evaluate:
+        # [AWF-PLN-025] autoware_universe@0.53.2:evaluator/autoware_planning_evaluator/src/planning_evaluator_node.cpp:L56 "this, get_clock(), 100ms, std::bind(&PlanningEvaluatorNode::onTimer, this));"
+        trigger: { timer: { period: 100ms } }
+        output: [metrics]
+        # [GAP-PLN-001] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  /planning/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [planning_evaluator/trajectory]
+  /planning/scenario_planning/lane_driving/motion_planning/path_optimizer/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [planning_evaluator/reference_trajectory]
+  /planning/scenario_planning/modified_goal:
+    type: autoware_planning_msgs/msg/PoseWithUuidStamped
+    sub: [planning_evaluator/modified_goal]
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [planning_evaluator/route]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [planning_evaluator/odometry]
+  /localization/acceleration:
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    sub: [planning_evaluator/acceleration]
+  /vehicle/status/steering_status:
+    type: autoware_vehicle_msgs/msg/SteeringReport
+    sub: [planning_evaluator/steering_status]
+  /vehicle/status/turn_indicators_status:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsReport
+    sub: [planning_evaluator/turn_indicators_status]
+  # The map side gets its contract with #18, perception with #13.
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [planning_evaluator/vector_map]
+  /perception/object_recognition/objects:
+    type: autoware_perception_msgs/msg/PredictedObjects
+    sub: [planning_evaluator/objects]
+  /planning/planning_evaluator/metrics:
+    type: tier4_metric_msgs/msg/MetricArray
+    pub: [planning_evaluator/metrics]
+    external: sub

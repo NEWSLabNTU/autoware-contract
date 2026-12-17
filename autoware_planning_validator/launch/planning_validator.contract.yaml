@@ -1,0 +1,149 @@
+# Contract for autoware_planning_validator/launch/planning_validator.launch.xml (scope ns
+# /planning): the planning validator, the last gate before control, a standalone process
+# that publishes /planning/trajectory.
+# [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/launch/planning_validator.launch.xml:L46 "<node pkg="autoware_planning_validator" exec="autoware_planning_validator_node" name="planning_validator" namespace="" output="both">"
+# [AWF-PLN-016] the trajectory checks are functional thresholds, not timing (interval
+#   100 m, curvature 1.0 1/m, lateral acceleration 9.8 m/s^2, lateral jerk 7.0 m/s^3,
+#   steering rate 10 rad/s, trajectory shift 0.5 m lateral ...); a violation is a diagnostic
+#   ERROR on its first occurrence (diag_error_count_threshold 0).
+# [AWF-PLN-019] the diagnostics are force-updated in the trajectory callback and otherwise
+#   republished by the updater's 1.0 s timer with the last verdict, so a stalled planner
+#   keeps "validated." OK in the graph (Findings 5); eleven of the nineteen checks are linked
+#   into /autoware/planning (Findings 4).
+# [AWF-PLN-027] the only detector of a silent /planning/trajectory that reaches the graph is
+#   topic_state_monitor_scenario_planning_trajectory (1.0 s timeout); GAP-PLN-007 asks for
+#   3 planning periods at the consumer (a max_outage once rlm v0.3.48 has it, #37).
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+use: { vehicle.braking: "^1" }
+
+nodes:
+  planning_validator:
+    params:
+      latency_checker.threshold: { type: double }
+      th_traffic_light_timeout: { type: double }
+      soft_stop_deceleration: { type: double }
+      soft_stop_jerk_lim: { type: double }
+    sub:
+      # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L36 ""~/input/trajectory", rclcpp::QoS{1},"
+      trajectory:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-PLN-017] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/latency_checker.param.yaml:L18 "threshold: 1.0"
+        #   the latency check reports "trajectory_validation_latency" and requests no
+        #   handling, so a late trajectory is still published (Findings 2);
+        #   [REC-PLN-002] lower it to the 0.2 s chain budget and give it a handling type
+        max_age: { duration: 1s, param: latency_checker.threshold, source: requirement }
+      # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L40 ""/localization/kinematic_state", rclcpp::QoS{1},"
+      #   onOdometry only adds the twist to the vehicle stop checker's buffer
+      odometry:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L99 "this, "~/input/kinematics");"
+      kinematics:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005] the checks judge the trajectory against this pose and never check its age
+        max_age: { duration: 100ms, source: requirement }
+      # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L103 "this, "~/input/acceleration");"
+      acceleration:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 100ms, source: requirement }
+      # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L96 "this, "~/input/pointcloud", rclcpp::SensorDataQoS(rclcpp::KeepLast(1)));"
+      pointcloud:
+        sampled: true
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-PLN-005] the collision checkers read it
+        max_age: { duration: 300ms, source: requirement }
+      # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L111 "this, "~/input/traffic_signals");"
+      traffic_signals:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-PLN-018] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L38 "th_traffic_light_timeout: 0.5 # [s]"
+        #   an older message is treated as unknown: the only planning age check that
+        #   changes behaviour
+        max_age: { duration: 500ms, param: th_traffic_light_timeout, source: requirement }
+      # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L88 "this, "~/input/route", rclcpp::QoS{1}.transient_local());"
+      route:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L93 "this, "~/input/lanelet_map_bin", rclcpp::QoS{1}.transient_local());"
+      lanelet_map_bin:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L107 "this, "~/input/operational_mode_state", rclcpp::QoS{1}.transient_local());"
+      operational_mode_state:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      # [AWF-PLN-020] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L44 "pub_traj_ = create_publisher<Trajectory>("~/output/trajectory", 1);"
+      #   the interface spec: reliable, volatile, depth 1
+      trajectory_out:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-007] the documented 10 Hz trajectory rate (AWOV-011); an outage of three
+        #   periods is a planning fault
+        min_rate: 10Hz
+      # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L45 "pub_status_ = create_publisher<PlanningValidatorStatus>("~/output/validation_status", 1);"
+      validation_status: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-019]
+      diagnostics: {}
+    paths:
+      validate:
+        trigger: { input: [trajectory] }
+        # [GAP-PLN-009] every verdict, the eight unlinked checks and lateral jerk included,
+        #   must reach /autoware/planning: the diagnostics are force-updated in this callback
+        output: [trajectory_out, validation_status, diagnostics]
+        # [GAP-PLN-002]
+        max_latency: { duration: 100ms, source: requirement }
+      # [AWF-PLN-015] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L234 "if (handling_type == InvalidTrajectoryHandlingType::USE_PREVIOUS_RESULT_WITH_SOFT_STOP) {"
+      #   handling 2: a soft stop on the last valid trajectory; the default handling is 0,
+      #   publish the invalid trajectory as it is (autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L22 "default_handling_type: 0")
+      soft_stop:
+        trigger: { input: [trajectory] }
+        output: [trajectory_out]
+        # [GAP-PLN-002]
+        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-010] no invalid trajectory is forwarded in autonomous driving: the
+        #   validator publishes the soft stop instead (default_handling_type 2)
+        safe_state:
+          emits: trajectory_out
+          # [AWF-PLN-015] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L34 "soft_stop_deceleration: -1.0 # [m/s^2]", autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L35 "soft_stop_jerk_lim: 0.3 # [m/s^3]";
+          #   response: control 30 ms + vehicle interface 200 ms, Autoware's modelled offsets
+          settle: { decel: soft_stop_deceleration, jerk: soft_stop_jerk_lim, response: 230ms }
+
+topics:
+  /planning/scenario_planning/velocity_smoother/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [planning_validator/trajectory]
+  /planning/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    pub: [planning_validator/trajectory_out]
+  /planning/planning_validator/validation_status:
+    type: autoware_planning_validator/msg/PlanningValidatorStatus
+    pub: [planning_validator/validation_status]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [planning_validator/odometry, planning_validator/kinematics]
+  /localization/acceleration:
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    sub: [planning_validator/acceleration]
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [planning_validator/route]
+  /system/operation_mode/state:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    sub: [planning_validator/operational_mode_state]
+  # The map side gets its contract with #18, perception with #13.
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [planning_validator/lanelet_map_bin]
+  /perception/obstacle_segmentation/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [planning_validator/pointcloud]
+  /perception/traffic_light_recognition/traffic_signals:
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    sub: [planning_validator/traffic_signals]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [planning_validator/diagnostics]

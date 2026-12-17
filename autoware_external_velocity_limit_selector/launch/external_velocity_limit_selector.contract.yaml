@@ -1,0 +1,68 @@
+# Contract for autoware_external_velocity_limit_selector/launch/external_velocity_limit_selector.launch.xml
+# (scope ns /planning/scenario_planning): the arbiter of the velocity limit, a standalone
+# process. It has no timer: each arriving API limit, internal candidate (motion velocity
+# planner, MRM comfortable-stop operator) or clear command updates a table keyed by sender
+# and publishes the hardest limit once. Its output is what the comfortable-stop level of
+# tier4_system_launch/launch/system.contract.yaml commands.
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+nodes:
+  external_velocity_limit_selector:
+    sub:
+      # [AWF-PLN-012] autoware_universe@0.53.2:planning/autoware_external_velocity_limit_selector/src/external_velocity_limit_selector_node.cpp:L123 ""input/velocity_limit_from_api", rclcpp::QoS{1}.transient_local(),"
+      velocity_limit_from_api:
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-012] autoware_universe@0.53.2:planning/autoware_external_velocity_limit_selector/src/external_velocity_limit_selector_node.cpp:L127 ""input/velocity_limit_from_internal", rclcpp::QoS{10}.transient_local(),"
+      velocity_limit_from_internal:
+        qos: { reliability: reliable, durability: transient_local, depth: 10 }
+      # [AWF-PLN-012] autoware_universe@0.53.2:planning/autoware_external_velocity_limit_selector/src/external_velocity_limit_selector_node.cpp:L131 ""input/velocity_limit_clear_command_from_internal", rclcpp::QoS{10}.transient_local(),"
+      velocity_limit_clear_command_from_internal:
+        qos: { reliability: reliable, durability: transient_local, depth: 10 }
+    pub:
+      # [AWF-PLN-012] autoware_universe@0.53.2:planning/autoware_external_velocity_limit_selector/src/external_velocity_limit_selector_node.cpp:L136 "this->create_publisher<VelocityLimit>("output/external_velocity_limit", 1);"
+      #   published only from the three input callbacks, never before the first input
+      external_velocity_limit:
+        aperiodic: true
+        # [GAP-PLN-012] transient_local, so a consumer that restarts during an active
+        #   limit (an MRM comfortable stop) receives it; the code publishes volatile
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-012] autoware_universe@0.53.2:planning/autoware_external_velocity_limit_selector/src/external_velocity_limit_selector_node.cpp:L138 "pub_debug_string_ = this->create_publisher<StringStamped>("output/debug", 1);"
+      debug: { aperiodic: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    paths:
+      from_api:
+        trigger: { input: [velocity_limit_from_api] }
+        output: [external_velocity_limit, debug]
+        # [GAP-PLN-002] an event-driven planning stage: one callback within one planning period
+        max_latency: { duration: 100ms, source: requirement }
+      from_internal:
+        trigger: { input: [velocity_limit_from_internal] }
+        output: [external_velocity_limit, debug]
+        # [GAP-PLN-002]
+        max_latency: { duration: 100ms, source: requirement }
+      clear:
+        trigger: { input: [velocity_limit_clear_command_from_internal] }
+        output: [external_velocity_limit, debug]
+        # [GAP-PLN-002]
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  # [AWF-PLN-028] the documented operator limit; no node publishes it in the default tree
+  #   (only the evaluation adapter, launched for scenario simulation: Findings 7)
+  /planning/scenario_planning/max_velocity_default:
+    type: autoware_internal_planning_msgs/msg/VelocityLimit
+    sub: [external_velocity_limit_selector/velocity_limit_from_api]
+    external: pub
+  /planning/scenario_planning/max_velocity_candidates:
+    type: autoware_internal_planning_msgs/msg/VelocityLimit
+    sub: [external_velocity_limit_selector/velocity_limit_from_internal]
+  /planning/scenario_planning/clear_velocity_limit:
+    type: autoware_internal_planning_msgs/msg/VelocityLimitClearCommand
+    sub: [external_velocity_limit_selector/velocity_limit_clear_command_from_internal]
+  /planning/scenario_planning/max_velocity:
+    type: autoware_internal_planning_msgs/msg/VelocityLimit
+    pub: [external_velocity_limit_selector/external_velocity_limit]
+  /planning/scenario_planning/external_velocity_limit_selector/debug:
+    type: autoware_internal_debug_msgs/msg/StringStamped
+    pub: [external_velocity_limit_selector/debug]
+    external: sub

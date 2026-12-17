@@ -1,0 +1,55 @@
+# Contract for autoware_manual_lane_change_handler/launch/manual_lane_change_handler.launch.xml
+# (scope ns /planning/mission_planning): turns an operator's preferred-lane request into a
+# preferred primitive for the mission planner, a standalone informational process.
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+nodes:
+  manual_lane_change_handler:
+    # [REC-PLN-004] informational: scheduled below the trajectory chain and the validator
+    criticality: low
+    sub:
+      # [AWF-PLN-030] autoware_universe@0.53.2:planning/autoware_manual_lane_change_handler/src/manual_lane_change_handler.cpp:L31 ""~/input/vector_map", rclcpp::QoS(10).transient_local(),"
+      #   the map, odometry and route callbacks only store their message
+      vector_map: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 10 } }
+      # [AWF-PLN-030] autoware_universe@0.53.2:planning/autoware_manual_lane_change_handler/src/manual_lane_change_handler.cpp:L37 ""~/input/odometry", rclcpp::QoS(1),"
+      odometry: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-030] autoware_universe@0.53.2:planning/autoware_manual_lane_change_handler/src/manual_lane_change_handler.cpp:L41 ""/planning/mission_planning/route", rclcpp::QoS(1).transient_local(),"
+      route: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-030] autoware_universe@0.53.2:planning/autoware_manual_lane_change_handler/src/manual_lane_change_handler.hpp:L100 "sub_reroute_availability_{this, "~/input/reroute_availability"};"
+      reroute_availability: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    srv:
+      set_preferred_lane: {}
+    cli:
+      # [AWF-PLN-030] autoware_universe@0.53.2:planning/autoware_manual_lane_change_handler/src/manual_lane_change_handler.cpp:L202 "auto future = client_->async_send_request("
+      #   the response is taken in a callback (before sending, the service callback waits up
+      #   to 5 s for the server to exist: autoware_universe@0.53.2:planning/autoware_manual_lane_change_handler/src/manual_lane_change_handler.cpp:L144 "if (!client_->wait_for_service(std::chrono::seconds(5))) {")
+      set_preferred_primitive: { call: async }
+    paths:
+      set_preferred_lane:
+        trigger: { input: [set_preferred_lane] }
+        output: [set_preferred_primitive]
+
+topics:
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [manual_lane_change_handler/odometry]
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [manual_lane_change_handler/route]
+  /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/output/is_reroute_available:
+    type: tier4_planning_msgs/msg/RerouteAvailability
+    sub: [manual_lane_change_handler/reroute_availability]
+  # The map side gets its contract with #18.
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [manual_lane_change_handler/vector_map]
+
+services:
+  /planning/mission_planning/manual_lane_change_handler/set_preferred_lane:
+    type: tier4_external_api_msgs/srv/SetPreferredLane
+    server: [manual_lane_change_handler/set_preferred_lane]
+    external: client
+  /planning/mission_planning/mission_planner/set_preferred_primitive:
+    type: autoware_planning_msgs/srv/SetPreferredPrimitive
+    client: [manual_lane_change_handler/set_preferred_primitive]

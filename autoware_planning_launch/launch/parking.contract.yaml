@@ -1,0 +1,119 @@
+# Contract for autoware_planning_launch/launch/scenario_planning/parking.launch.xml (scope ns
+# /planning/scenario_planning): the parking scenario, the costmap generator and the freespace
+# planner, both composable nodes of /planning/scenario_planning/parking/parking_container
+# (component_container_mt). Both run on 10 Hz timers and produce output only while the
+# scenario selector selects PARKING.
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+args:
+  launch_parking_module: { type: bool }
+
+nodes:
+  costmap_generator:
+    if: $(var launch_parking_module)
+    params:
+      update_rate: { type: double }
+    sub:
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_costmap_generator/src/costmap_generator.cpp:L168 ""~/input/vector_map", rclcpp::QoS{1}.transient_local(),"
+      #   (onLaneletMapBin only stores the map; the timer reads it)
+      vector_map:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_costmap_generator/include/autoware/costmap_generator/costmap_generator.hpp:L107 "this, "~/input/points_no_ground", autoware_utils::single_depth_sensor_qos()};"
+      points_no_ground:
+        sampled: true
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_costmap_generator/include/autoware/costmap_generator/costmap_generator.hpp:L109 "this, "~/input/objects"};"
+      objects:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_costmap_generator/include/autoware/costmap_generator/costmap_generator.hpp:L111 "sub_scenario_{this, "~/input/scenario"};"
+      scenario:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    pub:
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_costmap_generator/src/costmap_generator.cpp:L172 "pub_costmap_ = this->create_publisher<grid_map_msgs::msg::GridMap>("~/output/grid_map", 1);"
+      grid_map: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_costmap_generator/src/costmap_generator.cpp:L174 "this->create_publisher<nav_msgs::msg::OccupancyGrid>("~/output/occupancy_grid", 1);"
+      occupancy_grid: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    paths:
+      generate:
+        # [AWF-PLN-026] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/costmap_generator.param.yaml:L19 "update_rate: 10.0"
+        #   autoware_universe@0.53.2:planning/autoware_costmap_generator/src/costmap_generator.cpp:L183 "const auto period_ns = rclcpp::Rate(param_->update_rate).period();"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [grid_map, occupancy_grid]
+        # [GAP-PLN-001] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
+
+  freespace_planner:
+    if: $(var launch_parking_module)
+    params:
+      update_rate: { type: double }
+    sub:
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_freespace_planner/src/autoware_freespace_planner/freespace_planner_node.cpp:L87 ""~/input/route", rclcpp::QoS{1}.transient_local(),"
+      #   (onRoute stores the route and resets the planner; the timer plans)
+      route:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_freespace_planner/include/autoware/freespace_planner/freespace_planner_node.hpp:L115 "this, "~/input/occupancy_grid"};"
+      occupancy_grid:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_freespace_planner/include/autoware/freespace_planner/freespace_planner_node.hpp:L116 "autoware_utils::InterProcessPollingSubscriber<Scenario> scenario_sub_{this, "~/input/scenario"};"
+      scenario:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_freespace_planner/include/autoware/freespace_planner/freespace_planner_node.hpp:L118 "odom_sub_{this, "~/input/odometry", rclcpp::QoS{100}};"
+      odometry:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 100 }
+    pub:
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_freespace_planner/src/autoware_freespace_planner/freespace_planner_node.cpp:L93 "qos.transient_local();  // latch"
+      #   autoware_universe@0.53.2:planning/autoware_freespace_planner/src/autoware_freespace_planner/freespace_planner_node.cpp:L94 "trajectory_pub_ = create_publisher<Trajectory>("~/output/trajectory", qos);"
+      trajectory: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-026] autoware_universe@0.53.2:planning/autoware_freespace_planner/src/autoware_freespace_planner/freespace_planner_node.cpp:L97 "parking_state_pub_ = create_publisher<std_msgs::msg::Bool>("is_completed", qos);"
+      is_completed: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    paths:
+      plan:
+        # [AWF-PLN-026] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/parking/freespace_planner/freespace_planner.param.yaml:L19 "update_rate: 10.0"
+        #   autoware_universe@0.53.2:planning/autoware_freespace_planner/src/autoware_freespace_planner/freespace_planner_node.cpp:L110 "const auto period_ns = rclcpp::Rate(node_param_.update_rate).period();"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [trajectory, is_completed]
+        # [GAP-PLN-001] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  /planning/scenario_planning/parking/costmap_generator/grid_map:
+    type: grid_map_msgs/msg/GridMap
+    pub: [costmap_generator/grid_map]
+    external: sub
+  /planning/scenario_planning/parking/costmap_generator/occupancy_grid:
+    type: nav_msgs/msg/OccupancyGrid
+    pub: [costmap_generator/occupancy_grid]
+    sub: [freespace_planner/occupancy_grid]
+  /planning/scenario_planning/parking/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    pub: [freespace_planner/trajectory]
+  /planning/scenario_planning/parking/is_completed:
+    type: std_msgs/msg/Bool
+    pub: [freespace_planner/is_completed]
+  /planning/scenario_planning/scenario:
+    type: autoware_internal_planning_msgs/msg/Scenario
+    sub: [costmap_generator/scenario, freespace_planner/scenario]
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [freespace_planner/route]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [freespace_planner/odometry]
+  # The map side gets its contract with #18, perception with #13.
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [costmap_generator/vector_map]
+  /perception/object_recognition/objects:
+    type: autoware_perception_msgs/msg/PredictedObjects
+    sub: [costmap_generator/objects]
+  /perception/obstacle_segmentation/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [costmap_generator/points_no_ground]

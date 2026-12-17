@@ -1,0 +1,58 @@
+# Contract for autoware_remaining_distance_time_calculator/launch/remaining_distance_time_calculator.launch.xml
+# (scope ns /planning): an informational node (standalone process, enabled by the default
+# preset) that publishes the remaining mission distance and time for the AD API. It feeds no
+# trajectory and no diagnostic-graph unit.
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+nodes:
+  remaining_distance_time_calculator:
+    # [REC-PLN-004] informational: scheduled below the trajectory chain and the validator
+    criticality: low
+    params:
+      update_rate: { type: double }
+    sub:
+      # [AWF-PLN-025] autoware_universe@0.53.2:planning/autoware_remaining_distance_time_calculator/src/remaining_distance_time_calculator_node.cpp:L54 ""~/input/odometry", 1, std::bind(&RemainingDistanceTimeCalculatorNode::on_odometry, this, _1));"
+      #   every callback only stores its message; the timer computes
+      odometry: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-025] autoware_universe@0.53.2:planning/autoware_remaining_distance_time_calculator/src/remaining_distance_time_calculator_node.cpp:L56 "const auto qos_transient_local = rclcpp::QoS{1}.transient_local();"
+      map: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-025]
+      route: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-025] autoware_universe@0.53.2:planning/autoware_remaining_distance_time_calculator/src/remaining_distance_time_calculator_node.cpp:L65 ""/planning/scenario_planning/current_max_velocity", qos_transient_local,"
+      planning_velocity: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-025] autoware_universe@0.53.2:planning/autoware_remaining_distance_time_calculator/src/remaining_distance_time_calculator_node.cpp:L68 ""~/input/scenario", 1, std::bind(&RemainingDistanceTimeCalculatorNode::on_scenario, this, _1));"
+      scenario: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    pub:
+      # [AWF-PLN-025] autoware_universe@0.53.2:planning/autoware_remaining_distance_time_calculator/src/remaining_distance_time_calculator_node.cpp:L72 "rclcpp::QoS(rclcpp::KeepLast(10)).durability_volatile().reliable());"
+      mission_remaining_distance_time: { qos: { reliability: reliable, durability: volatile, depth: 10 } }
+    paths:
+      compute:
+        # [AWF-PLN-025] autoware_universe@0.53.2:planning/autoware_remaining_distance_time_calculator/config/remaining_distance_time_calculator.param.yaml:L3 "update_rate: 10.0"
+        #   autoware_universe@0.53.2:planning/autoware_remaining_distance_time_calculator/src/remaining_distance_time_calculator_node.cpp:L82 "const auto period_ns = rclcpp::Rate(param.update_rate).period();"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [mission_remaining_distance_time]
+        # [GAP-PLN-001] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [remaining_distance_time_calculator/odometry]
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [remaining_distance_time_calculator/route]
+  /planning/scenario_planning/current_max_velocity:
+    type: autoware_internal_planning_msgs/msg/VelocityLimit
+    sub: [remaining_distance_time_calculator/planning_velocity]
+  /planning/scenario_planning/scenario:
+    type: autoware_internal_planning_msgs/msg/Scenario
+    sub: [remaining_distance_time_calculator/scenario]
+  # The map side gets its contract with #18.
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [remaining_distance_time_calculator/map]
+  /planning/mission_remaining_distance_time:
+    type: autoware_internal_msgs/msg/MissionRemainingDistanceTime
+    pub: [remaining_distance_time_calculator/mission_remaining_distance_time]
+    external: sub

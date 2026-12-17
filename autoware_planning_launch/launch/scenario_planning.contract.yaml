@@ -1,0 +1,73 @@
+# Contract for autoware_planning_launch/launch/scenario_planning/scenario_planning.launch.xml
+# (scope ns /planning/scenario_planning): the velocity smoother, a standalone process
+# (velocity_smoother_node) between the scenario selector and the planning validator. The
+# scenario selector, velocity limit selector and hazard lights selector are contracted beside
+# their own launch files, lane driving and parking beside theirs.
+# [AWF-PLN-011] JerkFiltered optimizer, the default preset:
+#   autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/preset/default_preset.yaml:L137-L138 "name: velocity_smoother_type" "default: JerkFiltered"
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+nodes:
+  velocity_smoother:
+    sub:
+      # [AWF-PLN-011] autoware_core@1.10.0:planning/autoware_velocity_smoother/src/node.cpp:L66 ""~/input/trajectory", 1, std::bind(&VelocitySmootherNode::onCurrentTrajectory, this, _1));"
+      trajectory:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-011] autoware_core@1.10.0:planning/autoware_velocity_smoother/include/autoware/velocity_smoother/node.hpp:L97 "this, "/localization/kinematic_state");"
+      current_odometry:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005] the smoother starts the profile from this state and never checks its age
+        max_age: { duration: 100ms, source: requirement }
+      # [AWF-PLN-011] autoware_core@1.10.0:planning/autoware_velocity_smoother/include/autoware/velocity_smoother/node.hpp:L101 "this, "~/input/acceleration");"
+      acceleration:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 100ms, source: requirement }
+      # [AWF-PLN-011] autoware_core@1.10.0:planning/autoware_velocity_smoother/include/autoware/velocity_smoother/node.hpp:L106 "this, "~/input/external_velocity_limit_mps");"
+      #   Newest policy: the last received limit is kept in node state
+      external_velocity_limit:
+        sampled: true
+        # [GAP-PLN-012] transient_local, so a restarted smoother learns an active limit
+        #   (the code subscribes volatile, QoS{1}: Findings 6)
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-011] autoware_core@1.10.0:planning/autoware_velocity_smoother/include/autoware/velocity_smoother/node.hpp:L110 "this, "~/input/operation_mode_state", rclcpp::QoS{1}.transient_local());"
+      operation_mode_state:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      # [AWF-PLN-011] autoware_core@1.10.0:planning/autoware_velocity_smoother/src/node.cpp:L60 "pub_trajectory_ = create_publisher<Trajectory>("~/output/trajectory", 1);"
+      trajectory_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-011] autoware_core@1.10.0:planning/autoware_velocity_smoother/src/node.cpp:L63 ""~/output/current_velocity_limit_mps", rclcpp::QoS{1}.transient_local());"
+      current_velocity_limit: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    paths:
+      smooth:
+        trigger: { input: [trajectory] }
+        output: [trajectory_out, current_velocity_limit]
+        # [GAP-PLN-002]
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  /planning/scenario_planning/scenario_selector/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [velocity_smoother/trajectory]
+  /planning/scenario_planning/velocity_smoother/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    pub: [velocity_smoother/trajectory_out]
+  /planning/scenario_planning/current_max_velocity:
+    type: autoware_internal_planning_msgs/msg/VelocityLimit
+    pub: [velocity_smoother/current_velocity_limit]
+  /planning/scenario_planning/max_velocity:
+    type: autoware_internal_planning_msgs/msg/VelocityLimit
+    sub: [velocity_smoother/external_velocity_limit]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [velocity_smoother/current_odometry]
+  /localization/acceleration:
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    sub: [velocity_smoother/acceleration]
+  /system/operation_mode/state:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    sub: [velocity_smoother/operation_mode_state]

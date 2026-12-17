@@ -1,0 +1,187 @@
+# Contract for autoware_mission_planner_universe/launch/mission_planner.launch.xml (scope ns
+# /planning/mission_planning): the mission planner and the route selector, two standalone
+# processes. Routes change through services, not on a period, so neither is on the periodic
+# trajectory path; the route and route state are latched (transient_local).
+# The route selector forwards each main or MRM route request to the mission planner with a
+# blocking call and no timeout:
+#   [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/route_selector.cpp:L223 "res->status = service_utils::sync_call(cli_set_lanelet_route_, req);"
+#   autoware_universe@0.53.2:planning/autoware_mission_planner_universe/include/autoware/mission_planner_universe/service_utils.hpp:L83 "return future.get()->status;"
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+nodes:
+  mission_planner:
+    sub:
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/mission_planner.cpp:L107 ""~/input/odometry", rclcpp::QoS(1), std::bind(&MissionPlanner::on_odometry, this, _1));"
+      #   on_odometry stores the pose and runs the arrival check
+      odometry:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/mission_planner.cpp:L109 ""~/input/operation_mode_state", rclcpp::QoS{1}.transient_local(),"
+      operation_mode_state:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/mission_planner.cpp:L112 ""~/input/vector_map", durable_qos, std::bind(&MissionPlanner::on_map, this, _1));"
+      vector_map:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/mission_planner.cpp:L118 ""~/input/modified_goal", durable_qos, std::bind(&MissionPlanner::on_modified_goal, this, _1));"
+      modified_goal:
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/mission_planner.hpp:L96 "this, "~/input/reroute_availability")};"
+      reroute_availability:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    pub:
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/mission_planner.cpp:L130 "pub_route_ = create_publisher<LaneletRoute>("~/route", durable_qos);"
+      route: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/mission_planner.cpp:L131 "pub_state_ = create_publisher<RouteState>("~/state", durable_qos);"
+      state: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/mission_planner.cpp:L113 "pub_marker_ = create_publisher<MarkerArray>("~/debug/route_marker", durable_qos);"
+      route_marker: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    srv:
+      clear_route: {}
+      set_lanelet_route: {}
+      set_waypoint_route: {}
+      set_preferred_primitive: {}
+    paths:
+      route_request:
+        trigger: { input: [clear_route, set_lanelet_route, set_waypoint_route, set_preferred_primitive] }
+        output: [route, state, route_marker]
+      reroute:
+        trigger: { input: [modified_goal] }
+        output: [route, state, route_marker]
+      arrival:
+        trigger: { input: [odometry] }
+        output: [state]
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/mission_planner.cpp:L137 "this, get_clock(), 0.1s, [this] { check_initialization(); });"
+      #   cancelled once map and odometry have arrived and the route API is ready
+      initialize:
+        trigger: { timer: { period: 100ms } }
+        output: [state]
+
+  route_selector:
+    sub:
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/route_selector.cpp:L129 ""~/planner/state", durable_qos, std::bind(&RouteSelector::on_state, this, _1));"
+      planner_state:
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/route_selector.cpp:L131 ""~/planner/route", durable_qos, std::bind(&RouteSelector::on_route, this, _1));"
+      planner_route:
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/route_selector.cpp:L107 "main_.pub_route_ = create_publisher<LaneletRoute>("~/main/route", durable_qos);"
+      main_route: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/route_selector.cpp:L106 "main_.pub_state_ = create_publisher<RouteState>("~/main/state", durable_qos);"
+      main_state: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-024] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/route_selector.cpp:L119 "mrm_.pub_route_ = create_publisher<LaneletRoute>("~/mrm/route", durable_qos);"
+      mrm_route: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-024] (same declaration block)
+      mrm_state: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    srv:
+      main_clear_route: {}
+      main_set_lanelet_route: {}
+      main_set_waypoint_route: {}
+      mrm_clear_route: {}
+      mrm_set_lanelet_route: {}
+      mrm_set_waypoint_route: {}
+    cli:
+      planner_clear_route: { call: blocking }
+      planner_set_lanelet_route: { call: blocking }
+      planner_set_waypoint_route: { call: blocking }
+    paths:
+      forward_request:
+        trigger: { input: [main_clear_route, main_set_lanelet_route, main_set_waypoint_route, mrm_clear_route, mrm_set_lanelet_route, mrm_set_waypoint_route] }
+        output: [planner_clear_route, planner_set_lanelet_route, planner_set_waypoint_route]
+      forward_route:
+        trigger: { input: [planner_route] }
+        output: [main_route, mrm_route]
+      forward_state:
+        trigger: { input: [planner_state] }
+        output: [main_state, mrm_state]
+
+topics:
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    pub: [mission_planner/route]
+    sub: [route_selector/planner_route]
+  /planning/mission_planning/state:
+    type: autoware_planning_msgs/msg/RouteState
+    pub: [mission_planner/state]
+    sub: [route_selector/planner_state]
+  /planning/mission_planning/route_marker:
+    type: visualization_msgs/msg/MarkerArray
+    pub: [mission_planner/route_marker]
+    external: sub
+  /planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    pub: [route_selector/main_route]
+    external: sub
+  /planning/route_state:
+    type: autoware_planning_msgs/msg/RouteState
+    pub: [route_selector/main_state]
+    external: sub
+  /planning/mission_planning/route_selector/mrm/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    pub: [route_selector/mrm_route]
+    external: sub
+  /planning/mission_planning/route_selector/mrm/state:
+    type: autoware_planning_msgs/msg/RouteState
+    pub: [route_selector/mrm_state]
+    external: sub
+  /planning/scenario_planning/modified_goal:
+    type: autoware_planning_msgs/msg/PoseWithUuidStamped
+    sub: [mission_planner/modified_goal]
+  /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/output/is_reroute_available:
+    type: tier4_planning_msgs/msg/RerouteAvailability
+    sub: [mission_planner/reroute_availability]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [mission_planner/odometry]
+  /system/operation_mode/state:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    sub: [mission_planner/operation_mode_state]
+  # The map side gets its contract with #18.
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [mission_planner/vector_map]
+
+services:
+  /planning/mission_planning/mission_planner/clear_route:
+    type: autoware_planning_msgs/srv/ClearRoute
+    server: [mission_planner/clear_route]
+    client: [route_selector/planner_clear_route]
+  /planning/mission_planning/mission_planner/set_lanelet_route:
+    type: autoware_planning_msgs/srv/SetLaneletRoute
+    server: [mission_planner/set_lanelet_route]
+    client: [route_selector/planner_set_lanelet_route]
+  /planning/mission_planning/mission_planner/set_waypoint_route:
+    type: autoware_planning_msgs/srv/SetWaypointRoute
+    server: [mission_planner/set_waypoint_route]
+    client: [route_selector/planner_set_waypoint_route]
+  /planning/mission_planning/mission_planner/set_preferred_primitive:
+    type: autoware_planning_msgs/srv/SetPreferredPrimitive
+    server: [mission_planner/set_preferred_primitive]
+  # The AD API's routing adaptor (default_adapi, no contract yet) calls the main interface.
+  /planning/clear_route:
+    type: autoware_planning_msgs/srv/ClearRoute
+    server: [route_selector/main_clear_route]
+    external: client
+  /planning/set_lanelet_route:
+    type: autoware_planning_msgs/srv/SetLaneletRoute
+    server: [route_selector/main_set_lanelet_route]
+    external: client
+  /planning/set_waypoint_route:
+    type: autoware_planning_msgs/srv/SetWaypointRoute
+    server: [route_selector/main_set_waypoint_route]
+    external: client
+  /planning/mission_planning/route_selector/mrm/clear_route:
+    type: autoware_planning_msgs/srv/ClearRoute
+    server: [route_selector/mrm_clear_route]
+    external: client
+  /planning/mission_planning/route_selector/mrm/set_lanelet_route:
+    type: autoware_planning_msgs/srv/SetLaneletRoute
+    server: [route_selector/mrm_set_lanelet_route]
+    external: client
+  /planning/mission_planning/route_selector/mrm/set_waypoint_route:
+    type: autoware_planning_msgs/srv/SetWaypointRoute
+    server: [route_selector/mrm_set_waypoint_route]
+    external: client

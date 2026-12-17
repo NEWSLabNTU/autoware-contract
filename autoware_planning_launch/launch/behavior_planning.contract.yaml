@@ -1,0 +1,264 @@
+# Contract for autoware_planning_launch/launch/scenario_planning/lane_driving/behavior_planning/behavior_planning.launch.xml
+# (scope ns /planning/scenario_planning/lane_driving/behavior_planning): the behavior path
+# planner (the only periodic stage of the lane-driving trajectory path) and the behavior
+# velocity planner, both composable nodes of behavior_planning_container.
+# [AWF-PLN-023] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_launch/launch/scenario_planning/lane_driving/behavior_planning/behavior_planning.launch.xml:L192 "name="behavior_planning_container""
+#   (component_container_mt in the resolved tree, use_intra_process_comms false: the two
+#   nodes run on the threads of one multi-threaded executor, each node's callbacks serialize)
+# [AWF-PLN-006] the behavior velocity modules place their stop judge line with
+#   delay_response_time = 0.5 s of travel (behavior_velocity_planner_common.param.yaml:L6):
+#   Autoware's own assumption of the planning-to-actuation delay; GAP-PLN-003 keeps the
+#   planning share of it at 200 ms.
+# [REC-PLN-006] every max_age below is measured from header.stamp; the polling helper's
+#   own age (behavior_path_planner's 0.9 s timeout) reads the DDS source timestamp, so a
+#   re-published old message looks fresh to it.
+# Inputs polled with the Latest policy return the last message forever; only the behavior
+# path planner checks an age, and it keeps planning on the stale data (Findings 1, 8 of
+# docs/requirements/planning.md). The input-triggered behavior velocity planner states its
+# GAP-PLN-005 ages without a fault_reaction: rlm accepts as a reaction only a path the
+# subscription triggers or a timer path, and its age check belongs in the path_with_lane_id
+# callback (see the planning register, GAP-PLN-006).
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+nodes:
+  behavior_path_planner:
+    params:
+      planning_hz: { type: double }
+      cyclic_timeout: { type: double }
+    sub:
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L93 "route_subscriber_{this, "~/input/route", rclcpp::QoS{1}.transient_local()};"
+      route:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L96 "vector_map_subscriber_{this, "~/input/vector_map", rclcpp::QoS{1}.transient_local()};"
+      vector_map:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L97 "autoware_utils::InterProcessPollingSubscriber<Odometry> velocity_subscriber_{"
+      odometry:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005] 3 EKF periods + transport and cache wait; Autoware's own check is
+        #   0.9 s of publish-time age and is ignored (AWF-PLN-003)
+        max_age: { duration: 100ms, source: requirement }
+        # [GAP-PLN-006] a stale input is a diagnosed fault: the timeout check runs in the
+        #   next tick and its ERROR goes out with that tick (one period + the tick's budget)
+        fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L100 "acceleration_subscriber_{this, "~/input/accel"};"
+      accel:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 100ms, source: requirement }
+        # [GAP-PLN-006]
+        fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L101 "autoware_utils::InterProcessPollingSubscriber<Scenario> scenario_subscriber_{"
+      scenario:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L104 "this, "~/input/perception"};"
+      perception:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005] 10 Hz perception: two lost messages + the newest in transit
+        max_age: { duration: 300ms, source: requirement }
+        # [GAP-PLN-006]
+        fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L106 "this, "~/input/occupancy_grid_map"};"
+      occupancy_grid_map:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 300ms, source: requirement }
+        # [GAP-PLN-006]
+        fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L108 "this, "~/input/costmap"};"
+      costmap:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L110 "this, "~/input/traffic_signals"};"
+      traffic_signals:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L112 "this, "~/input/lateral_offset"};"
+      #   (not remapped: ~/input/lateral_offset has no publisher in the default tree)
+      lateral_offset:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L114 "this, "/system/operation_mode/state", rclcpp::QoS{1}.transient_local()};"
+      operation_mode:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L116 "external_limit_max_velocity_subscriber_{this, "/planning/scenario_planning/max_velocity"};"
+      external_velocity_limit:
+        sampled: true
+        # [GAP-PLN-012] transient_local, so a restarted planner learns an active limit
+        #   (the code subscribes volatile, QoS{1}: Findings 6)
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      # [AWF-PLN-004] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L51 "path_publisher_ = create_publisher<PathWithLaneId>("~/output/path", 1);"
+      path: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-004] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L53 "create_publisher<TurnIndicatorsCommand>("~/output/turn_indicators_cmd", 1);"
+      turn_indicators_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-004] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L54 "hazard_signal_publisher_ = create_publisher<HazardLightsCommand>("~/output/hazard_lights_cmd", 1);"
+      hazard_lights_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-004] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L57 "create_publisher<PoseWithUuidStamped>("~/output/modified_goal", durable_qos);"
+      modified_goal: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-004] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L59 "create_publisher<RerouteAvailability>("~/output/is_reroute_available", 1);"
+      is_reroute_available: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-003] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L341 "diagnostics_message_timeout_->update_level_and_message("
+      diagnostics: {}
+    paths:
+      plan:
+        # [AWF-PLN-001] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/behavior_path_planner.param.yaml:L10 "planning_hz: 10.0"
+        #   autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L142 "const auto period_ns = rclcpp::Rate(planning_hz).period();"
+        trigger: { timer: { rate: $(param planning_hz) Hz } }
+        output: [path, turn_indicators_cmd, hazard_lights_cmd, modified_goal, is_reroute_available, diagnostics]
+        # [GAP-PLN-001] implicit deadline = period: an overrun lowers the trajectory rate
+        #   below the documented 10 Hz
+        max_latency: { duration: 100ms, source: requirement }
+
+  behavior_velocity_planner:
+    sub:
+      # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/src/experimental/node.cpp:L65 ""~/input/path_with_lane_id", 1, std::bind(&BehaviorVelocityPlannerNode::onTrigger, this, _1));"
+      path_with_lane_id:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L62 "sub_predicted_objects_{this, "~/input/dynamic_objects"};"
+      dynamic_objects:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005] any cached message is accepted regardless of age (AWF-PLN-005)
+        max_age: { duration: 300ms, source: requirement }
+      # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L66 "this, "~/input/no_ground_pointcloud", autoware_utils_rclcpp::single_depth_sensor_qos()};"
+      no_ground_pointcloud:
+        sampled: true
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 300ms, source: requirement }
+      # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L69 "sub_vehicle_odometry_{this, "~/input/vehicle_odometry"};"
+      vehicle_odometry:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 100ms, source: requirement }
+      # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L73 "sub_acceleration_{this, "~/input/accel"};"
+      accel:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 100ms, source: requirement }
+      # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L77 "sub_traffic_signals_{this, "~/input/traffic_signals"};"
+      traffic_signals:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L80 "sub_occupancy_grid_{this, "~/input/occupancy_grid"};"
+      occupancy_grid:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 300ms, source: requirement }
+      # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L84 "sub_lanelet_map_{this, "~/input/vector_map", rclcpp::QoS{1}.transient_local()};"
+      vector_map:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L87 "this, "~/input/external_velocity_limit_mps", rclcpp::QoS{1}.transient_local()};"
+      external_velocity_limit_mps:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/src/experimental/node.cpp:L77 "path_pub_ = this->create_publisher<autoware_planning_msgs::msg::Path>("~/output/path", 1);"
+      path: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    srv:
+      load_plugin: {}
+      unload_plugin: {}
+    paths:
+      # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/src/experimental/node.cpp:L307 "output_path_msg.header.stamp = input_path_msg->header.stamp;"
+      plan:
+        trigger: { input: [path_with_lane_id] }
+        output: [path]
+        # [GAP-PLN-002] a stage slower than the 10 Hz path does not queue (depth 1): the
+        #   newer path overwrites the waiting one
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  /planning/scenario_planning/lane_driving/behavior_planning/path_with_lane_id:
+    type: autoware_internal_planning_msgs/msg/PathWithLaneId
+    pub: [behavior_path_planner/path]
+    sub: [behavior_velocity_planner/path_with_lane_id]
+  /planning/scenario_planning/lane_driving/behavior_planning/path:
+    type: autoware_planning_msgs/msg/Path
+    pub: [behavior_velocity_planner/path]
+  /planning/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    pub: [behavior_path_planner/turn_indicators_cmd]
+  /planning/behavior_path_planner/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    pub: [behavior_path_planner/hazard_lights_cmd]
+  /planning/scenario_planning/modified_goal:
+    type: autoware_planning_msgs/msg/PoseWithUuidStamped
+    pub: [behavior_path_planner/modified_goal]
+  /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/output/is_reroute_available:
+    type: tier4_planning_msgs/msg/RerouteAvailability
+    pub: [behavior_path_planner/is_reroute_available]
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [behavior_path_planner/route]
+  # The map side gets its contract with #18.
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [behavior_path_planner/vector_map, behavior_velocity_planner/vector_map]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [behavior_path_planner/odometry, behavior_velocity_planner/vehicle_odometry]
+  /localization/acceleration:
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    sub: [behavior_path_planner/accel, behavior_velocity_planner/accel]
+  /planning/scenario_planning/scenario:
+    type: autoware_internal_planning_msgs/msg/Scenario
+    sub: [behavior_path_planner/scenario]
+  # Perception topics: their publishers get contracts with #13.
+  /perception/object_recognition/objects:
+    type: autoware_perception_msgs/msg/PredictedObjects
+    sub: [behavior_path_planner/perception, behavior_velocity_planner/dynamic_objects]
+  /perception/occupancy_grid_map/map:
+    type: nav_msgs/msg/OccupancyGrid
+    sub: [behavior_path_planner/occupancy_grid_map, behavior_velocity_planner/occupancy_grid]
+  /perception/obstacle_segmentation/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [behavior_velocity_planner/no_ground_pointcloud]
+  /perception/traffic_light_recognition/traffic_signals:
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    sub: [behavior_path_planner/traffic_signals, behavior_velocity_planner/traffic_signals]
+  /planning/scenario_planning/parking/costmap_generator/occupancy_grid:
+    type: nav_msgs/msg/OccupancyGrid
+    sub: [behavior_path_planner/costmap]
+  /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/input/lateral_offset:
+    type: tier4_planning_msgs/msg/LateralOffset
+    sub: [behavior_path_planner/lateral_offset]
+    external: pub
+  /system/operation_mode/state:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    sub: [behavior_path_planner/operation_mode]
+  /planning/scenario_planning/max_velocity:
+    type: autoware_internal_planning_msgs/msg/VelocityLimit
+    sub: [behavior_path_planner/external_velocity_limit]
+  # [AWF-PLN-028] the documented API maximum velocity; no publisher in the default tree
+  #   (only the evaluation adapter, launched for scenario simulation: Findings 7)
+  /planning/scenario_planning/max_velocity_default:
+    type: autoware_internal_planning_msgs/msg/VelocityLimit
+    sub: [behavior_velocity_planner/external_velocity_limit_mps]
+    external: pub
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [behavior_path_planner/diagnostics]
+
+services:
+  /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/service/load_plugin:
+    type: autoware_internal_planning_msgs/srv/LoadPlugin
+    server: [behavior_velocity_planner/load_plugin]
+    external: client
+  /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/service/unload_plugin:
+    type: autoware_internal_planning_msgs/srv/UnloadPlugin
+    server: [behavior_velocity_planner/unload_plugin]
+    external: client

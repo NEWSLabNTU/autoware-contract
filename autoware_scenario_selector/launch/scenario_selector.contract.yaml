@@ -1,0 +1,103 @@
+# Contract for autoware_scenario_selector/launch/scenario_selector.launch.xml (scope ns
+# /planning/scenario_planning): the scenario selector, a standalone process. It decides the
+# scenario on a timer and relays the active scenario's trajectory inside that trajectory's
+# subscription callback, dropping one whose header.stamp is older than
+# th_max_message_delay_sec with a throttled WARN only (Findings 12).
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+nodes:
+  scenario_selector:
+    params:
+      update_rate: { type: double }
+      th_max_message_delay_sec: { type: double }
+    sub:
+      # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L457 ""input/lane_driving/trajectory", rclcpp::QoS{1},"
+      lane_driving_trajectory:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/config/scenario_selector.param.yaml:L4 "th_max_message_delay_sec: 1.0"
+        #   autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L429 "if (delay_sec <= th_max_message_delay_sec_) {"
+        #   [REC-PLN-002] lower it to the 0.2 s chain budget (GAP-PLN-003): at 1.0 s it is
+        #   ten planning periods wide and equal to the validator's latency threshold
+        max_age: { duration: 1s, param: th_max_message_delay_sec, source: requirement }
+      # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L461 ""input/parking/trajectory", rclcpp::QoS{1},"
+      parking_trajectory:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-PLN-010] same gate as the lane-driving trajectory
+        max_age: { duration: 1s, param: th_max_message_delay_sec, source: requirement }
+      # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L465 ""input/lanelet_map", rclcpp::QoS{1}.transient_local(),"
+      #   (onMap and onRoute store their message; the timer reads it)
+      lanelet_map:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L469 ""input/route", rclcpp::QoS{1}.transient_local(),"
+      route:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L473 "this, "input/odometry", rclcpp::QoS{100});"
+      odometry:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 100 }
+      # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L476 "this, "is_parking_completed", rclcpp::QoS{1});"
+      is_parking_completed:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L480 "this, "input/operation_mode_state", rclcpp::QoS{1}.transient_local());"
+      operation_mode_state:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L484 ""output/scenario", rclcpp::QoS{1});"
+      scenario: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L486 ""output/trajectory", rclcpp::QoS{1});"
+      trajectory: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    paths:
+      select:
+        # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/config/scenario_selector.param.yaml:L3 "update_rate: 10.0"
+        #   autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L489 "const auto period_ns = rclcpp::Rate(static_cast<double>(update_rate_)).period();"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [scenario]
+        # [GAP-PLN-001] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
+      # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L409 "publishTrajectory(msg);"
+      relay:
+        trigger: { input: [lane_driving_trajectory] }
+        output: [trajectory]
+        # [GAP-PLN-002]
+        max_latency: { duration: 100ms, source: requirement }
+      # [AWF-PLN-010] the parking trajectory is relayed the same way
+      relay_parking:
+        trigger: { input: [parking_trajectory] }
+        output: [trajectory]
+        # [GAP-PLN-002]
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  /planning/scenario_planning/lane_driving/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [scenario_selector/lane_driving_trajectory]
+  /planning/scenario_planning/parking/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [scenario_selector/parking_trajectory]
+  /planning/scenario_planning/parking/is_completed:
+    type: std_msgs/msg/Bool
+    sub: [scenario_selector/is_parking_completed]
+  /planning/scenario_planning/scenario:
+    type: autoware_internal_planning_msgs/msg/Scenario
+    pub: [scenario_selector/scenario]
+  /planning/scenario_planning/scenario_selector/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    pub: [scenario_selector/trajectory]
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [scenario_selector/route]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [scenario_selector/odometry]
+  /system/operation_mode/state:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    sub: [scenario_selector/operation_mode_state]
+  # The map side gets its contract with #18.
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [scenario_selector/lanelet_map]

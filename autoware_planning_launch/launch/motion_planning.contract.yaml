@@ -1,0 +1,183 @@
+# Contract for autoware_planning_launch/launch/scenario_planning/lane_driving/motion_planning/motion_planning.launch.xml
+# (scope ns /planning/scenario_planning/lane_driving/motion_planning): elastic band smoother,
+# path optimizer and motion velocity planner (obstacle stop, slow down, cruise and the other
+# default modules), all composable nodes of motion_planning_container.
+# [AWF-PLN-023] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_launch/launch/scenario_planning/lane_driving/motion_planning/motion_planning.launch.xml:L74 "name="motion_planning_container""
+#   (component_container_mt, use_intra_process_comms false). The motion velocity planner
+#   runs its trajectory and map callbacks in its own mutually exclusive callback group;
+#   every other callback serializes per node.
+# Every stage runs once per arriving path (depth 1) and copies the input header, so the
+# behavior path planner's tick stamp reaches /planning/scenario_planning/lane_driving/trajectory.
+# No stage checks the age of what it polls (Findings 8); the GAP-PLN-005 ages are stated
+# without a fault_reaction because each check belongs in the path callback, which rlm does
+# not accept as the reaction of a polled input (see behavior_planning.contract.yaml).
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+nodes:
+  elastic_band_smoother:
+    sub:
+      # [AWF-PLN-007] autoware_universe@0.53.2:planning/autoware_path_smoother/src/elastic_band_smoother.cpp:L84 ""~/input/path", 1, std::bind(&ElasticBandSmoother::onPath, this, std::placeholders::_1));"
+      path:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-007] autoware_universe@0.53.2:planning/autoware_path_smoother/include/autoware/path_smoother/elastic_band_smoother.hpp:L85 "autoware_utils::InterProcessPollingSubscriber<Odometry> odom_sub_{this, "~/input/odometry"};"
+      odometry:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005] the smoother only checks that odometry was ever received
+        max_age: { duration: 100ms, source: requirement }
+    pub:
+      # [AWF-PLN-007] autoware_universe@0.53.2:planning/autoware_path_smoother/src/elastic_band_smoother.cpp:L80 "path_pub_ = create_publisher<Path>("~/output/path", 1);"
+      path_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-007] autoware_universe@0.53.2:planning/autoware_path_smoother/src/elastic_band_smoother.cpp:L79 "traj_pub_ = create_publisher<Trajectory>("~/output/traj", 1);"
+      #   (~/output/traj is not remapped and has no subscriber)
+      traj: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    paths:
+      smooth:
+        trigger: { input: [path] }
+        output: [path_out, traj]
+        # [GAP-PLN-002]
+        max_latency: { duration: 100ms, source: requirement }
+
+  path_optimizer:
+    sub:
+      # [AWF-PLN-007] autoware_universe@0.53.2:planning/autoware_path_optimizer/src/node.cpp:L102 ""~/input/path", 1, std::bind(&PathOptimizer::onPath, this, std::placeholders::_1));"
+      path:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-007] autoware_universe@0.53.2:planning/autoware_path_optimizer/include/autoware/path_optimizer/node.hpp:L99 "autoware_utils::InterProcessPollingSubscriber<Odometry> ego_odom_sub_{this, "~/input/odometry"};"
+      odometry:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 100ms, source: requirement }
+    pub:
+      # [AWF-PLN-007] autoware_universe@0.53.2:planning/autoware_path_optimizer/src/node.cpp:L97 "traj_pub_ = create_publisher<Trajectory>("~/output/path", 1);"
+      trajectory: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    paths:
+      optimize:
+        trigger: { input: [path] }
+        output: [trajectory]
+        # [GAP-PLN-002]
+        max_latency: { duration: 100ms, source: requirement }
+
+  motion_velocity_planner:
+    params:
+      max_vel: { type: double }
+    sub:
+      # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.cpp:L73 ""~/input/trajectory", 1, std::bind(&MotionVelocityPlannerNode::on_trajectory, this, _1),"
+      trajectory:
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.cpp:L76 ""~/input/vector_map", rclcpp::QoS(10).transient_local(),"
+      #   (on_lanelet_map only stores the map; the trajectory callback reads it)
+      vector_map:
+        sampled: true
+        qos: { reliability: reliable, durability: transient_local, depth: 10 }
+      # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L73 "sub_predicted_objects_{this, "~/input/dynamic_objects"};"
+      dynamic_objects:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005] the obstacle stop plans from whatever was cached last
+        max_age: { duration: 300ms, source: requirement }
+      # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L76 "this, "~/input/no_ground_pointcloud", autoware_utils_rclcpp::single_depth_sensor_qos()};"
+      no_ground_pointcloud:
+        sampled: true
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-PLN-005] a cloud 1.0 s or more old is re-anchored with the latest TF, not
+        #   dropped (Findings 8)
+        max_age: { duration: 300ms, source: requirement }
+      # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L78 "sub_vehicle_odometry_{this, "~/input/vehicle_odometry"};"
+      vehicle_odometry:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 100ms, source: requirement }
+      # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L81 "sub_acceleration_{this, "~/input/accel"};"
+      accel:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 100ms, source: requirement }
+      # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L83 "sub_occupancy_grid_{this, "~/input/occupancy_grid"};"
+      occupancy_grid:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLN-005]
+        max_age: { duration: 300ms, source: requirement }
+      # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L86 "sub_traffic_signals_{this, "~/input/traffic_signals"};"
+      traffic_signals:
+        sampled: true
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    pub:
+      # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.cpp:L88 "this->create_publisher<autoware_planning_msgs::msg::Trajectory>("~/output/trajectory", 1);"
+      trajectory_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-009] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.cpp:L90 ""~/output/velocity_limit", rclcpp::QoS{1}.transient_local());"
+      velocity_limit: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-009] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.cpp:L92 ""~/output/clear_velocity_limit", rclcpp::QoS{1}.transient_local());"
+      clear_velocity_limit: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    srv:
+      load_plugin: {}
+      unload_plugin: {}
+    paths:
+      plan:
+        trigger: { input: [trajectory] }
+        output: [trajectory_out, velocity_limit, clear_velocity_limit]
+        # [GAP-PLN-002]
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  /planning/scenario_planning/lane_driving/behavior_planning/path:
+    type: autoware_planning_msgs/msg/Path
+    sub: [elastic_band_smoother/path]
+  /planning/scenario_planning/lane_driving/motion_planning/path_smoother/path:
+    type: autoware_planning_msgs/msg/Path
+    pub: [elastic_band_smoother/path_out]
+    sub: [path_optimizer/path]
+  /planning/scenario_planning/lane_driving/motion_planning/elastic_band_smoother/output/traj:
+    type: autoware_planning_msgs/msg/Trajectory
+    pub: [elastic_band_smoother/traj]
+    external: sub
+  /planning/scenario_planning/lane_driving/motion_planning/path_optimizer/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    pub: [path_optimizer/trajectory]
+    sub: [motion_velocity_planner/trajectory]
+  /planning/scenario_planning/lane_driving/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    pub: [motion_velocity_planner/trajectory_out]
+  /planning/scenario_planning/max_velocity_candidates:
+    type: autoware_internal_planning_msgs/msg/VelocityLimit
+    pub: [motion_velocity_planner/velocity_limit]
+  /planning/scenario_planning/clear_velocity_limit:
+    type: autoware_internal_planning_msgs/msg/VelocityLimitClearCommand
+    pub: [motion_velocity_planner/clear_velocity_limit]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [elastic_band_smoother/odometry, path_optimizer/odometry, motion_velocity_planner/vehicle_odometry]
+  /localization/acceleration:
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    sub: [motion_velocity_planner/accel]
+  # The map side gets its contract with #18, perception with #13.
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [motion_velocity_planner/vector_map]
+  /perception/object_recognition/objects:
+    type: autoware_perception_msgs/msg/PredictedObjects
+    sub: [motion_velocity_planner/dynamic_objects]
+  /perception/obstacle_segmentation/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [motion_velocity_planner/no_ground_pointcloud]
+  /perception/occupancy_grid_map/map:
+    type: nav_msgs/msg/OccupancyGrid
+    sub: [motion_velocity_planner/occupancy_grid]
+  /perception/traffic_light_recognition/traffic_signals:
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    sub: [motion_velocity_planner/traffic_signals]
+
+services:
+  /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/service/load_plugin:
+    type: autoware_internal_planning_msgs/srv/LoadPlugin
+    server: [motion_velocity_planner/load_plugin]
+    external: client
+  /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/service/unload_plugin:
+    type: autoware_internal_planning_msgs/srv/UnloadPlugin
+    server: [motion_velocity_planner/unload_plugin]
+    external: client

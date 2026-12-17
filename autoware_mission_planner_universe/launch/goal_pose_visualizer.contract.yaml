@@ -1,0 +1,29 @@
+# Contract for autoware_mission_planner_universe/launch/goal_pose_visualizer.launch.xml (scope
+# ns /planning/mission_planning): echoes the route's goal pose for visualization, a standalone
+# informational process.
+# Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
+rlm: ">=0.3.46"
+
+nodes:
+  goal_pose_visualizer:
+    # [REC-PLN-004] informational: scheduled below the trajectory chain and the validator
+    criticality: low
+    sub:
+      # [AWF-PLN-029] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/goal_pose_visualizer/goal_pose_visualizer.cpp:L25 ""input/route", rclcpp::QoS{1}.transient_local(),"
+      route: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    pub:
+      # [AWF-PLN-029] autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/goal_pose_visualizer/goal_pose_visualizer.cpp:L28 "create_publisher<PoseStamped>("output/goal_pose", rclcpp::QoS{1}.transient_local());"
+      goal_pose: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    paths:
+      echo:
+        trigger: { input: [route] }
+        output: [goal_pose]
+
+topics:
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [goal_pose_visualizer/route]
+  /planning/mission_planning/echo_back_goal_pose:
+    type: geometry_msgs/msg/PoseStamped
+    pub: [goal_pose_visualizer/goal_pose]
+    external: sub
