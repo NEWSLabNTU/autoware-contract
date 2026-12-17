@@ -1,0 +1,99 @@
+# Contract: autoware_adapi_adaptors/launch/rviz_adaptors.launch.xml (included by
+# tier4_autoware_api_launch/autoware_api.launch.xml, namespace /default_adapi/helpers): the
+# two RViz adaptors, AD API clients inside the launch tree. They turn RViz tool topics
+# (2D Pose Estimate, 2D Goal Pose, checkpoints) into AD API requests. Both are standalone
+# processes; the launch file does not name them (ROS names autoware_initial_pose_adaptor and
+# autoware_routing_adaptor), so the keys are the executables.
+# They are operator conveniences, not on any vehicle path.
+# Provenance tags: docs/provenance.md; register: docs/requirements/api.md (API).
+rlm: ">=0.3.48"
+
+nodes:
+  initial_pose_adaptor_node:
+    sub:
+      # [AWF-API-022] autoware_core@1.10.0:api/autoware_adapi_adaptors/src/initial_pose_adaptor.cpp:L38-L39 "sub_initial_pose_ = create_subscription<PoseWithCovarianceStamped>( \"~/initialpose\", rclcpp::QoS(1),"
+      initialpose: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    cli:
+      # [AWF-API-022] the request is sent and its response never read: initial_pose_adaptor.cpp:L56 "cli_initialize_->async_send_request(req);"
+      initialize: { call: async }
+      # [AWF-API-022] the map height fitter creates this client once the map loader reports
+      #   enable_partial_load (map_height_fitter.cpp:L89-L92; autoware_launch@0.53.0:autoware_universe_launch/autoware_map_config/config/pointcloud_map_loader.param.yaml:L18 "enable_partial_load: true")
+      #   and waits for the response in a loop of 1 s waits with no bound:
+      #   autoware_core@1.10.0:map/autoware_map_height_fitter/src/map_height_fitter.cpp:L148 "while (status != std::future_status::ready) {"
+      partial_map_load: { call: blocking, created: deferred }
+    paths:
+      on_initial_pose:
+        trigger: { input: [initialpose] }
+        output: [partial_map_load, initialize]
+
+  routing_adaptor_node:
+    # [AWF-API-021] autoware_core@1.10.0:api/autoware_adapi_adaptors/src/routing_adaptor.cpp:L30-L37 "\"~/input/fixed_goal\", 3, std::bind(&RoutingAdaptor::on_fixed_goal, this, _1));"
+    #   goals and waypoints are stored into the pending request the 5 Hz timer sends
+    sub:
+      fixed_goal: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 3 } }
+      rough_goal: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 3 } }
+      waypoint: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 10 } }
+      # [AWF-API-021] routing_adaptor.cpp:L34-L35 "\"~/input/reroute\", 3, std::bind(&RoutingAdaptor::on_reroute, this, _1));"
+      reroute: { qos: { reliability: reliable, durability: volatile, depth: 3 } }
+      route_state:
+        # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/routing.hpp:L63-L65 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [AWF-API-021] the callback stores the state (routing_adaptor.cpp:L43-L44)
+        sampled: true
+    cli:
+      # [AWF-API-021] routing_adaptor.cpp:L66-L67, L72-L73, L105: async_send_request, in flight until a response clears calling_service_
+      #   [REC-API-006] a lost response blocks every later route
+      set_route_points: { call: async }
+      clear_route: { call: async }
+      change_route_points: { call: async }
+    paths:
+      on_timer:
+        # [AWF-API-021] autoware_core@1.10.0:api/autoware_adapi_adaptors/src/routing_adaptor.cpp:L46 "const auto rate = rclcpp::Rate(5.0);"
+        trigger: { timer: { rate: 5Hz } }
+        output: [set_route_points, clear_route]
+      on_reroute:
+        trigger: { input: [reroute] }
+        output: [change_route_points]
+
+topics:
+  # RViz is in the tree but has no contract: its tool topics are external publishers.
+  /initialpose:
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    sub: [initial_pose_adaptor_node/initialpose]
+    external: pub
+  /planning/mission_planning/goal:
+    type: geometry_msgs/msg/PoseStamped
+    sub: [routing_adaptor_node/fixed_goal]
+    external: pub
+  /rviz/routing/rough_goal:
+    type: geometry_msgs/msg/PoseStamped
+    sub: [routing_adaptor_node/rough_goal]
+    external: pub
+  /rviz/routing/reroute:
+    type: geometry_msgs/msg/PoseStamped
+    sub: [routing_adaptor_node/reroute]
+    external: pub
+  /planning/mission_planning/checkpoint:
+    type: geometry_msgs/msg/PoseStamped
+    sub: [routing_adaptor_node/waypoint]
+    external: pub
+  /api/routing/state:
+    type: autoware_adapi_v1_msgs/msg/RouteState
+    sub: [routing_adaptor_node/route_state]
+
+services:
+  /api/localization/initialize:
+    type: autoware_adapi_v1_msgs/srv/InitializeLocalization
+    client: [initial_pose_adaptor_node/initialize]
+  /map/get_partial_pointcloud_map:
+    type: autoware_map_msgs/srv/GetPartialPointCloudMap
+    client: [initial_pose_adaptor_node/partial_map_load]
+  /api/routing/set_route_points:
+    type: autoware_adapi_v1_msgs/srv/SetRoutePoints
+    client: [routing_adaptor_node/set_route_points]
+  /api/routing/clear_route:
+    type: autoware_adapi_v1_msgs/srv/ClearRoute
+    client: [routing_adaptor_node/clear_route]
+  /api/routing/change_route_points:
+    type: autoware_adapi_v1_msgs/srv/SetRoutePoints
+    client: [routing_adaptor_node/change_route_points]

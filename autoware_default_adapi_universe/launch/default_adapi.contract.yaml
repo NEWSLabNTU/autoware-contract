@@ -1,0 +1,1354 @@
+# Contract: autoware_default_adapi_universe/launch/default_adapi.launch.py (included by
+# tier4_autoware_api_launch/autoware_api.launch.xml): the AD API, Autoware's interface to the
+# user application (FMS, HMI, remote operation). Twenty nodes, each
+# /adapi/node/<name>, composed into one component_container_mt (/adapi/container); the
+# routing, localization and interface nodes come from autoware_core (autoware_default_adapi),
+# the rest from autoware_universe.
+#   [AWF-API-020] autoware_universe@0.53.2:system/autoware_default_adapi_universe/launch/default_adapi.launch.py:L169 "executable=\"component_container_mt\","
+#
+# The application is outside the launch tree: every /api topic Autoware publishes is
+# 'external: sub', every /api service it serves 'external: client', every /api topic it
+# reads 'external: pub'. What the API promises the application (rate, latching, response
+# time) is stated on Autoware's side: publisher rates and QoS, srv.max_response.
+#
+# Communication methods (AWF-API-001): notification = reliable transient_local depth 1,
+# published on change only (aperiodic); reliable stream = reliable volatile; realtime
+# stream = best_effort volatile; function call = service.
+#
+# Executor: one multi-threaded container. Each node's default callback group is
+# mutually exclusive, so a node's paths serialise (no 'concurrency:' needed) except
+# where a service is put in a second group (localization, vehicle_door). The relay
+# clients are in their own group, so a blocking call in a service handler can take its
+# response. No relay call has a timeout (AWF-API-005, Finding 1).
+# Provenance tags: docs/provenance.md; register: docs/requirements/api.md (API).
+rlm: ">=0.3.48"
+
+nodes:
+  # ---------------------------------------------------------------- operation mode
+  operation_mode:
+    sub:
+      # [AWF-API-006] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/system.hpp:L47-L49 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      state: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      availability:
+        # [AWF-API-004] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/operation_mode.cpp:L43 "const auto qos = rclcpp::QoS(1);"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-API-004] the callback only stores the flags (operation_mode.cpp:L44-L49); the 5 Hz timer publishes
+        sampled: true
+    pub:
+      # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/operation_mode.hpp:L66-L68 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      #   [AWF-API-003] published on change only: operation_mode.cpp:L153 "if (prev_state_ != state) {"
+      api_state: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    srv:
+      # [GAP-API-001] the application must learn within 150 ms whether a mode change was accepted
+      change_to_stop: { max_response: { duration: 150ms, source: requirement } }
+      # [GAP-API-001]
+      change_to_autonomous: { max_response: { duration: 150ms, source: requirement } }
+      # [GAP-API-001]
+      change_to_local: { max_response: { duration: 150ms, source: requirement } }
+      # [GAP-API-001]
+      change_to_remote: { max_response: { duration: 150ms, source: requirement } }
+      # [GAP-API-001]
+      enable_autoware_control: { max_response: { duration: 150ms, source: requirement } }
+      # [GAP-API-001]
+      disable_autoware_control: { max_response: { duration: 150ms, source: requirement } }
+    cli:
+      # [AWF-API-005] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/operation_mode.cpp:L79 "autoware::component_interface_utils::status::copy(cli_mode_->call(req), res);  // NOLINT"
+      #   and call() without a timeout waits on future.get(): autoware_core@1.10.0:common/autoware_component_interface_utils/include/autoware/component_interface_utils/rclcpp/service_client.hpp:L120 "return future.get();"
+      #   [REC-API-001] a bounded timeout answered with SERVICE_TIMEOUT is recommended
+      change_operation_mode: { call: blocking }
+      # [AWF-API-005] operation_mode.cpp:L120 "autoware::component_interface_utils::status::copy(cli_control_->call(req), res);  // NOLINT"
+      change_autoware_control: { call: blocking }
+    # [REC-API-002] the six handlers share the default mutually exclusive group with on_state
+    #   and on_timer (operation_mode.cpp:L33-L38, L50-L53): a stalled call freezes /api/operation_mode/state
+    paths:
+      on_state:
+        trigger: { input: [state] }
+        output: [api_state]
+        # [GAP-API-005] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+      on_timer:
+        # [AWF-API-004] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/operation_mode.cpp:L52-L53 "this, get_clock(), rclcpp::Rate(5.0).period(), std::bind(&OperationModeNode::on_timer, this));"
+        trigger: { timer: { rate: 5Hz } }
+        output: [api_state]
+        # [GAP-API-005]
+        max_latency: 2ms
+      change_mode:
+        trigger: { input: [change_to_stop, change_to_autonomous, change_to_local, change_to_remote] }
+        output: [change_operation_mode]
+        # [GAP-API-005] the handler's own work; the blocking wait is the server's (GAP-API-001)
+        max_latency: 2ms
+      change_control:
+        trigger: { input: [enable_autoware_control, disable_autoware_control] }
+        output: [change_autoware_control]
+        # [GAP-API-005]
+        max_latency: 2ms
+
+  # ---------------------------------------------------------------- fail-safe
+  fail_safe:
+    sub:
+      # [AWF-API-006] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/system.hpp:L56-L58 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+      mrm_state: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    pub:
+      # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/fail_safe.hpp:L38-L40 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      #   [AWF-API-008] relayed on change only: fail_safe.cpp:L65-L67 "if (prev_state_ != *msg) {"
+      api_mrm_state: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    srv:
+      # [AWF-API-019] answered from the parameters read at start (fail_safe.cpp:L71-L76)
+      list_mrm_description: {}
+    paths:
+      relay:
+        trigger: { input: [mrm_state] }
+        output: [api_mrm_state]
+        # [GAP-API-005]
+        max_latency: 2ms
+
+  mrm_request:
+    pub:
+      # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/fail_safe.hpp:L53-L55 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      request_list: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-API-007] the "delegate" diagnostic feeds the /adapi/mrm_request/delegate unit of every mode
+      diagnostics: {}
+    srv:
+      # [GAP-API-002] the request is local bookkeeping; the sender must know at once that it was taken
+      send: { max_response: { duration: 20ms, source: requirement } }
+    paths:
+      on_request:
+        # [AWF-API-007] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/mrm_request.cpp:L74-L76 "diagnostics_.force_update();"
+        trigger: { input: [send] }
+        output: [request_list, diagnostics]
+        # [GAP-API-005]
+        max_latency: 2ms
+      diag_update:
+        # [AWF-API-023] autoware_universe@0.53.2:system/autoware_default_adapi_universe/config/default_adapi.param.yaml:L4 "period: 1.0"
+        trigger: { timer: { period: $(param diagnostic_updater.period) s } }
+        output: [diagnostics]
+        # [GAP-API-005]
+        max_latency: 2ms
+
+  # ---------------------------------------------------------------- heartbeat
+  # [REC-API-003] a bare timer with no input (heartbeat.cpp:L26-L37): it does not show Autoware is alive
+  heartbeat:
+    pub:
+      heartbeat:
+        # [AWF-API-002] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/system.hpp:L29-L30 "static constexpr size_t depth = 10;"
+        qos: { reliability: best_effort, durability: volatile, depth: 10 }
+        # [AWF-API-002] autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/ad-api/list/api/system/heartbeat.md:L16 "The heartbeat frequency is 10 Hz."
+        min_rate: 10Hz
+    paths:
+      on_timer:
+        # [AWF-API-002] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/heartbeat.cpp:L36 "const auto period = rclcpp::Rate(10.0).period();"
+        trigger: { timer: { rate: 10Hz } }
+        output: [heartbeat]
+        # [GAP-API-005]
+        max_latency: 1ms
+
+  # ---------------------------------------------------------------- routing (autoware_core)
+  routing:
+    sub:
+      # [AWF-API-006] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/planning.hpp:L55-L57 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      planning_state: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-API-006] planning.hpp:L64-L66 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      planning_route: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      operation_mode_state:
+        # [AWF-API-006] system.hpp:L47-L49 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [AWF-API-018] stored by on_operation_mode (routing.cpp:L156-L160) for the clear handler and
+        #   on_state; rlm has no spelling for a cache read by a non-timer path but sampled
+        sampled: true
+      kinematic_state:
+        # [AWF-API-018] autoware_core@1.10.0:api/autoware_default_adapi/src/routing.cpp:L61-L62 "\"/localization/kinematic_state\", rclcpp::QoS(1), [this](const nav_msgs::msg::Odometry & msg) {"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-API-018] fills the stop checker the clear handler reads
+        sampled: true
+    pub:
+      # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/routing.hpp:L63-L65 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      #   [AWF-API-014] relayed per component message (routing.cpp:L170-L171)
+      api_state: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-API-001] routing.hpp:L72-L74 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      api_route: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-API-018] the "state" diagnostic is the /autoware/planning/routing/state unit
+      diagnostics: {}
+    srv:
+      # [REC-API-005] a function call "is used for processing that requires immediate results"
+      #   (autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/index.md:L76)
+      clear_route: { max_response: { duration: 1s, source: requirement } }
+      # [REC-API-005]
+      set_route: { max_response: { duration: 1s, source: requirement } }
+      # [REC-API-005]
+      set_route_points: { max_response: { duration: 1s, source: requirement } }
+      # [REC-API-005]
+      change_route: { max_response: { duration: 1s, source: requirement } }
+      # [REC-API-005]
+      change_route_points: { max_response: { duration: 1s, source: requirement } }
+    cli:
+      # [AWF-API-005] autoware_core@1.10.0:api/autoware_default_adapi/src/utils/route_conversion.hpp:L63 "return convert_response(future.get()->status);"
+      #   [REC-API-001]
+      planning_clear_route: { call: blocking }
+      planning_set_waypoint_route: { call: blocking }
+      planning_set_lanelet_route: { call: blocking }
+      # [AWF-API-018] autoware_core@1.10.0:api/autoware_default_adapi/src/routing.cpp:L152 "cli_operation_mode_->async_send_request(req);"
+      change_operation_mode: { call: async }
+    paths:
+      relay_state:
+        # [AWF-API-018] on ARRIVED in autonomous mode the node asks for STOP (routing.cpp:L174-L176)
+        trigger: { input: [planning_state] }
+        output: [api_state, api_route, change_operation_mode]
+        # [GAP-API-005]
+        max_latency: 2ms
+      relay_route:
+        trigger: { input: [planning_route] }
+        output: [api_route]
+        # [GAP-API-005] converts the lanelet route (route_conversion)
+        max_latency: 5ms
+      request:
+        trigger: { input: [clear_route, set_route, set_route_points, change_route, change_route_points] }
+        output: [planning_clear_route, planning_set_waypoint_route, planning_set_lanelet_route]
+        # [GAP-API-005]
+        max_latency: 2ms
+      diag_update:
+        # [AWF-API-023] autoware_core@1.10.0:api/autoware_default_adapi/config/default_adapi.param.yaml:L11 "period: 1.0"
+        trigger: { timer: { period: $(param diagnostic_updater.period) s } }
+        output: [diagnostics]
+        # [GAP-API-005]
+        max_latency: 2ms
+
+  # ---------------------------------------------------------------- localization (autoware_core)
+  localization:
+    sub:
+      # [AWF-API-006] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/localization.hpp:L41-L43 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      state: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    pub:
+      # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/localization.hpp:L36-L38 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      api_state: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-API-014] the "state" diagnostic is ERROR unless INITIALIZED (localization.cpp:L47-L57)
+      diagnostics: {}
+    srv:
+      # localization initialization aligns NDT and takes seconds; no bound is required (see REC-API-001)
+      initialize: {}
+    cli:
+      # [AWF-API-005] autoware_core@1.10.0:api/autoware_default_adapi/src/utils/localization_conversion.hpp:L40 "return convert_response(future.get()->status);"
+      #   [REC-API-001]
+      impl_initialize: { call: blocking }
+    # [AWF-API-020] the service is created in group_cli_, apart from the state relay:
+    #   autoware_core@1.10.0:api/autoware_default_adapi/src/localization.cpp:L33-L34 "srv_initialize_ = adaptor_.create_service<autoware::adapi_specs::localization::Initialize>( this, &LocalizationNode::on_initialize, group_cli_);"
+    concurrency:
+      exclusive: [[relay_state, diag_update], [on_initialize]]
+    paths:
+      relay_state:
+        # [AWF-API-014] localization.cpp:L59-L62 "pub_state_->publish(*msg);"
+        trigger: { input: [state] }
+        output: [api_state]
+        # [GAP-API-005]
+        max_latency: 2ms
+      on_initialize:
+        trigger: { input: [initialize] }
+        output: [impl_initialize]
+        # [GAP-API-005]
+        max_latency: 2ms
+      diag_update:
+        # [AWF-API-023] autoware_core@1.10.0:api/autoware_default_adapi/config/default_adapi.param.yaml:L4 "period: 1.0"
+        trigger: { timer: { period: $(param diagnostic_updater.period) s } }
+        output: [diagnostics]
+        # [GAP-API-005]
+        max_latency: 2ms
+
+  # ---------------------------------------------------------------- motion
+  motion:
+    sub:
+      # [AWF-API-006] autoware_universe@0.53.2:common/autoware_component_interface_specs_universe/include/autoware/component_interface_specs_universe/control.hpp:L64-L66 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      is_paused: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-API-006] control.hpp:L73-L75 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      is_start_requested: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      kinematic_state:
+        # [AWF-API-006] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/localization.hpp:L50-L52 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-API-009] the callback only feeds the stop checker (motion.cpp:L161-L169)
+        sampled: true
+    pub:
+      # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/motion.hpp:L36-L38 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      #   [AWF-API-003] on change only: motion.cpp:L109 "if (mapping.at(state_) != mapping.at(state)) {"
+      api_state: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    srv:
+      accept_start: {}
+    cli:
+      # [AWF-API-009] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/motion.cpp:L136 "cli_set_pause_->async_send_request(req, [this](auto) { is_calling_set_pause_ = false; });"
+      #   [REC-API-006] a lost response blocks every later pause request
+      set_pause: { call: async }
+    paths:
+      on_input:
+        trigger: { input: [is_paused, is_start_requested] }
+        output: [api_state, set_pause]
+        # [GAP-API-005]
+        max_latency: 2ms
+      on_timer:
+        # [AWF-API-009] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/motion.cpp:L45 "rclcpp::Rate rate(10);"
+        trigger: { timer: { rate: 10Hz } }
+        output: [api_state, set_pause]
+        # [GAP-API-005]
+        max_latency: 2ms
+      on_accept:
+        trigger: { input: [accept_start] }
+        output: [api_state, set_pause]
+        # [GAP-API-005]
+        max_latency: 2ms
+
+  # ---------------------------------------------------------------- planning factors
+  # [REC-API-004] a module's last factors are kept forever
+  planning:
+    # [AWF-API-013] 29 factor subscriptions, QoS(1), each callback stores the message for the timer:
+    #   autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/planning.cpp:L80 "node->template create_subscription<T>(topics[index], rclcpp::QoS(1), callback(index)));"
+    sub:
+      f_behavior_path_planner: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_blind_spot: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_crosswalk: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_detection_area: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_dynamic_obstacle_stop: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_intersection: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_merge_from_private: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_no_stopping_area: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_obstacle_cruise_planner: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_obstacle_stop_planner: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_obstacle_stop: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_obstacle_cruise: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_obstacle_slow_down: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_occlusion_spot: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_run_out: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_stop_line: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_surround_obstacle_checker: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_traffic_light: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_virtual_traffic_light: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_walkway: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_motion_velocity_planner: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_static_obstacle_avoidance: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_dynamic_obstacle_avoidance: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_avoidance_by_lane_change: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_lane_change_left: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_lane_change_right: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_start_planner: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_goal_planner: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      f_roundabout: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-API-006] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/localization.hpp:L50-L52 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+      #   on_kinematic_state stores the message and feeds the stop checker (planning.cpp:L259-L267)
+      kinematic_state: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-API-006] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/planning.hpp:L73-L75 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+      #   a polling subscription read in the timer (planning.cpp:L252, L275)
+      trajectory: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    pub:
+      velocity_factors:
+        # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/planning.hpp:L30-L32 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-API-013] published on every tick (planning.cpp:L306)
+        min_rate: 5Hz
+      steering_factors:
+        # [AWF-API-001] planning.hpp:L39-L41 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-API-013] published on every tick (planning.cpp:L307)
+        min_rate: 5Hz
+    paths:
+      on_timer:
+        # [AWF-API-013] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/planning.cpp:L254 "const auto rate = rclcpp::Rate(5);"
+        trigger: { timer: { rate: 5Hz } }
+        output: [velocity_factors, steering_factors]
+        # [GAP-API-005] merges up to 29 arrays and measures arc lengths on the trajectory
+        max_latency: 5ms
+
+  # ---------------------------------------------------------------- perception
+  perception:
+    sub:
+      # [AWF-API-006] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/perception.hpp:L34-L36 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+      objects: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    pub:
+      # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/perception.hpp:L29-L31 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+      api_objects: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    paths:
+      convert:
+        # [AWF-API-014] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/perception.cpp:L90 "pub_object_recognized_->publish(objects);"
+        trigger: { input: [objects] }
+        output: [api_objects]
+        # [GAP-API-005] copies every object and predicted path (perception.cpp:L60-L88)
+        max_latency: 5ms
+
+  # ---------------------------------------------------------------- vehicle
+  # [REC-API-004] polled inputs are never aged and /api/vehicle/status is stamped now()
+  vehicle_status:
+    # [AWF-API-011] polling subscriptions read on the 10 Hz timer (vehicle_status.cpp:L73-L80, L150-L157),
+    #   QoS of the component specs: autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/vehicle.hpp:L39-L41 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+    sub:
+      kinematic_state: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      acceleration: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      steering: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      gear: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      turn_indicators: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      hazard_lights: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      energy: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # map.hpp:L36-L38 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      map_projector_info: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    pub:
+      # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/vehicle.hpp:L35-L37 "static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT;"
+      kinematics: { qos: { reliability: best_effort, durability: volatile, depth: 1 } }
+      # [AWF-API-001] vehicle.hpp:L44-L46 "static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT;"
+      status: { qos: { reliability: best_effort, durability: volatile, depth: 1 } }
+    paths:
+      on_timer:
+        # [AWF-API-011] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/vehicle_status.cpp:L82 "const auto rate = rclcpp::Rate(10);"
+        trigger: { timer: { rate: 10Hz } }
+        output: [kinematics, status]
+        # [GAP-API-005] includes the geographic projection of the pose
+        max_latency: 2ms
+
+  vehicle_metrics:
+    sub:
+      energy:
+        # [AWF-API-006] autoware_universe@0.53.2:common/autoware_component_interface_specs_universe/include/autoware/component_interface_specs_universe/vehicle.hpp:L47-L49 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-API-012] the callback stores the message (vehicle_metrics.cpp:L29-L30)
+        sampled: true
+    pub:
+      metrics:
+        # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/vehicle.hpp:L53-L55 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-API-012] published on every tick (vehicle_metrics.cpp:L44)
+        min_rate: $(param update_rate) Hz
+    paths:
+      on_timer:
+        # [AWF-API-012] autoware_universe@0.53.2:system/autoware_default_adapi_universe/config/default_adapi.param.yaml:L22 "update_rate: 0.1"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [metrics]
+        # [GAP-API-005]
+        max_latency: 1ms
+
+  vehicle_info:
+    srv:
+      # [AWF-API-019] answered from the vehicle info read at start (vehicle_info.cpp:L39-L42)
+      dimensions: {}
+
+  vehicle_command:
+    sub:
+      # [AWF-API-006] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/control.hpp:L37-L39 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+      control_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-API-006] autoware_universe@0.53.2:common/autoware_component_interface_specs_universe/include/autoware/component_interface_specs_universe/control.hpp:L49-L51 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;"
+      actuation_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    # [AWF-API-001] realtime streams: autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/control.hpp:L33-L34 "static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_BEST_EFFORT;"
+    pub:
+      pedals: { qos: { reliability: best_effort, durability: volatile, depth: 1 } }
+      acceleration: { qos: { reliability: best_effort, durability: volatile, depth: 1 } }
+      velocity: { qos: { reliability: best_effort, durability: volatile, depth: 1 } }
+      steering: { qos: { reliability: best_effort, durability: volatile, depth: 1 } }
+    paths:
+      on_control:
+        # [AWF-API-014] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/vehicle_command.cpp:L32-L48
+        trigger: { input: [control_cmd] }
+        output: [acceleration, velocity, steering]
+        # [GAP-API-005]
+        max_latency: 1ms
+      on_actuation:
+        # [AWF-API-014] vehicle_command.cpp:L51-L57 "pub_pedals_->publish(pedals);"
+        trigger: { input: [actuation_cmd] }
+        output: [pedals]
+        # [GAP-API-005]
+        max_latency: 1ms
+
+  vehicle_door:
+    sub:
+      # [AWF-API-006] autoware_universe@0.53.2:common/autoware_component_interface_specs_universe/include/autoware/component_interface_specs_universe/vehicle.hpp:L68-L70 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      status: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      operation_mode_state:
+        # [AWF-API-006] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/system.hpp:L47-L49 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [AWF-API-017] stored by on_operation_mode (vehicle_door.cpp:L65-L69) for the command handler
+        sampled: true
+    pub:
+      # [AWF-API-001] autoware_core@1.10.0:api/autoware_adapi_specs/include/autoware/adapi_specs/vehicle.hpp:L80-L82 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+      #   [AWF-API-003] on change only: autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/utils/topics.hpp:L38 "if (!prev || ignore(*prev) != ignore(curr)) {"
+      api_status: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-API-017] the "state" diagnostic is ERROR while a door is open or unknown (vehicle_door.cpp:L42-L63)
+      diagnostics: {}
+    srv:
+      command: {}
+      layout: {}
+    cli:
+      # [AWF-API-005] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/vehicle_door.cpp:L101 "autoware::component_interface_utils::status::copy(cli_command_->call(req), res);"
+      #   [REC-API-001]
+      vehicle_command: { call: blocking }
+      # [AWF-API-005] relay_service with its default timeout std::nullopt:
+      #   autoware_core@1.10.0:common/autoware_component_interface_utils/include/autoware/component_interface_utils/rclcpp.hpp:L137 "interface_, [cli, timeout](auto req, auto res) { *res = *cli->call(req, timeout); }, group);"
+      vehicle_layout: { call: blocking }
+    # [AWF-API-020] the layout relay's service is in group_cli_ (vehicle_door.cpp:L29-L30)
+    concurrency:
+      exclusive: [[relay_status, on_command, diag_update], [on_layout]]
+    paths:
+      relay_status:
+        trigger: { input: [status] }
+        output: [api_status]
+        # [GAP-API-005]
+        max_latency: 1ms
+      on_command:
+        # [AWF-API-017] opening is refused outside stop mode (vehicle_door.cpp:L95-L100)
+        trigger: { input: [command] }
+        output: [vehicle_command]
+        # [GAP-API-005]
+        max_latency: 1ms
+      on_layout:
+        trigger: { input: [layout] }
+        output: [vehicle_layout]
+        # [GAP-API-005]
+        max_latency: 1ms
+      diag_update:
+        # [AWF-API-023] autoware_universe@0.53.2:system/autoware_default_adapi_universe/config/default_adapi.param.yaml:L4 "period: 1.0"
+        trigger: { timer: { period: $(param diagnostic_updater.period) s } }
+        output: [diagnostics]
+        # [GAP-API-005]
+        max_latency: 1ms
+
+  # ---------------------------------------------------------------- system
+  diagnostics:
+    sub:
+      # [AWF-API-016] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/diagnostics.cpp:L29 "const auto qos_struct = rclcpp::QoS(1).transient_local();"
+      graph_struct: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-API-016] diagnostics.cpp:L30 "const auto qos_status = rclcpp::QoS(1).best_effort();"
+      graph_status: { qos: { reliability: best_effort, durability: volatile, depth: 1 } }
+      api_mrm_state:
+        # [AWF-API-016] diagnostics.cpp:L46-L47 "\"/api/fail_safe/mrm_state\", rclcpp::QoS(1).transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [AWF-API-016] stored by its callback (diagnostics.cpp:L48) for the reset handler
+        sampled: true
+    pub:
+      # [AWF-API-016] diagnostics.cpp:L32 "pub_struct_ = create_publisher<ExternalGraphStruct>(\"/api/system/diagnostics/struct\", qos_struct);"
+      api_struct: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-API-016] diagnostics.cpp:L33 "pub_status_ = create_publisher<ExternalGraphStatus>(\"/api/system/diagnostics/status\", qos_status);"
+      api_status: { qos: { reliability: best_effort, durability: volatile, depth: 1 } }
+    srv:
+      reset: {}
+    cli:
+      graph_reset:
+        call: blocking
+        # [AWF-API-015] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/diagnostics.cpp:L142 "if (future.wait_for(std::chrono::seconds(1)) != std::future_status::ready) {"
+        timeout: 1s
+    paths:
+      relay_struct:
+        # [AWF-API-014] diagnostics.cpp:L82 "pub_struct_->publish(std::move(external));"
+        trigger: { input: [graph_struct] }
+        output: [api_struct]
+        # [GAP-API-005]
+        max_latency: 5ms
+      relay_status:
+        # [AWF-API-014] diagnostics.cpp:L117 "pub_status_->publish(std::move(external));"
+        trigger: { input: [graph_status] }
+        output: [api_status]
+        # [GAP-API-005] copies every node and diag status of the graph
+        max_latency: 5ms
+      on_reset:
+        trigger: { input: [reset] }
+        output: [graph_reset]
+        # [GAP-API-005]
+        max_latency: 1ms
+
+  autoware_state:
+    # [AWF-API-010] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/compatibility/autoware_state.cpp:L33 "const auto qos = rclcpp::QoS(1).transient_local();"
+    #   each launch-state callback stores one flag (L34-L36); the three API states are
+    #   polling subscriptions read on the timer (L46-L48, L109-L111), QoS of the AD API specs (AWF-API-001)
+    sub:
+      launch_sensing: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_perception: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_map: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_localization: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_planning: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_control: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_vehicle: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      launch_system: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      localization_state: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      routing_state: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      operation_mode_state: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    pub:
+      autoware_state:
+        # [AWF-API-010] autoware_state.cpp:L40 "pub_autoware_state_ = create_publisher<AutowareState>(\"/autoware/state\", 1);"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-API-010] published on every tick (autoware_state.cpp:L155-L158)
+        min_rate: $(param update_rate) Hz
+    srv:
+      # [AWF-API-010] only sets the launch state to FINALIZING (autoware_state.cpp:L62-L68)
+      shutdown: {}
+    paths:
+      on_timer:
+        # [AWF-API-010] autoware_universe@0.53.2:system/autoware_default_adapi_universe/config/default_adapi.param.yaml:L9 "update_rate: 10.0"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [autoware_state]
+        # [GAP-API-005]
+        max_latency: 1ms
+
+  interface:
+    srv:
+      # [AWF-API-019] answers a constant version (autoware_core@1.10.0:api/autoware_default_adapi/src/interface.cpp:L22-L28)
+      version: {}
+
+  # ---------------------------------------------------------------- manual control (local, remote)
+  # Two instances of ManualControlNode, /adapi/node/manual/local and /adapi/node/manual/remote.
+  # The command subscriptions exist only after a select request enabled them
+  # (manual_control.cpp:L161-L224): created: deferred. Only the pedals mode is supported.
+  # The node's own heartbeat TimeoutDiag (warn 1.0 s, error 2.0 s) is in no unit of the
+  # diagnostic graph (Finding 6), so no max_outage is written on operator_heartbeat; the
+  # mode is removed by the external command selector's heartbeat check (control register).
+  local:
+    sub:
+      # [AWF-API-016] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/manual_control.cpp:L80-L81 "this, \"/api/operation_mode/state\", rclcpp::QoS(1).transient_local());"
+      #   a polling subscription read by the select handler
+      operation_mode_state: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      pedals:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L177 "ns_ + \"/command/pedals\", rclcpp::QoS(1).best_effort(),"
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      operator_heartbeat:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L207 "ns_ + \"/operator/heartbeat\", rclcpp::QoS(1).best_effort(),"
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-CTL-014]
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      steering:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L213 "ns_ + \"/command/steering\", rclcpp::QoS(1).best_effort(),"
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-CTL-014]
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      gear:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L216 "ns_ + \"/command/gear\", rclcpp::QoS(1).transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [GAP-CTL-014]
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      turn_indicators:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L219 "ns_ + \"/command/turn_indicators\", rclcpp::QoS(1).transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [GAP-CTL-014]
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      hazard_lights:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L222 "ns_ + \"/command/hazard_lights\", rclcpp::QoS(1).transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [GAP-CTL-014]
+        arrival_curve: { rate: 50Hz, burst: 5 }
+    # [AWF-API-016] manual_control.cpp:L59-L70 "create_publisher<OperatorHeartbeat>(\"/external/\" + mode_name + \"/heartbeat\", rclcpp::QoS(1));"
+    #   the status: L77-L78 "ns_ + \"/control_mode/status\", rclcpp::QoS(1).transient_local());"
+    pub:
+      heartbeat_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      pedals_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      steering_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      gear_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      turn_indicators_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      hazard_lights_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      mode_status: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      diagnostics: {}
+    srv:
+      # [AWF-API-019] answers PEDALS only (manual_control.cpp:L97-L104)
+      list_mode: {}
+      select_mode: {}
+    paths:
+      relay_pedals:
+        trigger: { input: [pedals] }
+        output: [pedals_out]
+        # [GAP-API-005] a relay; its share of the operator command chain (GAP-API-008)
+        max_latency: 1ms
+      relay_heartbeat:
+        trigger: { input: [operator_heartbeat] }
+        output: [heartbeat_out]
+        # [GAP-API-005]
+        max_latency: 1ms
+      relay_steering:
+        trigger: { input: [steering] }
+        output: [steering_out]
+        # [GAP-API-005]
+        max_latency: 1ms
+      relay_gear:
+        trigger: { input: [gear] }
+        output: [gear_out]
+        # [GAP-API-005]
+        max_latency: 1ms
+      relay_turn_indicators:
+        trigger: { input: [turn_indicators] }
+        output: [turn_indicators_out]
+        # [GAP-API-005]
+        max_latency: 1ms
+      relay_hazard_lights:
+        trigger: { input: [hazard_lights] }
+        output: [hazard_lights_out]
+        # [GAP-API-005]
+        max_latency: 1ms
+      on_select:
+        trigger: { input: [select_mode] }
+        output: [mode_status]
+        # [GAP-API-005]
+        max_latency: 2ms
+      diag_update:
+        # [AWF-API-023] autoware_universe@0.53.2:system/autoware_default_adapi_universe/config/default_adapi.param.yaml:L4 "period: 1.0"
+        trigger: { timer: { period: $(param diagnostic_updater.period) s } }
+        output: [diagnostics]
+        # [GAP-API-005]
+        max_latency: 1ms
+
+  remote:
+    sub:
+      # [AWF-API-016] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/manual_control.cpp:L80-L81 "this, \"/api/operation_mode/state\", rclcpp::QoS(1).transient_local());"
+      #   a polling subscription read by the select handler
+      operation_mode_state: { sampled: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      pedals:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L177 "ns_ + \"/command/pedals\", rclcpp::QoS(1).best_effort(),"
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-CTL-014] the AD API states no rate for operator commands
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      operator_heartbeat:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L207 "ns_ + \"/operator/heartbeat\", rclcpp::QoS(1).best_effort(),"
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-CTL-014]
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      steering:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L213 "ns_ + \"/command/steering\", rclcpp::QoS(1).best_effort(),"
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-CTL-014]
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      gear:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L216 "ns_ + \"/command/gear\", rclcpp::QoS(1).transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [GAP-CTL-014]
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      turn_indicators:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L219 "ns_ + \"/command/turn_indicators\", rclcpp::QoS(1).transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [GAP-CTL-014]
+        arrival_curve: { rate: 50Hz, burst: 5 }
+      hazard_lights:
+        created: deferred
+        # [AWF-API-016] manual_control.cpp:L222 "ns_ + \"/command/hazard_lights\", rclcpp::QoS(1).transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [GAP-CTL-014]
+        arrival_curve: { rate: 50Hz, burst: 5 }
+    # [AWF-API-016] manual_control.cpp:L59-L70 "create_publisher<OperatorHeartbeat>(\"/external/\" + mode_name + \"/heartbeat\", rclcpp::QoS(1));"
+    #   the status: L77-L78 "ns_ + \"/control_mode/status\", rclcpp::QoS(1).transient_local());"
+    pub:
+      heartbeat_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      pedals_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      steering_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      gear_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      turn_indicators_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      hazard_lights_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      mode_status: { aperiodic: true, qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      diagnostics: {}
+    srv:
+      # [AWF-API-019] answers PEDALS only (manual_control.cpp:L97-L104)
+      list_mode: {}
+      select_mode: {}
+    paths:
+      relay_pedals:
+        trigger: { input: [pedals] }
+        output: [pedals_out]
+        # [GAP-API-005] a relay; its share of the operator command chain (GAP-API-008)
+        max_latency: 1ms
+      relay_heartbeat:
+        trigger: { input: [operator_heartbeat] }
+        output: [heartbeat_out]
+        # [GAP-API-005]
+        max_latency: 1ms
+      relay_steering:
+        trigger: { input: [steering] }
+        output: [steering_out]
+        # [GAP-API-005]
+        max_latency: 1ms
+      relay_gear:
+        trigger: { input: [gear] }
+        output: [gear_out]
+        # [GAP-API-005]
+        max_latency: 1ms
+      relay_turn_indicators:
+        trigger: { input: [turn_indicators] }
+        output: [turn_indicators_out]
+        # [GAP-API-005]
+        max_latency: 1ms
+      relay_hazard_lights:
+        trigger: { input: [hazard_lights] }
+        output: [hazard_lights_out]
+        # [GAP-API-005]
+        max_latency: 1ms
+      on_select:
+        trigger: { input: [select_mode] }
+        output: [mode_status]
+        # [GAP-API-005]
+        max_latency: 2ms
+      diag_update:
+        # [AWF-API-023] autoware_universe@0.53.2:system/autoware_default_adapi_universe/config/default_adapi.param.yaml:L4 "period: 1.0"
+        trigger: { timer: { period: $(param diagnostic_updater.period) s } }
+        output: [diagnostics]
+        # [GAP-API-005]
+        max_latency: 1ms
+
+topics:
+  # ---------------------------------------------------------------- operation mode, fail-safe
+  /system/operation_mode/state:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    sub: [operation_mode/state, routing/operation_mode_state, vehicle_door/operation_mode_state]
+  /system/operation_mode/availability:
+    type: tier4_system_msgs/msg/OperationModeAvailability
+    sub: [operation_mode/availability]
+  /api/operation_mode/state:
+    type: autoware_adapi_v1_msgs/msg/OperationModeState
+    pub: [operation_mode/api_state]
+    sub: [autoware_state/operation_mode_state, local/operation_mode_state, remote/operation_mode_state]
+    external: sub
+  /system/fail_safe/mrm_state:
+    type: autoware_adapi_v1_msgs/msg/MrmState
+    sub: [fail_safe/mrm_state]
+  /api/fail_safe/mrm_state:
+    type: autoware_adapi_v1_msgs/msg/MrmState
+    pub: [fail_safe/api_mrm_state]
+    sub: [diagnostics/api_mrm_state]
+    external: sub
+  /api/fail_safe/mrm_request/list:
+    type: autoware_adapi_v1_msgs/msg/MrmRequestList
+    pub: [mrm_request/request_list]
+    external: sub
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [mrm_request/diagnostics, routing/diagnostics, localization/diagnostics, vehicle_door/diagnostics, local/diagnostics, remote/diagnostics]
+  /api/system/heartbeat:
+    type: autoware_adapi_v1_msgs/msg/Heartbeat
+    pub: [heartbeat/heartbeat]
+    external: sub
+  # ---------------------------------------------------------------- routing, localization, motion
+  /planning/route_state:
+    type: autoware_planning_msgs/msg/RouteState
+    sub: [routing/planning_state]
+  /planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [routing/planning_route]
+  /api/routing/state:
+    type: autoware_adapi_v1_msgs/msg/RouteState
+    pub: [routing/api_state]
+    sub: [autoware_state/routing_state]
+    external: sub
+  /api/routing/route:
+    type: autoware_adapi_v1_msgs/msg/Route
+    pub: [routing/api_route]
+    external: sub
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [routing/kinematic_state, motion/kinematic_state, planning/kinematic_state, vehicle_status/kinematic_state]
+  /localization/initialization_state:
+    type: autoware_adapi_v1_msgs/msg/LocalizationInitializationState
+    sub: [localization/state]
+  /api/localization/initialization_state:
+    type: autoware_adapi_v1_msgs/msg/LocalizationInitializationState
+    pub: [localization/api_state]
+    sub: [autoware_state/localization_state]
+    external: sub
+  /control/vehicle_cmd_gate/is_paused:
+    type: tier4_control_msgs/msg/IsPaused
+    sub: [motion/is_paused]
+  /control/vehicle_cmd_gate/is_start_requested:
+    type: tier4_control_msgs/msg/IsStartRequested
+    sub: [motion/is_start_requested]
+  /api/motion/state:
+    type: autoware_adapi_v1_msgs/msg/MotionState
+    pub: [motion/api_state]
+    external: sub
+  # ---------------------------------------------------------------- planning factors, perception
+  # Planning publishes these only for the modules it launches; the planning contracts do
+  # not declare the factor outputs yet, so they dangle here (api register, Findings).
+  /planning/planning_factors/behavior_path_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_behavior_path_planner]
+  /planning/planning_factors/blind_spot:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_blind_spot]
+  /planning/planning_factors/crosswalk:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_crosswalk]
+  /planning/planning_factors/detection_area:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_detection_area]
+  /planning/planning_factors/dynamic_obstacle_stop:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_dynamic_obstacle_stop]
+  /planning/planning_factors/intersection:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_intersection]
+  /planning/planning_factors/merge_from_private:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_merge_from_private]
+  /planning/planning_factors/no_stopping_area:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_no_stopping_area]
+  /planning/planning_factors/obstacle_cruise_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_obstacle_cruise_planner]
+  /planning/planning_factors/obstacle_stop_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_obstacle_stop_planner]
+  /planning/planning_factors/obstacle_stop:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_obstacle_stop]
+  /planning/planning_factors/obstacle_cruise:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_obstacle_cruise]
+  /planning/planning_factors/obstacle_slow_down:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_obstacle_slow_down]
+  /planning/planning_factors/occlusion_spot:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_occlusion_spot]
+  /planning/planning_factors/run_out:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_run_out]
+  /planning/planning_factors/stop_line:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_stop_line]
+  /planning/planning_factors/surround_obstacle_checker:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_surround_obstacle_checker]
+  /planning/planning_factors/traffic_light:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_traffic_light]
+  /planning/planning_factors/virtual_traffic_light:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_virtual_traffic_light]
+  /planning/planning_factors/walkway:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_walkway]
+  /planning/planning_factors/motion_velocity_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_motion_velocity_planner]
+  /planning/planning_factors/static_obstacle_avoidance:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_static_obstacle_avoidance]
+  /planning/planning_factors/dynamic_obstacle_avoidance:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_dynamic_obstacle_avoidance]
+  /planning/planning_factors/avoidance_by_lane_change:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_avoidance_by_lane_change]
+  /planning/planning_factors/lane_change_left:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_lane_change_left]
+  /planning/planning_factors/lane_change_right:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_lane_change_right]
+  /planning/planning_factors/start_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_start_planner]
+  /planning/planning_factors/goal_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_goal_planner]
+  /planning/planning_factors/roundabout:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    sub: [planning/f_roundabout]
+  /planning/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [planning/trajectory]
+  /api/planning/velocity_factors:
+    type: autoware_adapi_v1_msgs/msg/VelocityFactorArray
+    pub: [planning/velocity_factors]
+    external: sub
+  /api/planning/steering_factors:
+    type: autoware_adapi_v1_msgs/msg/SteeringFactorArray
+    pub: [planning/steering_factors]
+    external: sub
+  /perception/object_recognition/objects:
+    type: autoware_perception_msgs/msg/PredictedObjects
+    sub: [perception/objects]
+  /api/perception/objects:
+    type: autoware_adapi_v1_msgs/msg/DynamicObjectArray
+    pub: [perception/api_objects]
+    external: sub
+  # ---------------------------------------------------------------- vehicle
+  /localization/acceleration:
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    sub: [vehicle_status/acceleration]
+  /vehicle/status/steering_status:
+    type: autoware_vehicle_msgs/msg/SteeringReport
+    sub: [vehicle_status/steering]
+  /vehicle/status/gear_status:
+    type: autoware_vehicle_msgs/msg/GearReport
+    sub: [vehicle_status/gear]
+  /vehicle/status/turn_indicators_status:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsReport
+    sub: [vehicle_status/turn_indicators]
+  /vehicle/status/hazard_lights_status:
+    type: autoware_vehicle_msgs/msg/HazardLightsReport
+    sub: [vehicle_status/hazard_lights]
+  # The vehicle interface reports the battery; the sample vehicle and the simulator do not.
+  /vehicle/status/battery_charge:
+    type: tier4_vehicle_msgs/msg/BatteryStatus
+    sub: [vehicle_status/energy, vehicle_metrics/energy]
+    external: pub
+  /map/map_projector_info:
+    type: autoware_map_msgs/msg/MapProjectorInfo
+    sub: [vehicle_status/map_projector_info]
+  /api/vehicle/kinematics:
+    type: autoware_adapi_v1_msgs/msg/VehicleKinematics
+    pub: [vehicle_status/kinematics]
+    external: sub
+  /api/vehicle/status:
+    type: autoware_adapi_v1_msgs/msg/VehicleStatus
+    pub: [vehicle_status/status]
+    external: sub
+  /api/vehicle/metrics:
+    type: autoware_adapi_v1_msgs/msg/VehicleMetrics
+    pub: [vehicle_metrics/metrics]
+    external: sub
+  /control/command/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    sub: [vehicle_command/control_cmd]
+  # Published by the raw vehicle command converter of an actuation-type vehicle interface;
+  # the sample vehicle has none.
+  /control/command/actuation_cmd:
+    type: tier4_vehicle_msgs/msg/ActuationCommandStamped
+    sub: [vehicle_command/actuation_cmd]
+    external: pub
+  /api/control/command/pedals:
+    type: autoware_adapi_v1_msgs/msg/PedalsCommand
+    pub: [vehicle_command/pedals]
+    external: sub
+  /api/control/command/acceleration:
+    type: autoware_adapi_v1_msgs/msg/AccelerationCommand
+    pub: [vehicle_command/acceleration]
+    external: sub
+  /api/control/command/velocity:
+    type: autoware_adapi_v1_msgs/msg/VelocityCommand
+    pub: [vehicle_command/velocity]
+    external: sub
+  /api/control/command/steering:
+    type: autoware_adapi_v1_msgs/msg/SteeringCommand
+    pub: [vehicle_command/steering]
+    external: sub
+  # The door interface is the vehicle's (a vehicle-side door driver, or the door simulator
+  # of the planning simulator); neither is contracted here.
+  /vehicle/doors/status:
+    type: autoware_adapi_v1_msgs/msg/DoorStatusArray
+    sub: [vehicle_door/status]
+    external: pub
+  /api/vehicle/doors/status:
+    type: autoware_adapi_v1_msgs/msg/DoorStatusArray
+    pub: [vehicle_door/api_status]
+    external: sub
+  # ---------------------------------------------------------------- system
+  /diagnostics_graph/struct:
+    type: tier4_system_msgs/msg/DiagGraphStruct
+    sub: [diagnostics/graph_struct]
+  /diagnostics_graph/status:
+    type: tier4_system_msgs/msg/DiagGraphStatus
+    sub: [diagnostics/graph_status]
+  /api/system/diagnostics/struct:
+    type: autoware_adapi_v1_msgs/msg/DiagGraphStruct
+    pub: [diagnostics/api_struct]
+    external: sub
+  /api/system/diagnostics/status:
+    type: autoware_adapi_v1_msgs/msg/DiagGraphStatus
+    pub: [diagnostics/api_status]
+    external: sub
+  /system/component_state_monitor/component/launch/sensing:
+    type: tier4_system_msgs/msg/ModeChangeAvailable
+    sub: [autoware_state/launch_sensing]
+  /system/component_state_monitor/component/launch/perception:
+    type: tier4_system_msgs/msg/ModeChangeAvailable
+    sub: [autoware_state/launch_perception]
+  /system/component_state_monitor/component/launch/map:
+    type: tier4_system_msgs/msg/ModeChangeAvailable
+    sub: [autoware_state/launch_map]
+  /system/component_state_monitor/component/launch/localization:
+    type: tier4_system_msgs/msg/ModeChangeAvailable
+    sub: [autoware_state/launch_localization]
+  /system/component_state_monitor/component/launch/planning:
+    type: tier4_system_msgs/msg/ModeChangeAvailable
+    sub: [autoware_state/launch_planning]
+  /system/component_state_monitor/component/launch/control:
+    type: tier4_system_msgs/msg/ModeChangeAvailable
+    sub: [autoware_state/launch_control]
+  /system/component_state_monitor/component/launch/vehicle:
+    type: tier4_system_msgs/msg/ModeChangeAvailable
+    sub: [autoware_state/launch_vehicle]
+  /system/component_state_monitor/component/launch/system:
+    type: tier4_system_msgs/msg/ModeChangeAvailable
+    sub: [autoware_state/launch_system]
+  # The legacy AutowareState, read by AEB and the gate (control contracts).
+  /autoware/state:
+    type: autoware_system_msgs/msg/AutowareState
+    pub: [autoware_state/autoware_state]
+  # ---------------------------------------------------------------- manual control
+  /api/manual/local/command/pedals:
+    type: autoware_adapi_v1_msgs/msg/PedalsCommand
+    sub: [local/pedals]
+    external: pub
+  /api/manual/local/operator/heartbeat:
+    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat
+    sub: [local/operator_heartbeat]
+    external: pub
+    # [GAP-API-004] the AD API states no operator heartbeat rate; the timeouts that read it
+    #   (1.0 s pedals, 3.0 s heartbeat at the converter, AWF-CTL-041) need at least 10 samples per second
+    rate: 10Hz
+  /api/manual/local/command/steering:
+    type: autoware_adapi_v1_msgs/msg/SteeringCommand
+    sub: [local/steering]
+    external: pub
+  /api/manual/local/command/gear:
+    type: autoware_adapi_v1_msgs/msg/GearCommand
+    sub: [local/gear]
+    external: pub
+  /api/manual/local/command/turn_indicators:
+    type: autoware_adapi_v1_msgs/msg/TurnIndicatorsCommand
+    sub: [local/turn_indicators]
+    external: pub
+  /api/manual/local/command/hazard_lights:
+    type: autoware_adapi_v1_msgs/msg/HazardLightsCommand
+    sub: [local/hazard_lights]
+    external: pub
+  /api/manual/local/control_mode/status:
+    type: autoware_adapi_v1_msgs/msg/ManualControlModeStatus
+    pub: [local/mode_status]
+    external: sub
+  /external/local/heartbeat:
+    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat
+    pub: [local/heartbeat_out]
+  /external/local/pedals_cmd:
+    type: autoware_adapi_v1_msgs/msg/PedalsCommand
+    pub: [local/pedals_out]
+  /external/local/steering_cmd:
+    type: autoware_adapi_v1_msgs/msg/SteeringCommand
+    pub: [local/steering_out]
+  /external/local/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    pub: [local/gear_out]
+  /external/local/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    pub: [local/turn_indicators_out]
+  /external/local/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    pub: [local/hazard_lights_out]
+  /api/manual/remote/command/pedals:
+    type: autoware_adapi_v1_msgs/msg/PedalsCommand
+    sub: [remote/pedals]
+    external: pub
+  /api/manual/remote/operator/heartbeat:
+    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat
+    sub: [remote/operator_heartbeat]
+    external: pub
+    # [GAP-API-004] the AD API states no operator heartbeat rate; the timeouts that read it
+    #   (1.0 s pedals, 3.0 s heartbeat at the converter, AWF-CTL-041) need at least 10 samples per second
+    rate: 10Hz
+  /api/manual/remote/command/steering:
+    type: autoware_adapi_v1_msgs/msg/SteeringCommand
+    sub: [remote/steering]
+    external: pub
+  /api/manual/remote/command/gear:
+    type: autoware_adapi_v1_msgs/msg/GearCommand
+    sub: [remote/gear]
+    external: pub
+  /api/manual/remote/command/turn_indicators:
+    type: autoware_adapi_v1_msgs/msg/TurnIndicatorsCommand
+    sub: [remote/turn_indicators]
+    external: pub
+  /api/manual/remote/command/hazard_lights:
+    type: autoware_adapi_v1_msgs/msg/HazardLightsCommand
+    sub: [remote/hazard_lights]
+    external: pub
+  /api/manual/remote/control_mode/status:
+    type: autoware_adapi_v1_msgs/msg/ManualControlModeStatus
+    pub: [remote/mode_status]
+    external: sub
+  /external/remote/heartbeat:
+    type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat
+    pub: [remote/heartbeat_out]
+  /external/remote/pedals_cmd:
+    type: autoware_adapi_v1_msgs/msg/PedalsCommand
+    pub: [remote/pedals_out]
+  /external/remote/steering_cmd:
+    type: autoware_adapi_v1_msgs/msg/SteeringCommand
+    pub: [remote/steering_out]
+  /external/remote/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    pub: [remote/gear_out]
+  /external/remote/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    pub: [remote/turn_indicators_out]
+  /external/remote/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    pub: [remote/hazard_lights_out]
+
+services:
+  /api/operation_mode/change_to_stop:
+    type: autoware_adapi_v1_msgs/srv/ChangeOperationMode
+    server: [operation_mode/change_to_stop]
+    external: client
+  /api/operation_mode/change_to_autonomous:
+    type: autoware_adapi_v1_msgs/srv/ChangeOperationMode
+    server: [operation_mode/change_to_autonomous]
+    external: client
+  /api/operation_mode/change_to_local:
+    type: autoware_adapi_v1_msgs/srv/ChangeOperationMode
+    server: [operation_mode/change_to_local]
+    external: client
+  /api/operation_mode/change_to_remote:
+    type: autoware_adapi_v1_msgs/srv/ChangeOperationMode
+    server: [operation_mode/change_to_remote]
+    external: client
+  /api/operation_mode/enable_autoware_control:
+    type: autoware_adapi_v1_msgs/srv/ChangeOperationMode
+    server: [operation_mode/enable_autoware_control]
+    external: client
+  /api/operation_mode/disable_autoware_control:
+    type: autoware_adapi_v1_msgs/srv/ChangeOperationMode
+    server: [operation_mode/disable_autoware_control]
+    external: client
+  /system/operation_mode/change_operation_mode:
+    type: autoware_system_msgs/srv/ChangeOperationMode
+    client: [operation_mode/change_operation_mode, routing/change_operation_mode]
+  /system/operation_mode/change_autoware_control:
+    type: autoware_system_msgs/srv/ChangeAutowareControl
+    client: [operation_mode/change_autoware_control]
+  /api/fail_safe/list_mrm_description:
+    type: autoware_adapi_v1_msgs/srv/ListMrmDescription
+    server: [fail_safe/list_mrm_description]
+    external: client
+  /api/fail_safe/mrm_request/send:
+    type: autoware_adapi_v1_msgs/srv/SendMrmRequest
+    server: [mrm_request/send]
+    external: client
+  /api/routing/clear_route:
+    type: autoware_adapi_v1_msgs/srv/ClearRoute
+    server: [routing/clear_route]
+    external: client
+  /api/routing/set_route:
+    type: autoware_adapi_v1_msgs/srv/SetRoute
+    server: [routing/set_route]
+    external: client
+  /api/routing/set_route_points:
+    type: autoware_adapi_v1_msgs/srv/SetRoutePoints
+    server: [routing/set_route_points]
+    external: client
+  /api/routing/change_route:
+    type: autoware_adapi_v1_msgs/srv/SetRoute
+    server: [routing/change_route]
+    external: client
+  /api/routing/change_route_points:
+    type: autoware_adapi_v1_msgs/srv/SetRoutePoints
+    server: [routing/change_route_points]
+    external: client
+  /planning/clear_route:
+    type: autoware_planning_msgs/srv/ClearRoute
+    client: [routing/planning_clear_route]
+  /planning/set_waypoint_route:
+    type: autoware_planning_msgs/srv/SetWaypointRoute
+    client: [routing/planning_set_waypoint_route]
+  /planning/set_lanelet_route:
+    type: autoware_planning_msgs/srv/SetLaneletRoute
+    client: [routing/planning_set_lanelet_route]
+  /api/localization/initialize:
+    type: autoware_adapi_v1_msgs/srv/InitializeLocalization
+    server: [localization/initialize]
+    external: client
+  /localization/initialize:
+    type: autoware_localization_msgs/srv/InitializeLocalization
+    client: [localization/impl_initialize]
+  /api/motion/accept_start:
+    type: autoware_adapi_v1_msgs/srv/AcceptStart
+    server: [motion/accept_start]
+    external: client
+  /control/vehicle_cmd_gate/set_pause:
+    type: tier4_control_msgs/srv/SetPause
+    client: [motion/set_pause]
+  /api/vehicle/dimensions:
+    type: autoware_adapi_v1_msgs/srv/GetVehicleDimensions
+    server: [vehicle_info/dimensions]
+    external: client
+  /api/vehicle/doors/command:
+    type: autoware_adapi_v1_msgs/srv/SetDoorCommand
+    server: [vehicle_door/command]
+    external: client
+  /api/vehicle/doors/layout:
+    type: autoware_adapi_v1_msgs/srv/GetDoorLayout
+    server: [vehicle_door/layout]
+    external: client
+  /vehicle/doors/command:
+    type: autoware_adapi_v1_msgs/srv/SetDoorCommand
+    client: [vehicle_door/vehicle_command]
+    external: server
+  /vehicle/doors/layout:
+    type: autoware_adapi_v1_msgs/srv/GetDoorLayout
+    client: [vehicle_door/vehicle_layout]
+    external: server
+  /api/system/diagnostics/reset:
+    type: autoware_adapi_v1_msgs/srv/ResetDiagGraph
+    server: [diagnostics/reset]
+    external: client
+  /diagnostics_graph/reset:
+    type: tier4_system_msgs/srv/ResetDiagGraph
+    client: [diagnostics/graph_reset]
+  /autoware/shutdown:
+    type: std_srvs/srv/Trigger
+    server: [autoware_state/shutdown]
+    external: client
+  /api/interface/version:
+    type: autoware_adapi_version_msgs/srv/InterfaceVersion
+    server: [interface/version]
+    external: client
+  /api/manual/local/control_mode/list:
+    type: autoware_adapi_v1_msgs/srv/ListManualControlMode
+    server: [local/list_mode]
+    external: client
+  /api/manual/local/control_mode/select:
+    type: autoware_adapi_v1_msgs/srv/SelectManualControlMode
+    server: [local/select_mode]
+    external: client
+  /api/manual/remote/control_mode/list:
+    type: autoware_adapi_v1_msgs/srv/ListManualControlMode
+    server: [remote/list_mode]
+    external: client
+  /api/manual/remote/control_mode/select:
+    type: autoware_adapi_v1_msgs/srv/SelectManualControlMode
+    server: [remote/select_mode]
+    external: client
+
+event_chains:
+  # [GAP-API-006] a state notification reaches the application within one relay hop:
+  #   2 ms relay (GAP-API-005) + the 10 ms hop (GAP-PLT-004), rounded up to 20 ms
+  mrm_state_to_api:
+    trigger: { input: [/system/fail_safe/mrm_state] }
+    output: [/api/fail_safe/mrm_state]
+    max_latency: { duration: 20ms, source: requirement }
+  # [GAP-API-006]
+  operation_mode_state_to_api:
+    trigger: { input: [/system/operation_mode/state] }
+    output: [/api/operation_mode/state]
+    max_latency: { duration: 20ms, source: requirement }
+  # [GAP-API-006]
+  route_state_to_api:
+    trigger: { input: [/planning/route_state] }
+    output: [/api/routing/state]
+    max_latency: { duration: 20ms, source: requirement }
+  # [GAP-API-006]
+  localization_state_to_api:
+    trigger: { input: [/localization/initialization_state] }
+    output: [/api/localization/initialization_state]
+    max_latency: { duration: 20ms, source: requirement }
+  # [GAP-API-007] a mode that becomes unavailable is shown within one 5 Hz tick (200 ms,
+  #   AWF-API-004) + the relay (2 ms) + the hop (10 ms), rounded up to 250 ms
+  availability_to_api:
+    trigger: { input: [/system/operation_mode/availability] }
+    output: [/api/operation_mode/state]
+    max_latency: { duration: 250ms, source: requirement }
+  # [GAP-API-008] the API relay (1 ms) + one hop (GAP-PLT-004 share) in front of the
+  #   external command unit's 6 ms (GAP-CTL-019)
+  operator_pedals_to_gate:
+    trigger: { input: [/api/manual/local/command/pedals, /api/manual/remote/command/pedals] }
+    output: [/external/selected/control_cmd]
+    max_latency: { duration: 10ms, source: requirement }
+  # [GAP-API-003] a DELEGATE request reaches the MRM handler only through the diagnostic graph:
+  #   forced /diagnostics + the aggregator's 10 Hz tick (100 ms) + the converter + the handler's
+  #   10 Hz tick and decision (140 ms, GAP-SYS-007) + hops = about 265 ms, rounded up to 300 ms
+  mrm_request_to_mrm_state:
+    trigger: { input: [/api/fail_safe/mrm_request/send] }
+    output: [/system/fail_safe/mrm_state]
+    max_latency: { duration: 300ms, source: requirement }
