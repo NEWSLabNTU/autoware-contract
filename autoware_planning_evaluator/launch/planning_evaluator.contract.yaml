@@ -67,7 +67,7 @@ topics:
   /vehicle/status/turn_indicators_status:
     type: autoware_vehicle_msgs/msg/TurnIndicatorsReport
     sub: [planning_evaluator/turn_indicators_status]
-  # The map side gets its contract with #18, perception with #13.
+  # The perception side gets its contract with #13.
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [planning_evaluator/vector_map]

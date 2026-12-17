@@ -1,0 +1,69 @@
+# Contract: autoware_map_launch/launch/map_loader/pointcloud_map_loader.launch.xml
+# Scope namespace: /map (component_map.launch.xml, when use_pointcloud_map is true).
+#
+# The point cloud map server [AWF-MAP-001]. At start it reads the PCD files, latches the
+# whole map and the cell metadata (once, transient_local [AWF-MAP-002], [AWF-MAP-003]), and
+# then serves the partial and differential map services; the selected service and the
+# downsampled debug map are off in autoware_launch. Every request reads its cells from
+# disk in the callback, one request at a time on a single-threaded executor [AWF-MAP-005].
+# Run-time clients [AWF-MAP-006]: NDT (differential, 1 s timer, blocking) and the
+# compare-map filter (differential, 100 ms timer, async); the pose initializer asks for a
+# partial map only during initialization.
+#   [REC-MAP-001] serve the cells from memory, so an answer is a copy, not a disk read.
+#   [REC-MAP-004] the clients should keep one request in flight and record the update
+#     position only on success (the compare-map filter does neither, Findings 3).
+#   [GAP-MAP-004] the point cloud services are not monitored; the topic monitor on
+#     /map/pointcloud_map only says the whole map arrived once [AWF-MAP-009].
+# Register: docs/requirements/map.md (MAP).
+rlm: ">=0.3.48"
+
+let:
+  # [AWF-SYS-037] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/common.param.yaml:L16 "max_vel: 4.17           # max velocity limit [m/s]"
+  #   the ODD speed, read from the nominal planner the deployment launches (docs/odd.md)
+  odd_speed: $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner max_vel) m/s
+  # [GAP-MAP-001] NDT map_radius - lidar_radius - update_distance = 150 - 100 - 20 m
+  #   (AWF-MAP-006): how far NDT drives on the disc it holds once it has asked for the next
+  map_margin: 30 m
+
+nodes:
+  pointcloud_map_loader:
+    pub:
+      # [AWF-MAP-002] autoware_core@1.10.0:map/autoware_map_loader/src/pointcloud_map_loader/pointcloud_map_loader_node.cpp:L51-L54 "rclcpp::QoS durable_qos{1};" "durable_qos.transient_local();"
+      pointcloud_map: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-MAP-002] autoware_core@1.10.0:map/autoware_map_loader/src/pointcloud_map_loader/pointcloud_map_loader_node.cpp:L96-L99 (the same durable QoS)
+      pointcloud_map_metadata: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    srv:
+      get_partial_pcd_map:
+        # [GAP-MAP-002] an initialization request shares the thread with the run-time one;
+        #   1 s keeps its delay inside GAP-MAP-001's client half
+        max_response: { duration: 1s, source: requirement }
+      get_differential_pcd_map:
+        # [GAP-MAP-001] half the map margin at the ODD speed: 30 m x 0.5 / 4.17 m/s = 3.6 s at
+        #   the sample ODD; refines GAP-LOC-008's fixed 5 s
+        # [GAP-MAP-005] a cell that fails to load must be left out of the answer and reported;
+        #   today it is sent as an empty cell and never sent again (Findings 1)
+        max_response: $(let map_margin) * 0.5 / $(let odd_speed)
+    # [AWF-MAP-005] autoware_core@1.10.0:map/autoware_map_loader/CMakeLists.txt:L37 "ROS2_EXECUTOR SingleThreadedExecutor"
+    #   no concurrency: everything serializes, so a partial request delays a differential one
+    #   [REC-MAP-002] give the differential service its own callback group
+    paths:
+      load:
+        # [AWF-MAP-003] autoware_core@1.10.0:map/autoware_map_loader/src/pointcloud_map_loader/pointcloud_map_loader_node.cpp:L61 "pub_pointcloud_map_->publish(loaded_pcd);", L100
+        trigger: once
+        output: [pointcloud_map, pointcloud_map_metadata]
+
+topics:
+  /map/pointcloud_map:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [pointcloud_map_loader/pointcloud_map]
+  /map/pointcloud_map_metadata:
+    type: autoware_map_msgs/msg/PointCloudMapMetaData
+    pub: [pointcloud_map_loader/pointcloud_map_metadata]
+
+services:
+  /map/get_partial_pointcloud_map:
+    type: autoware_map_msgs/srv/GetPartialPointCloudMap
+    server: [pointcloud_map_loader/get_partial_pcd_map]
+  /map/get_differential_pointcloud_map:
+    type: autoware_map_msgs/srv/GetDifferentialPointCloudMap
+    server: [pointcloud_map_loader/get_differential_pcd_map]

@@ -12,6 +12,13 @@ versions of [../sources.md](../sources.md); the tagging rules are in
 carry their derivation; `proposed` means a HARA or a measurement on the target
 vehicle must confirm them.
 
+Entries marked **(simulator-only)** (AWF-VEH-015..023, GAP-VEH-010/011, REC-VEH-003)
+hold for `planning_simulator.launch.xml`, where `autoware_simple_planning_simulator` stands
+in for the vehicle interface (and, in `full_motion`, for localization) and dummy
+publishers stand in for detection, traffic light recognition and the doors. They state
+what the simulator does and what it must do so that the planning simulator exercises the
+stack under the vehicle's requirements; none of them applies to a vehicle.
+
 ## Class 1 — documented by Autoware
 
 ### AWF-VEH-001 — the vehicle interface I/O set
@@ -112,6 +119,78 @@ vehicle must confirm them.
 - **Citation:** autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/components/vehicle/index.md:L18 "- This design does not define the response speed."
 - **Status:** adopted
 
+### AWF-VEH-015 — (simulator-only) the simple planning simulator is the vehicle interface, and in full_motion localization too
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only (planning_simulator.launch.xml)
+- **Applies to:** autoware_simple_planning_simulator/launch/simple_planning_simulator.contract.yaml — header, topics, services
+- **Statement:** In the planning simulator one node takes `/control/command/{control,gear,turn_indicators,hazard_lights}_cmd`, serves `/control/control_mode_request` and publishes `/vehicle/status/{velocity,steering,gear,turn_indicators,hazard_lights}_status` and `/vehicle/status/control_mode`. With `motion_publish_mode: full_motion` (the default, localization not launched) it also publishes `/localization/kinematic_state`, `/localization/acceleration` and the map->base_link `/tf`; with `pose_only` it publishes the pose for the localization modules instead.
+- **Citation:** autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/launch/simple_planning_simulator.launch.py:L46 "(\"input/ackermann_control_command\", \"/control/command/control_cmd\"),", L55 "(\"input/control_mode_request\", \"/control/control_mode_request\"),", L56 "(\"output/twist\", \"/vehicle/status/velocity_status\"),", L75-L79 "elif LaunchConfiguration(\"motion_publish_mode\").perform(context) == \"full_motion\":" ... "(\"output/odometry\", \"/localization/kinematic_state\"),"; autoware_launch@0.53.0:tier4_universe_launch/tier4_simulator_launch/launch/simulator.launch.xml:L126 "<let name=\"motion_publish_mode\" value=\"full_motion\" unless=..."
+- **Status:** adopted
+
+### AWF-VEH-016 — (simulator-only) simulator QoS: depth 1 in and out, the vector map latched depth 10
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only
+- **Applies to:** autoware_simple_planning_simulator/launch/simple_planning_simulator.contract.yaml — sub.*.qos, pub.*.qos
+- **Statement:** Every command and state input is `QoS{1}` (reliable, volatile); every output, `/tf` included, is `QoS{1}`; the vector map is `QoS(10).transient_local()`.
+- **Citation:** autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L113-L114 "\"input/vector_map\", rclcpp::QoS(10).transient_local(),", L158-L160 "\"input/ackermann_control_command\", QoS{1},", L163-L177 "create_publisher<ControlModeReport>(\"output/control_mode_report\", QoS{1});" ... "pub_tf_ = create_publisher<tf2_msgs::msg::TFMessage>(\"/tf\", QoS{1});"
+- **Status:** adopted
+
+### AWF-VEH-017 — (simulator-only) one 25 ms timer integrates the model and publishes every status
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only
+- **Applies to:** autoware_simple_planning_simulator/launch/simple_planning_simulator.contract.yaml — paths.simulate.trigger, sub.*.sampled
+- **Statement:** The input callbacks only store the latest message; a timer of `timer_sampling_time_ms` = 25 ms (40 Hz) integrates the vehicle model with the stored command and publishes odometry, pose, velocity, acceleration, IMU, control mode, gear, turn indicators, hazard lights, `/tf` and steering, each stamped with the publish time. Before an initial pose arrives it publishes only the control mode.
+- **Citation:** autoware_launch@0.53.0:vehicle/sample_vehicle_launch/sample_vehicle_description/config/simulator_model.param.yaml:L7 "timer_sampling_time_ms: 25"; autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L186-L189 "on_timer_ = rclcpp::create_timer(", L455-L458 "if (!is_initialized_) {" "publish_control_mode_report();", L505-L519 "publish_odometry(current_odometry_);" ... "publish_steering(current_steer_);", L822 "msg.header.stamp = get_clock()->now();"
+- **Status:** adopted
+
+### AWF-VEH-018 — (simulator-only) the control-mode request is answered inline
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only
+- **Applies to:** autoware_simple_planning_simulator/launch/simple_planning_simulator.contract.yaml — srv.control_mode_request (input of GAP-VEH-010)
+- **Statement:** The simulator serves `/control/control_mode_request`: MANUAL and AUTONOMOUS set the mode at once and succeed, any other mode fails; the next tick applies it.
+- **Citation:** autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L138-L140 "srv_mode_req_ = create_service<ControlModeCommand>(", L674-L679 "if (m == ControlModeCommand::Request::MANUAL) {" ... "response->success = true;"
+- **Status:** adopted
+
+### AWF-VEH-019 — (simulator-only) the simulator has no command timeout
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only
+- **Applies to:** autoware_simple_planning_simulator/launch/simple_planning_simulator.contract.yaml — sub.ackermann_control_command, header (input of REC-VEH-003)
+- **Statement:** The control command callback stores the message and every tick applies the stored command, however old: when the command stops, the simulated vehicle keeps its last acceleration and steering.
+- **Citation:** autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L158-L160 "[this](const Control::ConstSharedPtr msg) { current_input_command_ = *msg; });", L471-L473 "if (current_control_mode_.mode == ControlModeReport::AUTONOMOUS) {" ... "set_input(current_input_command_, acc_by_slope);"
+- **Status:** adopted
+
+### AWF-VEH-020 — (simulator-only) dummy perception: a 100 ms timer, latched depth-1 outputs
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only
+- **Applies to:** autoware_dummy_perception_publisher/launch/dummy_perception_publisher.contract.yaml — sub, pub, paths.publish
+- **Statement:** `dummy_perception_publisher` publishes the detected objects and the obstacle point cloud from a 100 ms timer with `QoS{1}.transient_local()`; it keeps the RViz objects and the predicted objects from queues of 100. The timer waits up to 0.5 s for the map->base_link TF at the current time and returns for 5 s after a missing TF.
+- **Citation:** autoware_simple_planning_simulator@1.1.0:autoware_dummy_perception_publisher/src/node.cpp:L89-L93 "rclcpp::QoS qos{1};" "qos.transient_local();", L94-L95 "\"input/object\", 100,", L102-L103 "timer_ = rclcpp::create_timer(" "this, get_clock(), 100ms,", L143-L144 "if ((this->now() - failed_tf_time).seconds() < 5.0) {", L156-L157 "ros_base_link2map = tf_buffer_.lookupTransform(" "/*target*/ \"base_link\", /*src*/ \"map\", current_time, rclcpp::Duration::from_seconds(0.5));"; autoware_simple_planning_simulator@1.1.0:autoware_dummy_perception_publisher/src/predicted_object_movement_plugin.cpp:L67-L68 "\"input/predicted_objects\", 100,"
+- **Status:** adopted
+
+### AWF-VEH-021 — (simulator-only) dummy traffic lights: a 10 Hz timer that takes its inputs
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only
+- **Applies to:** autoware_dummy_traffic_light_publisher/launch/dummy_traffic_light_publisher.contract.yaml — sub, pub, paths.publish
+- **Statement:** `dummy_traffic_light_publisher` publishes the traffic signals from a `publish_rate` = 10 Hz timer with `QoS(1)`; the vector map (latched) and the manual signals are taken inside the timer from subscriptions without callbacks.
+- **Citation:** autoware_universe@0.53.2:simulator/autoware_dummy_traffic_light_publisher/config/dummy_traffic_light_publisher.param.yaml:L4 "publish_rate: 10.0  # Hz"; autoware_universe@0.53.2:simulator/autoware_dummy_traffic_light_publisher/src/dummy_traffic_light_publisher_node.cpp:L92 "// Pub/Sub/Timer (subscriptions use take() in onTimer instead of callbacks)", L93-L94 "\"~/output/traffic_signals\", rclcpp::QoS(1));", L103-L104 "\"~/input/vector_map\", rclcpp::QoS{1}.transient_local(),", L107-L108 "\"~/input/traffic_signals\", rclcpp::QoS(1),"
+- **Status:** adopted
+
+### AWF-VEH-022 — (simulator-only) door simulator: two services, a 5 Hz latched status
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only
+- **Applies to:** autoware_vehicle_door_simulator/launch/vehicle_door_simulator.contract.yaml — srv, pub, paths.publish
+- **Statement:** The door simulator serves the door command and layout services and publishes the door status `QoS(1).transient_local()` from a 5 Hz timer.
+- **Citation:** autoware_universe@0.53.2:simulator/autoware_vehicle_door_simulator/src/dummy_doors.cpp:L27-L30 "srv_command_ = create_service<SetDoorCommand>(" ... "\"~/doors/layout\"", L32-L33 "create_publisher<DoorStatusArray>(\"~/doors/status\", rclcpp::QoS(1).transient_local());", L35-L36 "const auto period = rclcpp::Rate(5.0).period();"
+- **Status:** adopted
+
+### AWF-VEH-023 — (simulator-only) laserscan-based occupancy grid: virtual scan, exact-time join, sensor-data QoS
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only (in this tree; the vehicle tree uses the pointcloud-based grid, AWF-PER-005)
+- **Applies to:** autoware_probabilistic_occupancy_grid_map/launch/laserscan_based_occupancy_grid_map.contract.yaml — sub, pub, paths
+- **Statement:** `pointcloud_to_laserscan` turns the obstacle cloud into a virtual scan (sensor-data QoS in and out; it subscribes only while the scan has a subscriber); the grid node joins the scan and the obstacle cloud with an exact-time synchronizer (keep-last 1, sensor-data QoS) and publishes the grid depth 1.
+- **Citation:** pointcloud_to_laserscan@d969ec699f84fad827fbadfa3001c9c657482fbe:src/pointcloud_to_laserscan_node.cpp:L146-L149 "\"~/output/laserscan\", rclcpp::SensorDataQoS());", L190-L197 "if (subscription_count > 0) {" ... "qos.keep_last(input_queue_size_);"; autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/laserscan_based_occupancy_grid_map/laserscan_based_occupancy_grid_map_node.cpp:L64-L65 "this, \"~/input/laserscan\", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());", L78-L79 "sync_ptr_ =" "std::make_shared<Sync>(SyncPolicy(3), laserscan_sub_, obstacle_pointcloud_sub_, passthrough_);", L88 "create_publisher<OccupancyGrid>(\"~/output/occupancy_grid_map\", 1);"; laserscan_based_occupancy_grid_map_node.hpp:L85 "using SyncPolicy = message_filters::sync_policies::ExactTime<LaserScan, PointCloud2, PointCloud2>;"
+- **Status:** adopted
+
 ## Class 2 — missing from AWF
 
 ### GAP-VEH-001 — the vehicle stops by itself after 100 ms without control_cmd
@@ -194,6 +273,26 @@ vehicle must confirm them.
 - **Status:** proposed (confirm with `play_launch measure`)
 - **Autoware 2.1.0 meets it:** unknown — measure (the converter callback only copies the header and a few fields, so 1 ms is very likely met)
 
+### GAP-VEH-010 — (simulator-only) the simulator answers the control-mode request within 1 s
+- **Class:** 2 (missing from AWF)
+- **Scope:** simulator-only
+- **Applies to:** autoware_simple_planning_simulator/launch/simple_planning_simulator.contract.yaml — nodes.autoware_simple_planning_simulator_node.srv.control_mode_request.max_response
+- **Statement:** In the planning simulator, `/control/control_mode_request` is answered within 1 s.
+- **Reason:** GAP-VEH-008's bound on the vehicle, applied to the node that stands in for it, so the planning simulator exercises the transition manager against a server that has a deadline (on the vehicle the server is the integrator's and external, so the bound can only be a comment there). The callback is one assignment (AWF-VEH-018) but shares the single thread with the 25 ms timer and the vector-map callback, which decodes the whole map once at start.
+- **Inputs:** GAP-VEH-008, AWF-VEH-018
+- **Status:** adopted
+- **Autoware 2.1.0 meets it:** yes — the callback sets a field and returns (core.cpp L669-L685); only the one-off on_map at start can delay it
+
+### GAP-VEH-011 — (simulator-only) each simulator timer finishes within its period
+- **Class:** 2 (missing from AWF)
+- **Scope:** simulator-only
+- **Applies to:** paths.*.max_latency equal to the period: simple_planning_simulator.contract.yaml — simulate (25 ms); dummy_perception_publisher.contract.yaml — publish (100 ms); dummy_traffic_light_publisher.contract.yaml — publish (100 ms); vehicle_door_simulator.contract.yaml — publish (200 ms)
+- **Statement:** The simulator's timer callbacks finish within their periods.
+- **Reason:** Implicit deadline = period, as GAP-CTL-020 and GAP-PLN-001 state for the real nodes: a tick that overruns lowers the rate of every status and, in full_motion, of the kinematic state the controller and planners read, so the planning simulator would test the stack against slower inputs than the vehicle's (GAP-VEH-002 asks the vehicle for 30 Hz; the simulator gives 40 Hz only if it keeps its period). Without a bound the timer paths are unschedulable for the mapper.
+- **Inputs:** AWF-VEH-017, AWF-VEH-020, AWF-VEH-021, AWF-VEH-022
+- **Status:** proposed (confirm with `play_launch measure`)
+- **Autoware 2.1.0 meets it:** unknown — measure (the dummy perception timer can block up to 0.5 s on a TF lookup, AWF-VEH-020, so it does not meet it while the TF is late)
+
 ## Class 3 — recommended
 
 ### REC-VEH-001 — offer a QoS deadline on the status topics
@@ -212,8 +311,28 @@ vehicle must confirm them.
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** no — autoware_control_msgs/msg/Control has only stamp, control_time, lateral and longitudinal (no sequence counter or CRC); the gateway and DBW must add E2E protection
 
+### REC-VEH-003 — (simulator-only) give the simulator the vehicle's command watchdog
+- **Class:** 3 (recommended)
+- **Scope:** simulator-only
+- **Applies to:** autoware_simple_planning_simulator/launch/simple_planning_simulator.contract.yaml — header
+- **Statement:** The simulator brings the simulated vehicle to a bounded-deceleration stop after 100 ms without `/control/command/control_cmd`, as GAP-VEH-001 requires of the vehicle.
+- **Reason:** The simulator applies the last command for ever (AWF-VEH-019): a silent gate or controller in the planning simulator shows a vehicle that keeps accelerating or holds its speed, while the vehicle must stop. Scenario tests of the command chain's failure modes then pass or fail for the wrong reason.
+- **Inputs:** GAP-VEH-001, AWF-VEH-019
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** no — no command age check in simple_planning_simulator_core.cpp (L158-L160, L471-L473)
+
 ## Upstream defects found
 
 - The interface list gives a 10 Hz design rate for velocity and steering status (autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/list/vehicle-status-velocity-status.md:L7 "rate: 10 (design value)"), while the AWF sample vehicle design publishes 50 Hz (AWF-VEH-004). Neither is a requirement; we state 30 Hz (GAP-VEH-002).
 - The requirement that the VelocityReport frame is `base_link` exists only in code (AWF-VEH-010): a vehicle that reports in another frame makes gyro_odometer drop every pair, silently, apart from a diagnostic.
 - The command QoS conflict (spec volatile vs gate transient_local, AWF-VEH-008) is documented by AWF and left to integrators.
+- (simulator-only) The simple planning simulator holds the last control command for ever
+  (autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L158-L160
+  "[this](const Control::ConstSharedPtr msg) { current_input_command_ = *msg; });"), so the planning
+  simulator cannot show the vehicle-side stop on command silence that GAP-VEH-001 requires (REC-VEH-003).
+- (simulator-only) The dummy perception timer blocks up to 0.5 s on a TF lookup inside its 100 ms period
+  (autoware_simple_planning_simulator@1.1.0:autoware_dummy_perception_publisher/src/node.cpp:L156-L157
+  "current_time, rclcpp::Duration::from_seconds(0.5));") and the launch remap of its ground-truth output
+  does not match the private topic it publishes (dummy_perception_publisher.launch.xml L23
+  "<remap from=\"output/debug/ground_truth_objects\" to=\"debug/ground_truth_objects\"/>" vs node.cpp L98-L99
+  "\"~/output/debug/ground_truth_objects\", qos);").

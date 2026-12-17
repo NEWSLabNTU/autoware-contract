@@ -1,0 +1,215 @@
+# Contract: autoware_simple_planning_simulator/launch/simple_planning_simulator.launch.py
+# Scope namespace: / (the node is in /simulation). planning_simulator.launch.xml only
+# (tier4_simulator_launch simulator.launch.xml, when launch_dummy_vehicle is true).
+#
+# SIMULATOR-ONLY. The simple planning simulator stands in for the vehicle interface: it
+# takes the vehicle commands, serves /control/control_mode_request and publishes the
+# /vehicle/status topics; in full_motion mode (the planning simulator's, localization
+# not launched) it also stands in for localization and publishes
+# /localization/kinematic_state, /localization/acceleration and the map->base_link /tf
+# [AWF-VEH-015]. Every input is cached; one 25 ms timer integrates the vehicle model and
+# publishes everything [AWF-VEH-017]. The control-mode request is answered inline
+# [AWF-VEH-018]. The actuation-command input exists only for the ACTUATION_CMD models (not
+# the sample vehicle's DELAY_STEER_ACC_GEARED) and is not declared.
+#
+# What it does not do that the real vehicle must: it holds the last control command for
+# ever [AWF-VEH-019], so the simulator never shows a vehicle-side stop on command silence
+# (GAP-VEH-001). [REC-VEH-003] give it the vehicle's command watchdog.
+# Register: docs/requirements/vehicle.md (VEH, simulator-only entries).
+rlm: ">=0.3.48"
+
+args:
+  # simulator.launch.xml L125-L126: pose_only with the pose_twist_estimator localization
+  #   mode, else full_motion
+  motion_publish_mode: { choices: [pose_only, full_motion] }
+
+nodes:
+  autoware_simple_planning_simulator_node:
+    # The command inputs (control, gear, turn indicators, hazard lights) and the trajectory
+    #   are cached for the timer like every input [AWF-VEH-017]; their `sampled: true` is
+    #   withheld on purpose. Stated, it closes the control loop through the plant (command ->
+    #   simulator -> kinematic state and status -> planning and control -> command) and the
+    #   reaction walk of play_launch 0.44.0 (rlm v0.3.48) takes 30 min instead of under 2 min on
+    #   the planning simulator tree (1850 reaction-cycle infos instead of 379; the route
+    #   enumeration of #78, exponential in the sampled fan-in). Left out, a reaction route
+    #   ends at the simulator's command input, as it ends at the vehicle's (an external
+    #   subscriber) in the vehicle tree. Restore it when #78 is fixed.
+    sub:
+      vector_map:
+        # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L113-L114 "\"input/vector_map\", rclcpp::QoS(10).transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 10 }
+        # [AWF-VEH-017] on_map stores the road lanelets; the timer reads them (slope, height)
+        sampled: true
+      initialpose:
+        # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L116-L117 "\"input/initialpose\", QoS{1}, std::bind(&SimplePlanningSimulator::on_initialpose, this, _1));"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-VEH-017] resets the model state; the timer publishes it
+        sampled: true
+      initialtwist:
+        # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L118-L119 "\"input/initialtwist\", QoS{1}, std::bind(&SimplePlanningSimulator::on_initialtwist, this, _1));"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        sampled: true # [AWF-VEH-017]
+      ackermann_control_command:
+        # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L158-L160 "\"input/ackermann_control_command\", QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      manual_ackermann_control_command:
+        # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L120-L122 "\"input/manual_ackermann_control_command\", QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        sampled: true # [AWF-VEH-017]
+      gear_command:
+        # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L123-L125 "\"input/gear_command\", QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      manual_gear_command:
+        # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L126-L128 "\"input/manual_gear_command\", QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        sampled: true # [AWF-VEH-017]
+      turn_indicators_command:
+        # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L129-L131 "\"input/turn_indicators_command\", QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      hazard_lights_command:
+        # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L132-L134 "\"input/hazard_lights_command\", QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      trajectory:
+        # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L135-L136 "\"input/trajectory\", QoS{1}, std::bind(&SimplePlanningSimulator::on_trajectory, this, _1));"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      engage:
+        # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L143-L144 "\"input/engage\", rclcpp::QoS{1}, std::bind(&SimplePlanningSimulator::on_engage, this, _1));"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        sampled: true # [AWF-VEH-017]
+    pub:
+      # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L163-L177 "create_publisher<ControlModeReport>(\"output/control_mode_report\", QoS{1});" ... every output QoS{1}
+      control_mode_report: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016]
+      gear_report: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016]
+      turn_indicators_report: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016]
+      hazard_lights_report: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016]
+      twist: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L179 "pub_steer_ = create_publisher<SteeringReport>(\"output/steering\", QoS{1});"
+      steering: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016]
+      odometry: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016]
+      acceleration: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016]
+      pose: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016]
+      imu: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L175 "pub_tf_ = create_publisher<tf2_msgs::msg::TFMessage>(\"/tf\", QoS{1});"
+      tf: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016] created always, published only by the ACTUATION_CMD models (L521-L523)
+      actuation_status: { aperiodic: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    srv:
+      control_mode_request:
+        # [GAP-VEH-010] GAP-VEH-008's 1 s, at the simulator; the callback only sets the mode
+        #   (autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L669-L685), but it shares the thread with on_map and the timer
+        max_response: { duration: 1s, source: requirement }
+    paths:
+      simulate:
+        # [AWF-VEH-017] autoware_launch@0.53.0:vehicle/sample_vehicle_launch/sample_vehicle_description/config/simulator_model.param.yaml:L7 "timer_sampling_time_ms: 25"
+        #   (autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L186-L189 "rclcpp::create_timer(" ... "std::chrono::milliseconds(timer_sampling_time_ms_),")
+        trigger: { timer: { period: 25ms } }
+        output: [control_mode_report, gear_report, turn_indicators_report, hazard_lights_report, twist, steering, odometry, acceleration, pose, imu, tf]
+        # [GAP-VEH-011] implicit deadline = period: a longer tick slows every status and, in
+        #   full_motion, the kinematic state below the 40 Hz the control consumers see
+        max_latency: { duration: 25ms, source: requirement }
+
+topics:
+  # ---- commands in (the vehicle interface's inputs) --------------------
+  /control/command/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    sub: [autoware_simple_planning_simulator_node/ackermann_control_command]
+  /control/command/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    sub: [autoware_simple_planning_simulator_node/gear_command]
+  /control/command/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    sub: [autoware_simple_planning_simulator_node/turn_indicators_command]
+  /control/command/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    sub: [autoware_simple_planning_simulator_node/hazard_lights_command]
+  /vehicle/command/manual_control_cmd:
+    type: autoware_control_msgs/msg/Control
+    sub: [autoware_simple_planning_simulator_node/manual_ackermann_control_command]
+  /vehicle/command/manual_gear_command:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    sub: [autoware_simple_planning_simulator_node/manual_gear_command]
+  /vehicle/engage:
+    type: autoware_vehicle_msgs/msg/Engage
+    sub: [autoware_simple_planning_simulator_node/engage]
+  # ---- other inputs -----------------------------------------------------
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [autoware_simple_planning_simulator_node/vector_map]
+  /initialpose3d:
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    sub: [autoware_simple_planning_simulator_node/initialpose]
+  /simulation/input/initialtwist:
+    type: geometry_msgs/msg/TwistStamped
+    sub: [autoware_simple_planning_simulator_node/initialtwist]
+    # scenario tools
+    external: pub
+  /planning/trajectory:
+    type: autoware_planning_msgs/msg/Trajectory
+    sub: [autoware_simple_planning_simulator_node/trajectory]
+  # ---- vehicle status out ----------------------------------------------
+  /vehicle/status/control_mode:
+    type: autoware_vehicle_msgs/msg/ControlModeReport
+    pub: [autoware_simple_planning_simulator_node/control_mode_report]
+  /vehicle/status/gear_status:
+    type: autoware_vehicle_msgs/msg/GearReport
+    pub: [autoware_simple_planning_simulator_node/gear_report]
+  /vehicle/status/turn_indicators_status:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsReport
+    pub: [autoware_simple_planning_simulator_node/turn_indicators_report]
+  /vehicle/status/hazard_lights_status:
+    type: autoware_vehicle_msgs/msg/HazardLightsReport
+    pub: [autoware_simple_planning_simulator_node/hazard_lights_report]
+  /vehicle/status/velocity_status:
+    type: autoware_vehicle_msgs/msg/VelocityReport
+    pub: [autoware_simple_planning_simulator_node/twist]
+  /vehicle/status/steering_status:
+    type: autoware_vehicle_msgs/msg/SteeringReport
+    pub: [autoware_simple_planning_simulator_node/steering]
+  /vehicle/status/actuation_status:
+    type: autoware_vehicle_msgs/msg/ActuationReportStamped
+    pub: [autoware_simple_planning_simulator_node/actuation_status]
+  /sensing/imu/imu_data:
+    type: sensor_msgs/msg/Imu
+    pub: [autoware_simple_planning_simulator_node/imu]
+  /tf:
+    type: tf2_msgs/msg/TFMessage
+    pub: [autoware_simple_planning_simulator_node/tf]
+  # ---- localization stand-in: full_motion -------------------------------
+  /localization/kinematic_state:
+    if: $(var motion_publish_mode) == 'full_motion'
+    type: nav_msgs/msg/Odometry
+    pub: [autoware_simple_planning_simulator_node/odometry]
+  /localization/acceleration:
+    if: $(var motion_publish_mode) == 'full_motion'
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    pub: [autoware_simple_planning_simulator_node/acceleration]
+  /simulation/debug/localization/pose_estimator/pose_with_covariance:
+    if: $(var motion_publish_mode) == 'full_motion'
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    pub: [autoware_simple_planning_simulator_node/pose]
+  # ---- pose_only: the localization modules run on the simulated pose ----
+  /simulation/debug/localization/kinematic_state:
+    if: $(var motion_publish_mode) == 'pose_only'
+    type: nav_msgs/msg/Odometry
+    pub: [autoware_simple_planning_simulator_node/odometry]
+  /simulation/debug/localization/acceleration:
+    if: $(var motion_publish_mode) == 'pose_only'
+    type: geometry_msgs/msg/AccelWithCovarianceStamped
+    pub: [autoware_simple_planning_simulator_node/acceleration]
+  /localization/pose_estimator/pose_with_covariance:
+    if: $(var motion_publish_mode) == 'pose_only'
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    pub: [autoware_simple_planning_simulator_node/pose]
+
+services:
+  /control/control_mode_request:
+    type: autoware_vehicle_msgs/srv/ControlModeCommand
+    server: [autoware_simple_planning_simulator_node/control_mode_request]

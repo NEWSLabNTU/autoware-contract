@@ -36,8 +36,6 @@ topics:
   /perception/object_recognition/detection/clustering/objects:
     type: autoware_perception_msgs/msg/DetectedObjects
     pub: [object_lanelet_filter/output_object]
-  # The map loader has no contract yet (#18).
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [object_lanelet_filter/vector_map]
-    external: pub

@@ -1,0 +1,28 @@
+# Contract: autoware_map_projection_loader/launch/map_projection_loader.launch.xml
+# Scope namespace: /map (included by autoware_map_launch map_projection_loader.launch.xml).
+#
+# Reads map_projector_info.yaml (or, deprecated, derives MGRS from the Lanelet2 map) and
+# latches /map/map_projector_info once, in its constructor [AWF-MAP-001], [AWF-MAP-003].
+# Consumers: the Lanelet2 map loader, gnss_poser and the AD API.
+# Node key: the launch file does not name the node (ROS name: map_projection_loader).
+# Register: docs/requirements/map.md (MAP).
+rlm: ">=0.3.48"
+
+nodes:
+  autoware_map_projection_loader_node:
+    pub:
+      map_projector_info:
+        # [AWF-MAP-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/map.hpp:L35-L38 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    paths:
+      export:
+        # [AWF-MAP-003] autoware_core@1.10.0:map/autoware_map_projection_loader/src/map_projection_loader_node.cpp:L46 "publisher_->publish(std::move(output));"
+        trigger: once
+        output: [map_projector_info]
+
+topics:
+  /map/map_projector_info:
+    type: autoware_map_msgs/msg/MapProjectorInfo
+    # [GAP-MAP-003] published once: latched for every subscriber, late or restarted
+    qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub: [autoware_map_projection_loader_node/map_projector_info]

@@ -40,7 +40,6 @@ topics:
   /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/output/is_reroute_available:
     type: tier4_planning_msgs/msg/RerouteAvailability
     sub: [manual_lane_change_handler/reroute_availability]
-  # The map side gets its contract with #18.
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [manual_lane_change_handler/vector_map]

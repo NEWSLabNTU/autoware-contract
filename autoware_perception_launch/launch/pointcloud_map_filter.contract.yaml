@@ -81,8 +81,6 @@ topics:
     pub: [voxel_based_compare_map_filter/diagnostics]
 
 services:
-  # The map server has no contract yet (#18).
   /map/get_differential_pointcloud_map:
     type: autoware_map_msgs/srv/GetDifferentialPointCloudMap
     client: [voxel_based_compare_map_filter/map_loader_service]
-    external: server

@@ -101,7 +101,6 @@ topics:
   /system/operation_mode/state:
     type: autoware_adapi_v1_msgs/msg/OperationModeState
     sub: [scenario_selector/operation_mode_state]
-  # The map side gets its contract with #18.
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [scenario_selector/lanelet_map]

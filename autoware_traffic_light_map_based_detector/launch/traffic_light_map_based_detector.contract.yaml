@@ -44,11 +44,9 @@ nodes:
         max_latency: { duration: 20ms, source: requirement }
 
 topics:
-  # The map loader has no contract yet (#18).
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [traffic_light_map_based_detector/vector_map]
-    external: pub
   /planning/mission_planning/route:
     type: autoware_planning_msgs/msg/LaneletRoute
     sub: [traffic_light_map_based_detector/route]

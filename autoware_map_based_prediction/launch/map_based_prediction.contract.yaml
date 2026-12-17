@@ -50,11 +50,9 @@ topics:
   /perception/object_recognition/objects:
     type: autoware_perception_msgs/msg/PredictedObjects
     pub: [map_based_prediction/objects]
-  # The map loader has no contract yet (#18).
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [map_based_prediction/vector_map]
-    external: pub
   /perception/traffic_light_recognition/traffic_signals:
     type: autoware_perception_msgs/msg/TrafficLightGroupArray
     sub: [map_based_prediction/traffic_signals]

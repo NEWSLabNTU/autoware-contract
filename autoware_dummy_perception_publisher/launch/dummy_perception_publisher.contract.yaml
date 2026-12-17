@@ -1,0 +1,63 @@
+# Contract: autoware_dummy_perception_publisher/launch/dummy_perception_publisher.launch.xml
+# Scope namespace: / (the node is in /simulation). planning_simulator.launch.xml only
+# (perception_simulation.launch.xml, when launch_dummy_perception is true).
+#
+# SIMULATOR-ONLY. Stands in for the detection stage: on a 100 ms timer it moves the
+# objects placed from RViz and publishes them as detected objects (to the tracker) and as
+# the obstacle point cloud (to planning and the laserscan occupancy grid), both latched
+# depth 1 [AWF-VEH-020]. The timer needs the map->base_link TF at the current time (it
+# waits up to 0.5 s) and pauses 5 s after a missing TF. It reads the predicted objects back
+# to move the dummies along their predicted paths (a loop through tracking and
+# prediction, sampled).
+# Register: docs/requirements/vehicle.md (VEH, simulator-only entries).
+rlm: ">=0.3.48"
+
+nodes:
+  dummy_perception_publisher:
+    sub:
+      object_info:
+        # [AWF-VEH-020] autoware_simple_planning_simulator@1.1.0:autoware_dummy_perception_publisher/src/node.cpp:L94-L95 "object_sub_ = this->create_subscription<autoware_simulation_msgs::msg::SimulatedObject>(" "\"input/object\", 100,"
+        qos: { reliability: reliable, durability: volatile, depth: 100 }
+        # [AWF-VEH-020] the callback edits the object list; the timer publishes it
+        sampled: true
+      predicted_objects:
+        # [AWF-VEH-020] autoware_simple_planning_simulator@1.1.0:autoware_dummy_perception_publisher/src/predicted_object_movement_plugin.cpp:L67-L68 "predicted_objects_sub_ = node_ptr->create_subscription<PredictedObjects>(" "\"input/predicted_objects\", 100,"
+        qos: { reliability: reliable, durability: volatile, depth: 100 }
+        sampled: true # [AWF-VEH-020]
+    pub:
+      # [AWF-VEH-020] autoware_simple_planning_simulator@1.1.0:autoware_dummy_perception_publisher/src/node.cpp:L89-L93 "rclcpp::QoS qos{1};" "qos.transient_local();"
+      dynamic_object: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-VEH-020]
+      points_raw: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-VEH-020] published only while it has subscribers
+      ground_truth_objects: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    paths:
+      publish:
+        # [AWF-VEH-020] autoware_simple_planning_simulator@1.1.0:autoware_dummy_perception_publisher/src/node.cpp:L102-L103 "timer_ = rclcpp::create_timer(" "this, get_clock(), 100ms,"
+        trigger: { timer: { period: 100ms } }
+        output: [dynamic_object, points_raw, ground_truth_objects]
+        # [GAP-VEH-011] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  /simulation/dummy_perception_publisher/object_info:
+    type: autoware_simulation_msgs/msg/SimulatedObject
+    sub: [dummy_perception_publisher/object_info]
+    # the RViz dummy-object tools
+    external: pub
+  /perception/object_recognition/objects:
+    type: autoware_perception_msgs/msg/PredictedObjects
+    sub: [dummy_perception_publisher/predicted_objects]
+  /perception/object_recognition/detection/objects:
+    type: autoware_perception_msgs/msg/DetectedObjects
+    pub: [dummy_perception_publisher/dynamic_object]
+  /perception/obstacle_segmentation/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [dummy_perception_publisher/points_raw]
+  # The launch remap of output/debug/ground_truth_objects does not match the node's
+  #   private ~/output/debug/ground_truth_objects (node.cpp L98-L99): the private name stands.
+  /simulation/dummy_perception_publisher/output/debug/ground_truth_objects:
+    type: autoware_perception_msgs/msg/TrackedObjects
+    pub: [dummy_perception_publisher/ground_truth_objects]
+    # evaluation tools
+    external: sub

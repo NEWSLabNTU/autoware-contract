@@ -222,7 +222,6 @@ topics:
   /planning/mission_planning/route:
     type: autoware_planning_msgs/msg/LaneletRoute
     sub: [behavior_path_planner/route]
-  # The map side gets its contract with #18.
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [behavior_path_planner/vector_map, behavior_velocity_planner/vector_map]

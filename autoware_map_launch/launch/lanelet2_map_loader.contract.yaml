@@ -1,0 +1,62 @@
+# Contract: autoware_map_launch/launch/map_loader/lanelet2_map_loader.launch.xml
+# Scope namespace: /map (component_map.launch.xml, when use_lanelet2_map is true).
+#
+# The vector map unit [AWF-MAP-001]: the Lanelet2 loader loads the map in the callback of
+# the (one, latched) projector info and latches it on /map/vector_map once [AWF-MAP-003];
+# a recoverable load error is only logged, and the loader then waits for a projector info
+# that is never published again [AWF-MAP-004] (Findings 2). The visualization turns the
+# map into latched markers for RViz [AWF-MAP-007]. Selected map loading (metadata topic,
+# /map/get_selected_vector_map) is off in autoware_launch and not declared.
+#   [GAP-MAP-004] AUTONOMOUS must be unavailable until the vector map arrived, and a load
+#     error must be a diagnostic; today the only detector is a received-once topic
+#     monitor [AWF-MAP-009].
+# Register: docs/requirements/map.md (MAP).
+rlm: ">=0.3.48"
+
+nodes:
+  lanelet2_map_loader:
+    sub:
+      map_projector_info:
+        # [AWF-MAP-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/map.hpp:L35-L38 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      lanelet2_map:
+        # [AWF-MAP-002] autoware_core@1.10.0:map/autoware_map_loader/src/lanelet2_map_loader/lanelet2_map_loader_node.cpp:L117 "create_publisher<VectorMap::Message>(VectorMap::name, rclcpp::QoS{1}.transient_local());"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    paths:
+      load:
+        # [AWF-MAP-004] autoware_core@1.10.0:map/autoware_map_loader/src/lanelet2_map_loader/lanelet2_map_loader_node.cpp:L52-L56 "sub_map_projector_info_ = this->create_subscription<MapProjectorInfo::Message>("
+        #   a start-up path (the projector info is published once): no run-time bound
+        trigger: { input: [map_projector_info] }
+        output: [lanelet2_map]
+  lanelet2_map_visualization:
+    # [REC-MAP-003] RViz only [AWF-MAP-007]
+    criticality: low
+    sub:
+      lanelet2_map:
+        # [AWF-MAP-002] autoware_core@1.10.0:map/autoware_lanelet2_map_visualizer/src/lanelet2_map_visualization_node.cpp:L60 "\"input/lanelet2_map\", rclcpp::QoS{1}.transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      lanelet2_map_marker:
+        # [AWF-MAP-002] autoware_core@1.10.0:map/autoware_lanelet2_map_visualizer/src/lanelet2_map_visualization_node.cpp:L64 "\"output/lanelet2_map_marker\", rclcpp::QoS{1}.transient_local());"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    paths:
+      visualize:
+        trigger: { input: [lanelet2_map] }
+        output: [lanelet2_map_marker]
+
+topics:
+  /map/map_projector_info:
+    type: autoware_map_msgs/msg/MapProjectorInfo
+    sub: [lanelet2_map_loader/map_projector_info]
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    # [GAP-MAP-003] published once: latched for every subscriber, late or restarted
+    qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub: [lanelet2_map_loader/lanelet2_map]
+    sub: [lanelet2_map_visualization/lanelet2_map]
+  /map/vector_map_marker:
+    type: visualization_msgs/msg/MarkerArray
+    pub: [lanelet2_map_visualization/lanelet2_map_marker]
+    # RViz
+    external: sub

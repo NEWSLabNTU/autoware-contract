@@ -1,0 +1,32 @@
+# Contract: autoware_map_launch/launch/map_tf_generator/vector_map_tf_generator.launch.xml
+# Scope namespace: /map (component_map.launch.xml, when use_map_tf_generator is true).
+#
+# Broadcasts the static map -> viewer transform at the mean of the vector map's points,
+# once per vector map message; only RViz uses the viewer frame [AWF-MAP-007]. An empty map
+# gives a NaN transform (Findings 6).
+# Register: docs/requirements/map.md (MAP).
+rlm: ">=0.3.48"
+
+nodes:
+  vector_map_tf_generator:
+    # [REC-MAP-003] RViz only
+    criticality: low
+    sub:
+      vector_map:
+        # [AWF-MAP-002] autoware_universe@0.53.2:map/autoware_map_tf_generator/src/vector_map_tf_generator_node.cpp:L41 "\"vector_map\", rclcpp::QoS{1}.transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    pub:
+      tf_static: {}
+    paths:
+      broadcast:
+        # [AWF-MAP-007] autoware_universe@0.53.2:map/autoware_map_tf_generator/src/vector_map_tf_generator_node.cpp:L94 "static_broadcaster_->sendTransform(static_transform_stamped);"
+        trigger: { input: [vector_map] }
+        output: [tf_static]
+
+topics:
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [vector_map_tf_generator/vector_map]
+  /tf_static:
+    type: tf2_msgs/msg/TFMessage
+    pub: [vector_map_tf_generator/tf_static]

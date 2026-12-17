@@ -19,11 +19,9 @@ topics:
   /perception/traffic_light_recognition/traffic_signals:
     type: autoware_perception_msgs/msg/TrafficLightGroupArray
     sub: [traffic_light_map_visualizer/tl_state]
-  # The map loader has no contract yet (#18).
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [traffic_light_map_visualizer/vector_map]
-    external: pub
   traffic_signals/markers:
     type: visualization_msgs/msg/MarkerArray
     pub: [traffic_light_map_visualizer/traffic_light]

@@ -1,0 +1,47 @@
+# Contract: autoware_dummy_traffic_light_publisher/launch/dummy_traffic_light_publisher.launch.xml
+# Scope namespace: /. planning_simulator.launch.xml only (perception_simulation.launch.xml).
+#
+# SIMULATOR-ONLY. Stands in for traffic light recognition: on its 10 Hz timer it takes
+# the latest vector map and the latest manual signals (from the RViz panel, take() inside
+# the timer, no callbacks) and publishes /perception/traffic_light_recognition/traffic_signals;
+# in the planning simulator's default "empty" mode, an empty array when no manual input
+# came within passthrough_timeout [AWF-VEH-021].
+# Register: docs/requirements/vehicle.md (VEH, simulator-only entries).
+rlm: ">=0.3.48"
+
+nodes:
+  dummy_traffic_light_publisher:
+    sub:
+      vector_map:
+        # [AWF-VEH-021] autoware_universe@0.53.2:simulator/autoware_dummy_traffic_light_publisher/src/dummy_traffic_light_publisher_node.cpp:L103-L104 "\"~/input/vector_map\", rclcpp::QoS{1}.transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        # [AWF-VEH-021] taken inside the timer (a callback group not added to the executor)
+        sampled: true
+      input_traffic_signals:
+        # [AWF-VEH-021] autoware_universe@0.53.2:simulator/autoware_dummy_traffic_light_publisher/src/dummy_traffic_light_publisher_node.cpp:L107-L108 "\"~/input/traffic_signals\", rclcpp::QoS(1),"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        sampled: true # [AWF-VEH-021]
+    pub:
+      traffic_signals:
+        # [AWF-VEH-021] autoware_universe@0.53.2:simulator/autoware_dummy_traffic_light_publisher/src/dummy_traffic_light_publisher_node.cpp:L93-L94 "\"~/output/traffic_signals\", rclcpp::QoS(1));"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      publish:
+        # [AWF-VEH-021] autoware_universe@0.53.2:simulator/autoware_dummy_traffic_light_publisher/config/dummy_traffic_light_publisher.param.yaml:L4 "publish_rate: 10.0  # Hz"
+        trigger: { timer: { rate: 10Hz } }
+        output: [traffic_signals]
+        # [GAP-VEH-011] implicit deadline = period
+        max_latency: { duration: 100ms, source: requirement }
+
+topics:
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [dummy_traffic_light_publisher/vector_map]
+  /simulator/input/traffic_signals:
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    sub: [dummy_traffic_light_publisher/input_traffic_signals]
+    # the RViz traffic light panel
+    external: pub
+  /perception/traffic_light_recognition/traffic_signals:
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    pub: [dummy_traffic_light_publisher/traffic_signals]

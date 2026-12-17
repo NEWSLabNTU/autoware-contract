@@ -75,11 +75,9 @@ topics:
   camera7/classification/traffic_signals:
     type: tier4_perception_msgs/msg/TrafficLightArray
     sub: [traffic_light_multi_camera_fusion/camera7_traffic_signals]
-  # The map loader has no contract yet (#18).
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [traffic_light_multi_camera_fusion/vector_map]
-    external: pub
   /perception/traffic_light_recognition/internal/traffic_signals:
     type: autoware_perception_msgs/msg/TrafficLightGroupArray
     pub: [traffic_light_multi_camera_fusion/traffic_signals]

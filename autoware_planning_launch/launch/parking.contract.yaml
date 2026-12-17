@@ -107,7 +107,7 @@ topics:
   /localization/kinematic_state:
     type: nav_msgs/msg/Odometry
     sub: [freespace_planner/odometry]
-  # The map side gets its contract with #18, perception with #13.
+  # The perception side gets its contract with #13.
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [costmap_generator/vector_map]

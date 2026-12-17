@@ -1,0 +1,67 @@
+# Contract: autoware_probabilistic_occupancy_grid_map/launch/laserscan_based_occupancy_grid_map.launch.py
+# Scope namespace: /occupancy_grid_map. planning_simulator.launch.xml only
+# (perception_simulation.launch.xml, when launch_occupancy_grid_map is true); the vehicle
+# tree uses the pointcloud-based grid (pointcloud_based_occupancy_grid_map.contract.yaml).
+#
+# SIMULATOR-ONLY here. pointcloud_to_laserscan turns the dummy obstacle cloud into a
+# virtual scan; the grid node joins the scan and the obstacle cloud with an exact-time
+# synchronizer (the raw-cloud input is a passthrough in this mode) and publishes the grid
+# on /perception/occupancy_grid_map/map. Both are composable nodes in /pointcloud_container
+# [AWF-VEH-023]. pointcloud_to_laserscan subscribes only while its scan has a subscriber,
+# with a queue of std::thread::hardware_concurrency() (no depth stated).
+# Register: docs/requirements/vehicle.md (VEH, simulator-only entries).
+rlm: ">=0.3.48"
+
+nodes:
+  pointcloud_to_laserscan_node:
+    sub:
+      input_pointcloud:
+        # [AWF-VEH-023] pointcloud_to_laserscan@d969ec699f84fad827fbadfa3001c9c657482fbe:src/pointcloud_to_laserscan_node.cpp:L195-L197 "rclcpp::SensorDataQoS qos;" "qos.keep_last(input_queue_size_);"
+        qos: { reliability: best_effort, durability: volatile }
+    pub:
+      # [AWF-VEH-023] pointcloud_to_laserscan@d969ec699f84fad827fbadfa3001c9c657482fbe:src/pointcloud_to_laserscan_node.cpp:L146-L149 "\"~/output/laserscan\", rclcpp::SensorDataQoS());" (sensor data: best effort, depth 5)
+      laserscan: { qos: { reliability: best_effort, durability: volatile, depth: 5 } }
+      # [AWF-VEH-023]
+      pointcloud: { qos: { reliability: best_effort, durability: volatile, depth: 5 } }
+    paths:
+      convert:
+        trigger: { input: [input_pointcloud] }
+        output: [laserscan, pointcloud]
+  occupancy_grid_map_node:
+    sub:
+      laserscan:
+        # [AWF-VEH-023] autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/laserscan_based_occupancy_grid_map/laserscan_based_occupancy_grid_map_node.cpp:L64-L65 "this, \"~/input/laserscan\", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());"
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+      obstacle_pointcloud:
+        # [AWF-VEH-023] autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/laserscan_based_occupancy_grid_map/laserscan_based_occupancy_grid_map_node.cpp:L66-L68 "this, \"~/input/obstacle_pointcloud\","
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+      # raw_pointcloud is subscribed too (L69-L70, no_ground/oneshot/pointcloud, which nothing
+      #   in the simulator publishes) but the obstacle-only mode joins a passthrough in its
+      #   place and never reads it: not declared.
+    pub:
+      occupancy_grid_map:
+        # [AWF-VEH-023] autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/laserscan_based_occupancy_grid_map/laserscan_based_occupancy_grid_map_node.cpp:L88 "occupancy_grid_map_pub_ = create_publisher<OccupancyGrid>(\"~/output/occupancy_grid_map\", 1);"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      update:
+        trigger: { input: [laserscan, obstacle_pointcloud] }
+        # [AWF-VEH-023] autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/laserscan_based_occupancy_grid_map/laserscan_based_occupancy_grid_map_node.hpp:L85 "using SyncPolicy = message_filters::sync_policies::ExactTime<LaserScan, PointCloud2, PointCloud2>;"
+        sync: { policy: exact, max_interval: 0ms }
+        output: [occupancy_grid_map]
+
+topics:
+  /perception/obstacle_segmentation/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [pointcloud_to_laserscan_node/input_pointcloud, occupancy_grid_map_node/obstacle_pointcloud]
+  /occupancy_grid_map/virtual_scan/laserscan:
+    type: sensor_msgs/msg/LaserScan
+    pub: [pointcloud_to_laserscan_node/laserscan]
+    sub: [occupancy_grid_map_node/laserscan]
+  /occupancy_grid_map/virtual_scan/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [pointcloud_to_laserscan_node/pointcloud]
+    # debug output
+    external: sub
+  /perception/occupancy_grid_map/map:
+    type: nav_msgs/msg/OccupancyGrid
+    pub: [occupancy_grid_map_node/occupancy_grid_map]

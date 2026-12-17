@@ -38,11 +38,9 @@ nodes:
         max_latency: { duration: 3ms, source: requirement }
 
 topics:
-  # The map loader has no contract yet (#18).
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [crosswalk_traffic_light_estimator/vector_map]
-    external: pub
   /perception/traffic_light_recognition/judged/traffic_signals:
     type: autoware_perception_msgs/msg/TrafficLightGroupArray
     sub: [crosswalk_traffic_light_estimator/classified_traffic_signals]

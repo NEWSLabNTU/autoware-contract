@@ -144,7 +144,7 @@ topics:
   /system/operation_mode/state:
     type: autoware_adapi_v1_msgs/msg/OperationModeState
     sub: [planning_validator/operational_mode_state]
-  # The map side gets its contract with #18, perception with #13.
+  # The perception side gets its contract with #13.
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [planning_validator/lanelet_map_bin]

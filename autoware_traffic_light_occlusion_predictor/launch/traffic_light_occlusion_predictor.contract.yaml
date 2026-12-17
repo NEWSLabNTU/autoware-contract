@@ -85,11 +85,9 @@ nodes:
         max_latency: { duration: 20ms, source: requirement }
 
 topics:
-  # The map loader has no contract yet (#18).
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [traffic_light_occlusion_predictor/vector_map]
-    external: pub
   /sensing/lidar/top/pointcloud_raw_ex:
     type: sensor_msgs/msg/PointCloud2
     sub: [traffic_light_occlusion_predictor/cloud]

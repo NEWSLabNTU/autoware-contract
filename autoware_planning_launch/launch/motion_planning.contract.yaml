@@ -169,7 +169,7 @@ topics:
   /localization/acceleration:
     type: geometry_msgs/msg/AccelWithCovarianceStamped
     sub: [motion_velocity_planner/accel]
-  # The map side gets its contract with #18, perception with #13.
+  # The perception side gets its contract with #13.
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [motion_velocity_planner/vector_map]

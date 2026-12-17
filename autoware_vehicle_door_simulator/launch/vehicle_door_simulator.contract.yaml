@@ -1,0 +1,40 @@
+# Contract: autoware_vehicle_door_simulator/launch/vehicle_door_simulator.launch.xml
+# Scope namespace: /. planning_simulator.launch.xml only (tier4_simulator_launch
+# simulator.launch.xml, when launch_dummy_doors is true).
+#
+# SIMULATOR-ONLY. Stands in for the vehicle's door interface: serves the door command and
+# layout services and publishes the latched door status on a 5 Hz timer [AWF-VEH-022].
+# Its consumers are the AD API's door adaptor (AD API contracts).
+# Node key: the launch file does not name the node (ROS name: vehicle_door_simulator_node).
+# Register: docs/requirements/vehicle.md (VEH, simulator-only entries).
+rlm: ">=0.3.48"
+
+nodes:
+  autoware_vehicle_door_simulator_node:
+    srv:
+      command: {}
+      layout: {}
+    pub:
+      status:
+        # [AWF-VEH-022] autoware_universe@0.53.2:simulator/autoware_vehicle_door_simulator/src/dummy_doors.cpp:L32-L33 "create_publisher<DoorStatusArray>(\"~/doors/status\", rclcpp::QoS(1).transient_local());"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    paths:
+      publish:
+        # [AWF-VEH-022] autoware_universe@0.53.2:simulator/autoware_vehicle_door_simulator/src/dummy_doors.cpp:L35-L36 "const auto period = rclcpp::Rate(5.0).period();"
+        trigger: { timer: { rate: 5Hz } }
+        output: [status]
+        # [GAP-VEH-011] implicit deadline = period
+        max_latency: { duration: 200ms, source: requirement }
+
+topics:
+  /vehicle/doors/status:
+    type: autoware_adapi_v1_msgs/msg/DoorStatusArray
+    pub: [autoware_vehicle_door_simulator_node/status]
+
+services:
+  /vehicle/doors/command:
+    type: autoware_adapi_v1_msgs/srv/SetDoorCommand
+    server: [autoware_vehicle_door_simulator_node/command]
+  /vehicle/doors/layout:
+    type: autoware_adapi_v1_msgs/srv/GetDoorLayout
+    server: [autoware_vehicle_door_simulator_node/layout]

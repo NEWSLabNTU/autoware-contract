@@ -1,0 +1,34 @@
+# Contract: autoware_map_launch/launch/map_hash_generator/map_hash_generator.launch.xml
+# Scope namespace: /map (component_map.launch.xml, when use_map_hash_generator is true).
+#
+# A Python node that hashes the map files once at start, latches the hashes and serves
+# the Lanelet2 XML, for applications outside Autoware [AWF-MAP-008]. Both names are
+# absolute (/api/...): their consumers belong to the AD API contracts, not to this one.
+# Register: docs/requirements/map.md (MAP).
+rlm: ">=0.3.48"
+
+nodes:
+  map_hash_generator:
+    # [REC-MAP-003] outside the driving function [AWF-MAP-008]
+    criticality: low
+    pub:
+      map_hash:
+        # [AWF-MAP-002] autoware_core@1.10.0:map/autoware_map_loader/script/map_hash_generator:L39 "qos_profile = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)" (rclpy default reliable)
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+    srv:
+      get_lanelet_xml: {}
+    paths:
+      export:
+        # [AWF-MAP-003] autoware_core@1.10.0:map/autoware_map_loader/script/map_hash_generator:L44 "self.pub.publish(msg)" (in __init__)
+        trigger: once
+        output: [map_hash]
+
+topics:
+  /api/autoware/get/map/info/hash:
+    type: tier4_external_api_msgs/msg/MapHash
+    pub: [map_hash_generator/map_hash]
+
+services:
+  /api/autoware/get/map/lanelet/xml:
+    type: tier4_external_api_msgs/srv/GetTextFile
+    server: [map_hash_generator/get_lanelet_xml]
