@@ -1,0 +1,80 @@
+# Contract: autoware_launch/launch/autoware.launch.xml (the root of the real-vehicle
+# tree; planning_simulator.launch.xml includes it, so it applies there too).
+#
+# End-to-end requirements of Autoware 2.1.0: from the sensor data the vehicle sees to
+# the command it is given. Routes are derived from the leaf contracts' node paths;
+# these chains state only the bounds. Register: docs/requirements/e2e.md (E2E).
+#
+# Autoware states no end-to-end requirement: its temporal metrics carry reference
+# values it says are not requirements [AWF-E2E-001], and its pipeline latency monitor
+# reports only above 1000 ms (AWF-SYS-030). Every bound below is ours (class 2). The
+# obstacle-to-command bound is not written as a number: it is derived from the
+# deployment's own obstacle stop margin and ODD speed (let: below, docs/odd.md), so a
+# faster vehicle or a smaller margin tightens it by its parameter files alone. The
+# segment bounds are fixed allocations of it at Autoware's sample configuration
+# (4.17 m/s, 5.0 m -> 599.5 ms; segments 250 + 290 + 50 = 590 ms).
+#
+# Chain ends: the concatenated cloud is the start, as in component_localization (the
+# driver -> concatenation hop belongs to the sensing contracts); the planning output in
+# 2.1.0 is /planning/trajectory (planning_validator's output; the tree has no
+# /planning/scenario_planning/trajectory).
+#
+# Judged only once the missing leaf contracts exist:
+#   lidar_to_objects            needs perception (#13)
+#   objects_to_trajectory       needs planning (#10)
+#   lidar_to_control_cmd        needs perception (#13) and planning (#10)
+#   trajectory_to_control_cmd   routable now through the control contracts; checked
+#                               against control.contract.yaml's 40 ms
+# Until then play_launch (0.44.0) finds no nominal route for the first two and skips
+# them without a diagnostic. At this scope (the whole tree) it also finds no nominal
+# route for the other two and reports a "reaction route" that is not on the chain
+# (chain-latency warnings, 1314 ms and 1339 ms): a tool issue, see the notes at the end
+# of docs/requirements/e2e.md.
+# Kinematic state -> control_cmd is control.contract.yaml's odometry_to_command
+# (GAP-CTL-017) and LiDAR -> kinematic state is component_localization's
+# lidar_to_kinematic_state (GAP-LOC-006); neither is repeated here.
+rlm: ">=0.3.46"
+
+# The operating domain, read from the nominal planner the deployment launches (the
+# same reads as tier4_system_launch/launch/system.contract.yaml).
+let:
+  # [AWF-SYS-037] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/common.param.yaml:L16 "max_vel: 4.17           # max velocity limit [m/s]"
+  odd_speed: $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner max_vel) m/s
+  # [AWF-SYS-038] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/obstacle_stop.param.yaml:L9 "stop_margin : 5.0 # longitudinal margin to obstacle [m]"
+  stop_margin: $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner obstacle_stop.stop_planning.stop_margin) m
+  # [GAP-E2E-001] the obstacle-to-command chain may spend half the obstacle stop margin
+  #   at the ODD speed; the other half is kept for the actuation delay (AWF-SYS-039:
+  #   200 ms = 0.83 m at 4.17 m/s), localization error and the brake's deviation from
+  #   the planned stop profile
+  obstacle_budget: $(let stop_margin) * 0.5 / $(let odd_speed)
+
+event_chains:
+  # [GAP-E2E-001] (stop_margin x 0.5) / odd_speed: 5.0 m x 0.5 / 4.17 m/s = 599.5 ms at
+  #   the sample ODD. The obstacle stop plans its stop point from what it sees; every
+  #   ms between the cloud and the command is driven at odd_speed out of the margin.
+  #   [REC-E2E-001] Autoware's own monitor (AWF-SYS-030, 1000 ms) does not see a
+  #   violation of this bound; lower latency_threshold_ms to it
+  lidar_to_control_cmd:
+    trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
+    output: [/control/command/control_cmd]
+    max_latency: $(let obstacle_budget)
+  # [GAP-E2E-002] detection within one 10 Hz LiDAR period (100 ms) + the tracker's
+  #   10 Hz publish cadence (100 ms, [AWF-E2E-003]) + tracking and prediction (50 ms)
+  #   = 250 ms; Autoware's perception response time is "N/A" ([AWF-E2E-002], AWOV-002)
+  lidar_to_objects:
+    trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
+    output: [/perception/object_recognition/objects]
+    max_latency: { duration: 250ms, source: requirement }
+  # [GAP-E2E-003] up to one 10 Hz planning cycle before the objects are read
+  #   (100 ms, [AWF-E2E-004]) + the planning pipeline down to the validator (190 ms)
+  #   = 290 ms; Autoware's planning response time is "N/A" ([AWF-E2E-002], AWOV-010)
+  objects_to_trajectory:
+    trigger: { input: [/perception/object_recognition/objects] }
+    output: [/planning/trajectory]
+    max_latency: { duration: 290ms, source: requirement }
+  # [GAP-E2E-004] the obstacle chain's share for control: control's own 40 ms
+  #   (GAP-CTL-017) + 10 ms for the planning -> control hop
+  trajectory_to_control_cmd:
+    trigger: { input: [/planning/trajectory] }
+    output: [/control/command/control_cmd]
+    max_latency: { duration: 50ms, source: requirement }
