@@ -29,6 +29,7 @@ listed at the end of each register file under docs/requirements/.
 | T19 | nano-ros | does not consume rlm v0.3.44 K34 (timer-path reaction cost) | PR pending |
 | T20 | rlm (rlx) | `rlx prove` ignores `--timeout-ms` and hangs on a non-linear worst-case claim (vehicle.stop_ftti "decreasing in nominal_decel, nominal_jerk"); the claim was dropped from the extension | fixed in rlm v0.3.46 (c0c59b1): each claim proved in a child process killed past its timeout, reported worst-case-unknown |
 | T21 | rlm | a safe state's `settle: { duration: <expression> }` is refused at parse ("required") although the format reference lets a braces `duration` read a value; blocked command_gate's derived settle (GAP-CTL-012) | fixed in rlm v0.3.46 (c0c59b1), play_launch d88ca5d8 |
+| T23 | rlm v0.3.48 | vocabulary change (nano-ros #6880): subscriber `max_age` retired for `max_latency` + `max_outage` (+ `availability`), `drop` retired, `lossless`/`depends_on` on topics. Our contracts have 29 `max_age`, 0 `drop`, no `links`, so every `max_age` migrates to `max_outage` with an unbudgeted-latency warning; each needs a real `max_latency` and `max_outage` from its register entry | waiting for the v0.3.48 tag, then `play_launch migrate` and review |
 | T22 | play_launch | one `--contracts` root only; a deployment that changes one file of this repo must carry a copy of the whole overlay (docs/deployment.md) | open, design question |
 
 ## Autoware

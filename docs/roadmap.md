@@ -1,7 +1,7 @@
 # Roadmap — Autoware 2.1.0 contracts
 
-Restart decided 2026-12-16. Targets: Autoware 2.1.0, rlm v0.3.45,
-play_launch main ≥ 4f6fa77d, nano-ros `origin/main` (RFC-0151 real-time compiler).
+Restart decided 2026-12-16. Targets: Autoware 2.1.0, rlm v0.3.46 (v0.3.48 migration pending, upstream.md T23),
+play_launch main ≥ d88ca5d8, nano-ros `origin/main` (RFC-0151 real-time compiler).
 
 ## Principles
 
