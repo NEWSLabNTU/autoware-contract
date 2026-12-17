@@ -1,5 +1,9 @@
 # Upstream Issues
 
+**Frozen 2026-12-17.** The open rows below moved to GitHub issues: T11–T13,
+T15–T19, T22, T23 are #28–#37 (C-upstream); A1–A8 are #38–#45 (C-finding).
+The rows stay as history; new items are filed as issues.
+
 Issues found while writing these contracts, in the tools (rlm, play_launch,
 nano-ros) and in Autoware itself. Autoware defects found per subsystem are also
 listed at the end of each register file under docs/requirements/.

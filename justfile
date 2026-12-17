@@ -16,6 +16,10 @@ vehicle := "vehicle_model:=sample_vehicle sensor_model:=sample_sensor_kit data_p
 lint:
     python3 scripts/lint_provenance.py
 
+# Install the git hooks (pre-push runs the lint)
+hooks:
+    git config core.hooksPath scripts/hooks
+
 # Check the real-vehicle tree (primary target)
 check: lint
     {{play_launch}} check --contracts . --target posix \

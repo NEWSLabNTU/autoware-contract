@@ -1,7 +1,7 @@
 # Roadmap — Autoware 2.1.0 contracts
 
-Restart decided 2026-12-16. Targets: Autoware 2.1.0, rlm v0.3.46 (v0.3.48 migration pending, upstream.md T23),
-play_launch main ≥ d88ca5d8, nano-ros `origin/main` (RFC-0151 real-time compiler).
+Progress is tracked on GitHub; this page keeps only the principles and the
+map from phases to tracking issues.
 
 ## Principles
 
@@ -11,25 +11,29 @@ play_launch main ≥ d88ca5d8, nano-ros `origin/main` (RFC-0151 real-time compil
 2. **Every value is tagged** AWF / GAP / REC ([provenance.md](provenance.md)).
 3. **Portable contract, per-target platform file.** Nothing Linux- or
    RTOS-specific in a `.contract.yaml`.
-4. **Fix upstream, don't work around.** A grammar gap or checker bug goes to
-   rlm / play_launch (pushed to main) or nano-ros (PR), and is logged in
-   [upstream.md](upstream.md).
+4. **No vehicle constant in a contract.** Speed and stop profile are read from
+   the deployment's parameters ([odd.md](odd.md)).
+5. **Fix upstream, don't work around.** A grammar gap or checker bug goes to
+   rlm / play_launch (pushed to main) or nano-ros (PR), tracked here as a
+   C-upstream issue.
 
 ## Phases
 
-| # | Phase | Scope | State |
-|---|---|---|---|
-| 0 | Scaffolding | branch, archive tag, provenance convention, lint, sources pin, toolchain | done |
-| 1 | Requirement extraction | AWF items with citations, GAP/REC candidates: control, system/MRM, vehicle, localization, system-level docs and discussions | done (raw, in review) |
-| 2 | Safety-critical slice | control, command gate, MRM + diagnostics + monitors, vehicle boundary, localization; hazards, capabilities, modes | in progress |
-| 3 | End-to-end | `autoware_launch/launch/autoware.contract.yaml`: event chains (planning→actuation, MRM reaction), E2E register | next |
-| 4 | Linux platform file | `autoware.system.posix.yaml`: priority assignment, RT band, isolated CPUs, realization of fault reactions; `play_launch check --explain` clean | |
-| 5 | Planning | autoware_planning_launch tree (rule-based default; diffusion planner variant guarded) | |
-| 6 | Perception + sensing | lidar pipeline, object recognition, traffic light, occupancy grid; sensor drivers as boundary | |
-| 7 | Map, AD API, remaining monitors | component_map, default_adapi, rviz adaptors, evaluators | |
-| 8 | planning_simulator | simulator-only scopes; same leaf contracts | |
-| 9 | Runtime validation | `play_launch launch --enforce-rules`, `measure` → `measured:` in the platform file; GAP numbers marked *proposed* confirmed or revised | |
-| 10 | RTOS slice | safety-island subset (gate filter, MRM handler/operators) as a nano-ros image: `<stem>.system.zephyr.yaml`, endpoint inventory, arrival curves, WCET join keys | |
+| Phase | Tracking issue | Milestone |
+|---|---|---|
+| Scaffolding, requirement extraction | done (a45077a) | |
+| Safety slice | #1 | 2.1.0: safety slice |
+| End-to-end chains | #4 | 2.1.0: full tree |
+| Planning | #10 | 2.1.0: full tree |
+| Perception and sensing | #13 | 2.1.0: full tree |
+| Map, AD API, remaining | #17 | 2.1.0: full tree |
+| planning_simulator | #20 | 2.1.0: full tree |
+| Linux platform file | #7 | 2.1.0: validated |
+| Run-time validation | #22 | 2.1.0: validated |
+| RTOS safety island | #26 | 2.1.0: RTOS island |
+
+Autoware findings: issues #38–#45 (C-finding). Upstream tool issues: #28–#37
+(C-upstream).
 
 ## Known Autoware changes after 2.1.0
 

@@ -1,0 +1,47 @@
+name: Autoware finding or requirement question
+description: Autoware itself misses a requirement, or a requirement here needs a decision.
+title: "finding: "
+labels: ["needs-triage"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Autoware defect or gap (C-finding)
+        - Requirement or design question (C-question)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - control / command gate (A-control)
+        - system / MRM / diagnostics (A-system)
+        - vehicle boundary (A-vehicle)
+        - localization (A-localization)
+        - planning (A-planning)
+        - perception (A-perception)
+        - sensing / sensor kit (A-sensing)
+        - map (A-map)
+        - AD API (A-api)
+        - end-to-end chains (A-e2e)
+        - platform file / scheduling (A-platform)
+        - lint, justfile, toolchain (A-tooling)
+        - docs (A-docs)
+        - not sure
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Source citation (repo@version:path:Lline "quote"), check output, or measurement.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed requirement or decision
+      description: What the contract should state, and its class (AWF, GAP or REC) with the reason.

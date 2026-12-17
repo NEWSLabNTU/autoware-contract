@@ -1,0 +1,62 @@
+name: Contract defect
+description: A contract, register entry or tool in this repo is wrong.
+title: "bug: "
+labels: ["needs-triage", "C-bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A maintainer adds area, priority and a milestone or tracking issue,
+        then removes needs-triage. Name the Autoware branch you checked.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - control / command gate (A-control)
+        - system / MRM / diagnostics (A-system)
+        - vehicle boundary (A-vehicle)
+        - localization (A-localization)
+        - planning (A-planning)
+        - perception (A-perception)
+        - sensing / sensor kit (A-sensing)
+        - map (A-map)
+        - AD API (A-api)
+        - end-to-end chains (A-e2e)
+        - platform file / scheduling (A-platform)
+        - lint, justfile, toolchain (A-tooling)
+        - docs (A-docs)
+        - not sure
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: File and key
+      description: e.g. autoware_control_launch/launch/command_gate.contract.yaml, nodes.vehicle_cmd_gate.paths.heartbeat_stop
+    validations:
+      required: true
+  - type: input
+    id: req
+    attributes:
+      label: Requirement ID
+      description: The AWF/GAP/REC tag concerned, if any.
+  - type: input
+    id: version
+    attributes:
+      label: Branch and commit
+      description: e.g. autoware-2.1.0 at 7e38a2d; play_launch --version
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Expected and actual
+      description: Paste the exact play_launch check or lint line.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
