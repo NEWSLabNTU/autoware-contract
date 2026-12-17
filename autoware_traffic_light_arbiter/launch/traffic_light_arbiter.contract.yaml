@@ -1,0 +1,58 @@
+# Contract: autoware_traffic_light_arbiter/launch/traffic_light_arbiter.launch.xml
+# Scope namespace: /perception/traffic_light_recognition.
+#
+# Arbitrates perception and external (V2I) traffic signals: each message of either input
+# triggers an arbitration published with that message's stamp; perception signals lagging
+# the newest external ones by more than perception_time_tolerance (1.0 s) are replaced by
+# an empty set, external ones are dropped beyond external_delay_tolerance (5.0 s); nothing
+# before the map [AWF-PER-017]. A standalone process [AWF-PER-003].
+# Nothing in the tree publishes the external input: it is a V2I interface left to the
+# deployment.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+nodes:
+  traffic_light_arbiter:
+    sub:
+      vector_map:
+        # [AWF-PER-017] autoware_universe@0.53.2:perception/autoware_traffic_light_arbiter/src/traffic_light_arbiter_node.cpp:L52 "\"~/sub/vector_map\", rclcpp::QoS(1).transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        sampled: true # [AWF-PER-017] the callback only stores the message; the path reads it when it runs
+      perception_traffic_signals:
+        # [AWF-PER-017] autoware_universe@0.53.2:perception/autoware_traffic_light_arbiter/src/traffic_light_arbiter_node.cpp:L56 "\"~/sub/perception_traffic_signals\", rclcpp::QoS(1),"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      external_traffic_signals:
+        # [AWF-PER-017] autoware_universe@0.53.2:perception/autoware_traffic_light_arbiter/src/traffic_light_arbiter_node.cpp:L60 "\"~/sub/external_traffic_signals\", rclcpp::QoS(1),"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    pub:
+      traffic_signals:
+        # [AWF-PER-017] autoware_universe@0.53.2:perception/autoware_traffic_light_arbiter/src/traffic_light_arbiter_node.cpp:L63 "pub_ = create_publisher<TrafficSignalArray>(\"~/pub/traffic_signals\", rclcpp::QoS(1));"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      arbitrate_perception:
+        trigger: { input: [perception_traffic_signals] }
+        output: [traffic_signals]
+        # [GAP-PER-010] arbitration share of the 200 ms bound
+        max_latency: { duration: 2ms, source: requirement }
+      arbitrate_external:
+        trigger: { input: [external_traffic_signals] }
+        output: [traffic_signals]
+        # [GAP-PER-010]
+        max_latency: { duration: 2ms, source: requirement }
+
+topics:
+  # The map loader has no contract yet (#18).
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [traffic_light_arbiter/vector_map]
+    external: pub
+  /perception/traffic_light_recognition/internal/traffic_signals:
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    sub: [traffic_light_arbiter/perception_traffic_signals]
+  /perception/traffic_light_recognition/external/traffic_signals:
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    sub: [traffic_light_arbiter/external_traffic_signals]
+    external: pub
+  /perception/traffic_light_recognition/judged/traffic_signals:
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    pub: [traffic_light_arbiter/traffic_signals]

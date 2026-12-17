@@ -1,0 +1,116 @@
+# Contract: autoware_multi_object_tracker/launch/multi_object_tracker.launch.xml
+# Scope namespace: /perception/object_recognition/tracking.
+#
+# The tracker, a standalone process [AWF-PER-003]. Enabled channels: detection01 =
+# centerpoint, detection03 = clustering (input_channels); ego_source: tf, so the odometry
+# subscription its launch file remaps is not created, and publish_merged_objects is off.
+# A measurement is buffered on arrival and the batch processed when the target channel
+# (the fresh channel with the largest mean latency) arrives [AWF-PER-008]; with
+# publish_on_timer the update publishes nothing: a 100 Hz check timer publishes once 0.85
+# publish periods have passed and a measurement was processed since, and in any case after
+# 1.05 periods, so it publishes at about 10 Hz with or without input [AWF-PER-009]. That is
+# the periodic (state buffer -> timer) pattern: the detection channels are sampled inputs
+# of the publish timer. The publication waits up to one publish period after the update
+# (85 ms gate + one 10 ms check), which the 10 ms sampling hop below understates; the
+# chain bound detections_to_tracked carries it.
+# With delay_compensation: full the tracks are predicted to, and stamped with, the publish
+# time [AWF-PER-009], so the objects' stamp hides the measurement age (Findings 3).
+# Tracks expire 1.0 s after their last update measured against the newest measurement
+# time, which stops when every detection stops [AWF-PER-010]:
+# [GAP-PER-007] tracks must expire on the publish clock, so no object is extrapolated
+#   more than 1.0 s past its last measurement (a code change; Findings 1).
+# "Tracker Timing Diagnostics" (10 Hz, forced at each publication) warns at 0.5 s and
+# errors after a further 1.0 s, is OK with no tracks, and reaches no graph unit
+# [AWF-PER-011]:
+# [REC-PER-001] set diagnostics_warn_extrapolation 0.4 s, diagnostics_error_extrapolation 0.0 s.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+args:
+  input/detection01/channel: {}
+  input/detection03/channel: {}
+
+nodes:
+  multi_object_tracker:
+    sub:
+      detection01:
+        # [AWF-PER-008] autoware_universe@0.53.2:perception/autoware_multi_object_tracker/src/multi_object_tracker_node.cpp:L260 "input_channel_topic, rclcpp::QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-PER-009] buffered on arrival, reflected in the output only at the next publication
+        sampled: true
+        # [GAP-PER-005] at each publication the newest measurement reflected is at most
+        #   400 ms old (150 sensing + 100 detection + 20 update + 100 publication + 5 transport)
+        max_age: { duration: 400ms, source: requirement }
+        # [GAP-PER-006] a silent or late channel is a diagnostic ERROR within one publish
+        #   period (the tracker's own 100 ms diagnostic period), also with no tracks
+        fault_reaction: { on: [omission, late], reaction: publish, within: 100ms }
+      detection03:
+        # [AWF-PER-008] autoware_universe@0.53.2:perception/autoware_multi_object_tracker/src/multi_object_tracker_node.cpp:L260 "input_channel_topic, rclcpp::QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-PER-009] buffered on arrival, reflected in the output only at the next publication
+        sampled: true
+        # [GAP-PER-005] same measurement-age bound as detection01
+        max_age: { duration: 400ms, source: requirement }
+        # [GAP-PER-006] same silence reaction as detection01
+        fault_reaction: { on: [omission, late], reaction: publish, within: 100ms }
+    pub:
+      objects:
+        # [AWF-PER-001] autoware_universe@0.53.2:perception/autoware_multi_object_tracker/src/multi_object_tracker_node.cpp:L277 "\"~/output/objects\", rclcpp::QoS{1});"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PER-008] 10 Hz to prediction and planning, at least 9 Hz
+        min_rate: 9Hz
+      pipeline_latency_ms: {}
+      meas_to_tracked_object_ms: {}
+      diagnostics: {}
+    paths:
+      publish:
+        # [AWF-PER-009] autoware_universe@0.53.2:perception/autoware_multi_object_tracker/src/multi_object_tracker_node.cpp:L296-L297 "constexpr double timer_multiplier = 10.0;" "rclcpp::Rate(params_.publish_rate * timer_multiplier).period();"; autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/object_recognition/tracking/multi_object_tracker/multi_object_tracker_node.param.yaml:L22 "publish_rate: 10.0"
+        trigger: { timer: { rate: $(param publish_rate) * 10 Hz } }
+        output: [objects, pipeline_latency_ms, meas_to_tracked_object_ms, diagnostics]
+        # [GAP-PER-004] the publish callback itself (prediction to now, export)
+        max_latency: { duration: 5ms, source: requirement }
+
+topics:
+  # The channels are launch arguments (topic keys do not take $(var)): the vehicle tree
+  # (object_recognition_lidar.launch.xml) feeds centerpoint and clustering; the planning
+  # simulator (perception_simulation.launch.xml) feeds the dummy perception's detections
+  # on detection01 and leaves detection03 disabled, so that endpoint is unwired there.
+  /perception/object_recognition/detection/centerpoint/objects:
+    if: $(var input/detection01/channel) == 'lidar_centerpoint'
+    type: autoware_perception_msgs/msg/DetectedObjects
+    sub: [multi_object_tracker/detection01]
+  /perception/object_recognition/detection/objects:
+    if: $(var input/detection01/channel) == 'detected_objects'
+    type: autoware_perception_msgs/msg/DetectedObjects
+    sub: [multi_object_tracker/detection01]
+  /perception/object_recognition/detection/clustering/objects:
+    if: $(var input/detection03/channel) == 'lidar_clustering'
+    type: autoware_perception_msgs/msg/DetectedObjects
+    sub: [multi_object_tracker/detection03]
+  /perception/object_recognition/tracking/objects:
+    type: autoware_perception_msgs/msg/TrackedObjects
+    pub: [multi_object_tracker/objects]
+  /perception/object_recognition/tracking/multi_object_tracker/debug/pipeline_latency_ms:
+    type: autoware_internal_debug_msgs/msg/Float64Stamped
+    pub: [multi_object_tracker/pipeline_latency_ms]
+  /perception/object_recognition/tracking/multi_object_tracker/debug/meas_to_tracked_object_ms:
+    type: autoware_internal_debug_msgs/msg/Float64Stamped
+    pub: [multi_object_tracker/meas_to_tracked_object_ms]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [multi_object_tracker/diagnostics]
+
+event_chains:
+  # [GAP-PER-004] the update (20 ms) + publication within 100 ms of it (85 ms gate + one
+  #   10 ms check + the 5 ms callback); one chain per channel
+  centerpoint_to_tracked:
+    if: $(var input/detection01/channel) == 'lidar_centerpoint'
+    trigger: { input: [/perception/object_recognition/detection/centerpoint/objects] }
+    output: [/perception/object_recognition/tracking/objects]
+    max_latency: { duration: 120ms, source: requirement }
+  # [GAP-PER-004]
+  clustering_to_tracked:
+    if: $(var input/detection03/channel) == 'lidar_clustering'
+    trigger: { input: [/perception/object_recognition/detection/clustering/objects] }
+    output: [/perception/object_recognition/tracking/objects]
+    max_latency: { duration: 120ms, source: requirement }

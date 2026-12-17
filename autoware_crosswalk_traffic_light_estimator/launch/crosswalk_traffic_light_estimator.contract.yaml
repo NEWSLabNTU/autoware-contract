@@ -1,0 +1,55 @@
+# Contract: autoware_crosswalk_traffic_light_estimator/launch/crosswalk_traffic_light_estimator.launch.xml
+# Scope namespace: /perception/traffic_light_recognition.
+#
+# The last stage: estimates crosswalk signals from the vehicle signals and publishes
+# /perception/traffic_light_recognition/traffic_signals once per arbitrated message,
+# nothing before the map; a detected colour is held 2.0 s after it is lost
+# [AWF-PER-018]. A standalone process [AWF-PER-003].
+# The output interface is depth 1, reliable, volatile [AWF-PER-001]; the signal monitor on
+# it (1.0 s) reaches no graph unit [AWF-PER-019]:
+# [GAP-PER-011] a 500 ms traffic-signal outage must be a graph fault (deployment overlay of
+#   perception.yaml and topics.yaml; Findings 4).
+# Consumers: the planners, the planning validator, map_based_prediction, the map visualizer.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+nodes:
+  crosswalk_traffic_light_estimator:
+    sub:
+      vector_map:
+        # [AWF-PER-018] autoware_universe@0.53.2:perception/autoware_crosswalk_traffic_light_estimator/src/node.cpp:L41 "\"~/input/vector_map\", rclcpp::QoS{1}.transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        sampled: true # [AWF-PER-018] the callback only stores the message; the path reads it when it runs
+      classified_traffic_signals:
+        # [AWF-PER-018] autoware_universe@0.53.2:perception/autoware_crosswalk_traffic_light_estimator/src/node.cpp:L44 "\"~/input/classified/traffic_signals\", rclcpp::QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    pub:
+      traffic_signals:
+        # [AWF-PER-001] autoware_universe@0.53.2:perception/autoware_crosswalk_traffic_light_estimator/src/node.cpp:L48 "this->create_publisher<TrafficSignalArray>(\"~/output/traffic_signals\", rclcpp::QoS{1});"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PER-009] 10 Hz documented; at least 8 Hz, the camera floor, while the cameras deliver
+        min_rate: 8Hz
+      processing_time_ms: {}
+    paths:
+      estimate:
+        trigger: { input: [classified_traffic_signals] }
+        output: [traffic_signals, processing_time_ms]
+        # [GAP-PER-010] estimator share of the 200 ms bound
+        max_latency: { duration: 3ms, source: requirement }
+
+topics:
+  # The map loader has no contract yet (#18).
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [crosswalk_traffic_light_estimator/vector_map]
+    external: pub
+  /perception/traffic_light_recognition/judged/traffic_signals:
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    sub: [crosswalk_traffic_light_estimator/classified_traffic_signals]
+  /perception/traffic_light_recognition/traffic_signals:
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    pub: [crosswalk_traffic_light_estimator/traffic_signals]
+  /perception/traffic_light_recognition/crosswalk_traffic_light_estimator/debug/processing_time_ms:
+    type: autoware_internal_debug_msgs/msg/Float64Stamped
+    pub: [crosswalk_traffic_light_estimator/processing_time_ms]
+    external: sub

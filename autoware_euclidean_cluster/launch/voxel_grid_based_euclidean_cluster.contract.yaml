@@ -1,0 +1,36 @@
+# Contract: autoware_euclidean_cluster/launch/voxel_grid_based_euclidean_cluster.launch.py
+# Scope namespace: /perception/object_recognition/detection/clustering.
+#
+# The rule-based detector of the clustering branch: voxel-grid euclidean clustering of the
+# map-filtered obstacle cloud, a composable node in /pointcloud_container [AWF-PER-003],
+# event-driven, keep-last 1 at its input; an empty cloud yields an empty result with the
+# input header [AWF-PER-007].
+# The package's voxel_grid_based_euclidean_cluster.launch.xml has the same stem and only
+# includes this .launch.py; it declares no node, so this file applies to it as an empty scope.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+nodes:
+  euclidean_cluster:
+    sub:
+      input:
+        # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_euclidean_cluster/src/voxel_grid_based_euclidean_cluster_node.cpp:L45 "\"input\", rclcpp::SensorDataQoS().keep_last(1),"
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+    pub:
+      output:
+        # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_euclidean_cluster/src/voxel_grid_based_euclidean_cluster_node.cpp:L49 "tier4_perception_msgs::msg::DetectedObjectsWithFeature, \"output\", rclcpp::QoS{1});"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      cluster:
+        trigger: { input: [input] }
+        output: [output]
+        # [GAP-PER-002] the cluster search dominates the clustering branch's 100 ms
+        max_latency: { duration: 30ms, source: requirement }
+
+topics:
+  /perception/object_recognition/detection/pointcloud_map_filtered/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [euclidean_cluster/input]
+  /perception/object_recognition/detection/clustering/objects_with_feature:
+    type: tier4_perception_msgs/msg/DetectedObjectsWithFeature
+    pub: [euclidean_cluster/output]

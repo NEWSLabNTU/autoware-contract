@@ -1,0 +1,51 @@
+# Contract: sample_sensor_kit_launch/launch/lidar.launch.xml
+# Scope namespace: /sensing (component_sensing.launch.xml includes the kit's
+# sensing.launch.xml); this file pushes /sensing/lidar.
+#
+# TEMPLATE. The sensor kit is deployment-provided (docs/deployment.md); this file
+# describes Autoware's sample kit and its leaves are Autoware's shared launch files:
+# per LiDAR a container (pointcloud_container.launch.xml), the Nebula driver
+# (nebula_velodyne.contract.yaml), its Velodyne monitor (velodyne_monitor.contract.yaml)
+# and the preprocessing chain (pointcloud_preprocessor_cpu, pointcloud_crop_boxes);
+# then one concatenation (pointcloud_concatenation_cpu). [AWF-SEN-008] top VLS-128
+# (250 m, multi-threaded container), left/right VLP-16 (5 m), rear VLP-16 (1.5 m),
+# 600 rpm. The rear LiDAR is launched and preprocessed but not concatenated
+# (autoware_launch@0.53.0:sensor_kit/sample_sensor_kit_launch/sample_sensor_kit_launch/launch/lidar.launch.xml:L108 "<push-ros-namespace namespace=\"rear\"/>"; Findings 1, #61).
+#
+# Time base: [AWF-SEN-019] Autoware starts every chain at the sensor's stamp, or the
+# receive time when the sensor gives none; [GAP-SEN-007] the kit stamps every cloud
+# with its first point, in Autoware's clock, within 5 ms. The sample driver uses the
+# host receive time from the system clock (AWF-SEN-009, Findings 2, #62).
+# Monitoring: [AWF-SEN-016] no sensing diagnostic reaches a mode; a LiDAR outage is
+# seen only through the 1.0 s obstacle-segmentation topic monitor. [GAP-SEN-010]
+# (stated on the concatenation's inputs) also needs a graph unit, a deployment change
+# to autoware_launch/config/system/diagnostics/perception.yaml, which no contract states.
+# [REC-SEN-002] shorten the kit's timeout_sec (0.2 s) to the LiDAR spread, about 50 ms.
+#
+# The chains below are the per-LiDAR share of [GAP-SEN-006] (the concatenated cloud
+# at most 150 ms old at its consumers), from the driver's publication.
+# Register: docs/requirements/sensing.md.
+rlm: ">=0.3.46"
+
+event_chains:
+  top_scan_to_cloud:
+    trigger: { input: [/sensing/lidar/top/pointcloud_raw_ex] }
+    output: [/sensing/lidar/concatenated/pointcloud]
+    # [GAP-SEN-006] the 150 ms cloud age less the 100 ms rotation already in the stamp
+    #   at the driver's publication: 30 ms chain (GAP-SEN-008) + 20 ms concatenation,
+    #   which overlaps the 16 ms offset wait (GAP-SEN-009)
+    max_latency: { duration: 50ms, source: requirement }
+  left_scan_to_cloud:
+    trigger: { input: [/sensing/lidar/left/pointcloud_raw_ex] }
+    output: [/sensing/lidar/concatenated/pointcloud]
+    # [GAP-SEN-006] the 150 ms cloud age less the 100 ms rotation already in the stamp
+    #   at the driver's publication: 30 ms chain (GAP-SEN-008) + 20 ms concatenation,
+    #   which overlaps the 16 ms offset wait (GAP-SEN-009)
+    max_latency: { duration: 50ms, source: requirement }
+  right_scan_to_cloud:
+    trigger: { input: [/sensing/lidar/right/pointcloud_raw_ex] }
+    output: [/sensing/lidar/concatenated/pointcloud]
+    # [GAP-SEN-006] the 150 ms cloud age less the 100 ms rotation already in the stamp
+    #   at the driver's publication: 30 ms chain (GAP-SEN-008) + 20 ms concatenation,
+    #   which overlaps the 16 ms offset wait (GAP-SEN-009)
+    max_latency: { duration: 50ms, source: requirement }

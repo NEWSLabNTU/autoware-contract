@@ -1,0 +1,34 @@
+# Contract: autoware_perception_online_evaluator/launch/perception_analytics_publisher.launch.xml
+# Scope namespace: / (use_perception_analytics_publisher:=true).
+#
+# Informational metrics on the predicted objects and two perception latencies (the topic
+# names are parameters, not remaps); on neither the object nor the traffic light path,
+# read by nothing in the tree, and bound by no requirement, so only its wiring is stated.
+# Node key: the launch file does not name the node, so the launch tree keys it by its
+# executable.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+nodes:
+  autoware_perception_analytics_publisher_node:
+    sub:
+      objects: {}
+      meas_to_tracked_latency: {}
+      prediction_latency: {}
+    pub:
+      perception_analytics: {}
+
+topics:
+  /perception/object_recognition/objects:
+    type: autoware_perception_msgs/msg/PredictedObjects
+    sub: [autoware_perception_analytics_publisher_node/objects]
+  /perception/object_recognition/tracking/multi_object_tracker/debug/meas_to_tracked_object_ms:
+    type: autoware_internal_debug_msgs/msg/Float64Stamped
+    sub: [autoware_perception_analytics_publisher_node/meas_to_tracked_latency]
+  /perception/object_recognition/prediction/map_based_prediction/debug/processing_time_ms:
+    type: autoware_internal_debug_msgs/msg/Float64Stamped
+    sub: [autoware_perception_analytics_publisher_node/prediction_latency]
+  /perception/perception_analytics_publisher/perception_analytics:
+    type: tier4_metric_msgs/msg/MetricArray
+    pub: [autoware_perception_analytics_publisher_node/perception_analytics]
+    external: sub

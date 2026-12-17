@@ -1,0 +1,88 @@
+# Contract: autoware_perception_launch/launch/object_recognition/detection/filter/pointcloud_map_filter.launch.xml
+# Scope namespace: /perception/object_recognition/detection.
+#
+# The clustering branch's map filter: voxel downsample of the obstacle cloud, then the
+# voxel-based compare-map filter that removes points close to the pointcloud map. Both are
+# composable nodes in /pointcloud_container [AWF-PER-003], Filter base (sensor-data QoS,
+# keep-last 5, header kept), event-driven on each cloud [AWF-PER-007].
+# The compare-map filter loads the map around the ego pose by itself (use_dynamic_map_loading):
+# a 100 ms timer requests the cells the kinematic state needs from the differential map
+# service, asynchronously; but its constructor waits for that service without a limit,
+# inside the shared container (Findings 7) [AWF-PER-007]. With dynamic loading it never
+# subscribes the static map topic its launch file remaps.
+# [REC-PER-002] keep-last 1 at both inputs (max_queue_size := 1).
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+nodes:
+  voxel_grid_downsample_filter:
+    sub:
+      input:
+        # [AWF-PER-007] Filter base, autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);", L77 "declare_parameter(\"max_queue_size\", 5)"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    pub:
+      output:
+        # [AWF-PER-007] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    paths:
+      filter:
+        trigger: { input: [input] }
+        output: [output]
+        # [GAP-PER-002] downsample share of the clustering branch's 100 ms
+        max_latency: { duration: 10ms, source: requirement }
+  voxel_based_compare_map_filter:
+    sub:
+      input:
+        # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_compare_map_segmentation/src/voxel_based_compare_map_filter/node.cpp:L37 ": Filter(\"VoxelBasedCompareMapFilter\", options)," (filter.cpp L181)
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      kinematic_state:
+        # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_compare_map_segmentation/lib/voxel_grid_map_loader.cpp:L386 "\"kinematic_state\", rclcpp::QoS{1}," (the callback stores the position for the map timer)
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        sampled: true # [AWF-PER-007] the callback only stores the message; the path reads it when it runs
+    pub:
+      output:
+        # [AWF-PER-007] Filter base output, autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      diagnostics: {}
+    cli:
+      # autoware_universe@0.53.2:perception/autoware_compare_map_segmentation/lib/voxel_grid_map_loader.cpp:L556 "map_update_client_->async_send_request(request, callback);"
+      map_loader_service: { call: async }
+    paths:
+      filter:
+        trigger: { input: [input] }
+        output: [output]
+        # [GAP-PER-002] compare-map share of the clustering branch's 100 ms
+        max_latency: { duration: 15ms, source: requirement }
+      map_update:
+        # [AWF-PER-007] autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/object_recognition/detection/pointcloud_filter/voxel_based_compare_map_filter.param.yaml:L19 "timer_interval_ms: 100"; autoware_universe@0.53.2:perception/autoware_compare_map_segmentation/lib/voxel_grid_map_loader.cpp:L403 "map_update_timer_ = rclcpp::create_timer("
+        trigger: { timer: { period: $(param timer_interval_ms) ms } }
+        output: [map_loader_service]
+      diagnose:
+        # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_compare_map_segmentation/src/voxel_based_compare_map_filter/node.cpp:L57 "diagnostic_updater_.setPeriod(0.1);"
+        trigger: { timer: { period: 100ms } }
+        output: [diagnostics]
+
+topics:
+  /perception/obstacle_segmentation/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [voxel_grid_downsample_filter/input]
+  /perception/obstacle_segmentation/pointcloud_map_filtered/downsampled/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [voxel_grid_downsample_filter/output]
+    sub: [voxel_based_compare_map_filter/input]
+  /perception/object_recognition/detection/pointcloud_map_filtered/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [voxel_based_compare_map_filter/output]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [voxel_based_compare_map_filter/kinematic_state]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [voxel_based_compare_map_filter/diagnostics]
+
+services:
+  # The map server has no contract yet (#18).
+  /map/get_differential_pointcloud_map:
+    type: autoware_map_msgs/srv/GetDifferentialPointCloudMap
+    client: [voxel_based_compare_map_filter/map_loader_service]
+    external: server

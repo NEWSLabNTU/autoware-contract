@@ -1,0 +1,114 @@
+# Contract: autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.launch.xml
+# Scope namespace: the including LiDAR's (/sensing/lidar/<l>); the sample kit
+# includes it once per LiDAR (top, left, right, rear).
+#
+# The per-LiDAR chain after the crop boxes (pointcloud_crop_boxes.contract.yaml):
+# distortion correction with the vehicle twist and the IMU, then the ring outlier
+# filter, which publishes pointcloud_before_sync in the sensor frame [AWF-SEN-011].
+# All stages share the LiDAR's container, intra-process [AWF-SEN-008]; each
+# reports a processing-time WARN above 10 ms that no unit reads [AWF-SEN-012].
+# The rear chain runs but nothing consumes its output: the sample kit's
+# concatenation lists right, top and left only (Findings 1, #61).
+# Distortion correction passes the cloud uncorrected with an OK diagnostic when no
+# twist has arrived (Findings 3, #63); [GAP-SEN-011] requires fresh motion data or
+# a fault, which Autoware 2.1.0 does not implement.
+# Topic names: the launch defaults, which every sample-kit LiDAR uses.
+# Register: docs/requirements/sensing.md.
+rlm: ">=0.3.46"
+
+nodes:
+  distortion_corrector_node:
+    sub:
+      pointcloud:
+        # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/distortion_corrector/distortion_corrector_node.cpp:L73 "\"~/input/pointcloud\", rclcpp::SensorDataQoS(),"
+        #   [REC-SEN-004] hard-coded SensorDataQoS (depth 5): depth 1 needs a code change
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      twist:
+        # [AWF-SEN-013] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/distortion_corrector/distortion_corrector_node.cpp:L68 "create_subscription(this, \"~/input/twist\", rclcpp::QoS(TWIST_QUEUE_SIZE));"
+        #   (TWIST_QUEUE_SIZE 100, L63)
+        qos: { reliability: reliable, durability: volatile, depth: 100 }
+        # [AWF-SEN-013] the queue is drained with the All policy once per cloud (L100 "twist_sub_->take_data();")
+        sampled: true
+        buffer: queue
+        # [GAP-SEN-011] Autoware's own 0.1 s association window (AWF-SEN-013): an older
+        #   twist corrects the scan with the wrong motion
+        max_age: { duration: 100ms, source: requirement }
+        # [GAP-SEN-011] a missing or stale twist must be a diagnostic ERROR, not a silent
+        #   pass-through of the uncorrected cloud; reported with the next cloud
+        fault_reaction: { on: [omission, late], reaction: motion_input_fault, within: 100ms }
+      imu:
+        # [AWF-SEN-013] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/distortion_corrector/distortion_corrector_node.cpp:L71 "create_subscription(this, \"~/input/imu\", rclcpp::QoS(TWIST_QUEUE_SIZE));"
+        qos: { reliability: reliable, durability: volatile, depth: 100 }
+        # [AWF-SEN-013] drained with the All policy once per cloud (L106 "imu_sub_->take_data();")
+        sampled: true
+        buffer: queue
+        # [GAP-SEN-011] same window as the twist (used while use_imu is true, the default)
+        max_age: { duration: 100ms, source: requirement }
+        # [GAP-SEN-011]
+        fault_reaction: { on: [omission, late], reaction: motion_input_fault, within: 100ms }
+    pub:
+      output_pointcloud:
+        # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/distortion_corrector/distortion_corrector_node.cpp:L57 "\"~/output/pointcloud\", rclcpp::SensorDataQoS(), pub_options);"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      diagnostics: {}
+    paths:
+      correct:
+        trigger: { input: [pointcloud] }
+        output: [output_pointcloud, diagnostics]
+        # [GAP-SEN-008] Autoware's own 10 ms WARN threshold, made a budget
+        #   [AWF-SEN-012] autoware_launch@0.53.0:autoware_universe_launch/autoware_sensing_launch/config/distortion_corrector_node.param.yaml:L7 "processing_time_threshold_sec: 0.01"
+        max_latency: { duration: 10ms, source: requirement }
+      motion_input_fault:
+        trigger: { input: [twist, imu] }
+        output: [diagnostics]
+        # [GAP-SEN-011] the ERROR goes out with the next cloud's diagnostic, one LiDAR period
+        max_latency: { duration: 100ms, source: derived }
+
+  ring_outlier_filter:
+    sub:
+      input:
+        # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);", L77 "declare_parameter(\"max_queue_size\", 5)"
+        #   [REC-SEN-004] depth 1 would drop a scan instead of queueing five stale ones
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    pub:
+      output:
+        # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      diagnostics: {}
+    paths:
+      filter:
+        trigger: { input: [input] }
+        output: [output, diagnostics]
+        # [GAP-SEN-008] Autoware's own 10 ms WARN threshold, made a budget
+        #   [AWF-SEN-012] autoware_launch@0.53.0:autoware_universe_launch/autoware_sensing_launch/config/ring_outlier_filter_node.param.yaml:L14 "processing_time_threshold_sec: 0.01"
+        max_latency: { duration: 10ms, source: requirement }
+
+event_chains:
+  raw_to_before_sync:
+    trigger: { input: [pointcloud_raw_ex] }
+    output: [pointcloud_before_sync]
+    # [GAP-SEN-008] 5 + 5 ms crop boxes + 10 ms distortion corrector + 10 ms ring
+    #   outlier filter, intra-process in one container
+    max_latency: { duration: 30ms, source: requirement }
+
+topics:
+  mirror_cropped/pointcloud_ex:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [distortion_corrector_node/pointcloud]
+  rectified/pointcloud_ex:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [distortion_corrector_node/output_pointcloud]
+    sub: [ring_outlier_filter/input]
+  pointcloud_before_sync:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [ring_outlier_filter/output]
+  # [AWF-SEN-013] autoware_launch@0.53.0:autoware_universe_launch/autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.launch.xml:L12 "<arg name=\"input/twist\" default=\"/sensing/vehicle_velocity_converter/twist_with_covariance\"/>"
+  /sensing/vehicle_velocity_converter/twist_with_covariance:
+    type: geometry_msgs/msg/TwistWithCovarianceStamped
+    sub: [distortion_corrector_node/twist]
+  /sensing/imu/imu_data:
+    type: sensor_msgs/msg/Imu
+    sub: [distortion_corrector_node/imu]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [distortion_corrector_node/diagnostics, ring_outlier_filter/diagnostics]

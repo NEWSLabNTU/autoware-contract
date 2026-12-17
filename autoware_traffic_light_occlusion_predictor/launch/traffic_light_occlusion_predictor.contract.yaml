@@ -1,0 +1,130 @@
+# Contract: autoware_traffic_light_occlusion_predictor/launch/traffic_light_occlusion_predictor.launch.xml
+# Scope namespace: /perception/traffic_light_recognition/<camera>/classification; included
+# once per camera, so the per-camera topics are declared once per camera under if:.
+#
+# Per traffic light type, joins the classifier result with the fine ROIs, the camera_info
+# and the top LiDAR's raw cloud (all sensor-data QoS), waiting at most max_wait_t (0.05 s)
+# for a cloud within max_image_cloud_delay (0.5 s) of the image and otherwise reporting no
+# occlusion; it publishes once both the car and the pedestrian results are in, with the
+# signal header [AWF-PER-015]. A standalone process [AWF-PER-003].
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+deviations:
+  # sync-budget is a cross-scope diagnostic keyed by the node's FQN, one per camera instance
+  - rule: sync-budget
+    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_car
+    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal: the top LiDAR delivers a cloud within the 0.5 s window every 100 ms, so the join completes without waiting; the 20 ms budget is the prediction's own"
+  - rule: sync-budget
+    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian
+    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal (see predict_car)"
+  - rule: sync-budget
+    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_car
+    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal (see camera6)"
+  - rule: sync-budget
+    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian
+    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal (see camera6)"
+  # sync-feasibility compares the wait with the input period; the 0.5 s stamp window
+  # (max_image_cloud_delay) that makes any recent cloud match has no key of its own
+  - rule: sync-feasibility
+    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_car
+    reason: "AWF-PER-015: the 50 ms is the wall-clock wait (max_wait_t); a cloud matches when its stamp is within max_image_cloud_delay (0.5 s) of the image, five LiDAR periods, so the window spans the 10 Hz cloud"
+  - rule: sync-feasibility
+    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian
+    reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see predict_car)"
+  - rule: sync-feasibility
+    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_car
+    reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see camera6)"
+  - rule: sync-feasibility
+    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian
+    reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see camera6)"
+
+args:
+  camera_namespace: {}
+
+nodes:
+  traffic_light_occlusion_predictor:
+    sub:
+      vector_map:
+        # [AWF-PER-015] autoware_universe@0.53.2:perception/autoware_traffic_light_occlusion_predictor/src/node.cpp:L53 "\"~/input/vector_map\", rclcpp::QoS{1}.transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        sampled: true # [AWF-PER-015] the callback only stores the message; the path reads it when it runs
+      car_traffic_signals:
+        # [AWF-PER-015] autoware_universe@0.53.2:perception/autoware_traffic_light_occlusion_predictor/src/node.cpp:L83 "const std::vector<rclcpp::QoS> qos(topics.size(), rclcpp::SensorDataQoS());"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      pedestrian_traffic_signals:
+        # [AWF-PER-015] autoware_universe@0.53.2:perception/autoware_traffic_light_occlusion_predictor/src/node.cpp:L93 "const std::vector<rclcpp::QoS> qos_ped(topics_ped.size(), rclcpp::SensorDataQoS());"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      rois:
+        # [AWF-PER-015] autoware_universe@0.53.2:perception/autoware_traffic_light_occlusion_predictor/src/node.cpp:L83 "const std::vector<rclcpp::QoS> qos(topics.size(), rclcpp::SensorDataQoS());"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      camera_info:
+        # [AWF-PER-015] autoware_universe@0.53.2:perception/autoware_traffic_light_occlusion_predictor/src/node.cpp:L83 "const std::vector<rclcpp::QoS> qos(topics.size(), rclcpp::SensorDataQoS());"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      cloud:
+        # [AWF-PER-015] autoware_universe@0.53.2:perception/autoware_traffic_light_occlusion_predictor/src/node.cpp:L83 "const std::vector<rclcpp::QoS> qos(topics.size(), rclcpp::SensorDataQoS());"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    pub:
+      traffic_signals:
+        # [AWF-PER-015] autoware_universe@0.53.2:perception/autoware_traffic_light_occlusion_predictor/src/node.cpp:L58 "create_publisher<tier4_perception_msgs::msg::TrafficLightArray>(\"~/output/traffic_signals\", 1);"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      predict_car:
+        trigger: { input: [car_traffic_signals, rois, camera_info, cloud] }
+        # [AWF-PER-015] autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_occlusion_predictor/traffic_light_occlusion_predictor.param.yaml:L23 "max_wait_t: 0.05" (then no occlusion is assumed)
+        sync: { policy: timeout_any, timeout: $(param max_wait_t) s }
+        output: [traffic_signals]
+        # [GAP-PER-010] occlusion share of the 200 ms bound; the 50 ms cloud wait is a fault case
+        max_latency: { duration: 20ms, source: requirement }
+      predict_pedestrian:
+        trigger: { input: [pedestrian_traffic_signals, rois, camera_info, cloud] }
+        # [AWF-PER-015] autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_occlusion_predictor/traffic_light_occlusion_predictor.param.yaml:L23 "max_wait_t: 0.05"
+        sync: { policy: timeout_any, timeout: $(param max_wait_t) s }
+        output: [traffic_signals]
+        # [GAP-PER-010] the publication follows whichever type completes the pair
+        max_latency: { duration: 20ms, source: requirement }
+
+topics:
+  # The map loader has no contract yet (#18).
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [traffic_light_occlusion_predictor/vector_map]
+    external: pub
+  /sensing/lidar/top/pointcloud_raw_ex:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [traffic_light_occlusion_predictor/cloud]
+  car/traffic_signals:
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    sub: [traffic_light_occlusion_predictor/car_traffic_signals]
+  pedestrian/traffic_signals:
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    sub: [traffic_light_occlusion_predictor/pedestrian_traffic_signals]
+  # Topic keys do not take $(var); one variant per camera instance, chosen by if:.
+  # No camera driver in the sample sensor kit (#65, #15).
+  /sensing/camera/camera6/camera_info:
+    if: $(var camera_namespace) == 'camera6'
+    type: sensor_msgs/msg/CameraInfo
+    sub: [traffic_light_occlusion_predictor/camera_info]
+    external: pub
+  /perception/traffic_light_recognition/camera6/detection/rois:
+    if: $(var camera_namespace) == 'camera6'
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    sub: [traffic_light_occlusion_predictor/rois]
+  /perception/traffic_light_recognition/camera6/classification/traffic_signals:
+    if: $(var camera_namespace) == 'camera6'
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    pub: [traffic_light_occlusion_predictor/traffic_signals]
+  # No camera driver in the sample sensor kit (#65, #15).
+  /sensing/camera/camera7/camera_info:
+    if: $(var camera_namespace) == 'camera7'
+    type: sensor_msgs/msg/CameraInfo
+    sub: [traffic_light_occlusion_predictor/camera_info]
+    external: pub
+  /perception/traffic_light_recognition/camera7/detection/rois:
+    if: $(var camera_namespace) == 'camera7'
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    sub: [traffic_light_occlusion_predictor/rois]
+  /perception/traffic_light_recognition/camera7/classification/traffic_signals:
+    if: $(var camera_namespace) == 'camera7'
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    pub: [traffic_light_occlusion_predictor/traffic_signals]

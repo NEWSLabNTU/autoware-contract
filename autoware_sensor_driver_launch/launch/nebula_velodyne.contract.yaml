@@ -1,0 +1,64 @@
+# Contract: autoware_sensor_driver_launch/launch/nebula_velodyne.launch.xml
+# Scope namespace: the including LiDAR's (/sensing/lidar/<l> in the sample kit:
+# top VLS-128, left/right/rear VLP-16; velodyne_VLS128/VLP16.launch.xml pass the model).
+#
+# TEMPLATE. The LiDAR driver belongs to the sensor kit (docs/deployment.md): this
+# contract describes the Nebula Velodyne wrapper the sample kit loads into its
+# per-LiDAR container, intra-process with the preprocessing chain [AWF-SEN-008].
+# What Autoware needs from any kit is stated on the consumers (the per-LiDAR
+# preprocessing here and, for the concatenated cloud, perception and localization).
+#
+# One cloud per rotation: the decoder publishes when a scan completes, so the
+# cloud's rate is the sensor's rotation (rotation_speed rpm / 60), clocked by the
+# sensor, not by a ROS timer; it is written as a timer because nothing in the
+# graph triggers it.
+# Stamp: the host receive time of the scan's first packet, from the system clock
+# [AWF-SEN-009]; the kit must put it in Autoware's time base within 5 ms
+# [GAP-SEN-007] (Findings 2, #62).
+# The 100 ms cloud watchdog only logs [AWF-SEN-010] (Findings 7, #67); the only
+# driver diagnostics are the HTTP hardware monitor's, and they are never registered
+# when the sensor does not answer the snapshot request at start-up
+# (nebula@v1.2.0:src/nebula_velodyne/nebula_velodyne/src/hw_monitor_wrapper.cpp:L32
+# "if (!str.has_value()) return;"), so an unreachable LiDAR publishes no diagnostic.
+# aw_points / aw_points_ex are created too but publish only with a subscriber;
+# none exists in the tree, so they are left out.
+# Register: docs/requirements/sensing.md.
+rlm: ">=0.3.46"
+
+nodes:
+  velodyne_ros_wrapper_node:
+    params:
+      rotation_speed: { type: integer }
+    pub:
+      velodyne_points:
+        # [AWF-SEN-009] nebula@v1.2.0:src/nebula_velodyne/nebula_velodyne/src/decoder_wrapper.cpp:L64-L66 "auto qos_profile = rmw_qos_profile_sensor_data;" "rclcpp::QoS(rclcpp::QoSInitialization(qos_profile.history, 10), qos_profile);"
+        qos: { reliability: best_effort, durability: volatile, depth: 10 }
+      velodyne_packets:
+        # [AWF-SEN-009] nebula@v1.2.0:src/nebula_velodyne/nebula_velodyne/src/decoder_wrapper.cpp:L61 "\"velodyne_packets\", rclcpp::SensorDataQoS());" (only with launch_hw)
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      diagnostics: {}
+    paths:
+      scan:
+        # [AWF-SEN-008] autoware_launch@0.53.0:autoware_universe_launch/autoware_sensor_driver_launch/launch/nebula_velodyne.launch.xml:L17 "<arg name=\"rotation_speed\" default=\"600\" description=\"rotational frequency\"/>"
+        #   (rpm: one scan per 60 s / rotation_speed, 100 ms at 600 rpm)
+        trigger: { timer: { period: 60 s / $(param rotation_speed) } }
+        output: [velodyne_points, velodyne_packets]
+      hw_diagnostics:
+        # [AWF-SEN-010] nebula@v1.2.0:src/nebula_velodyne/nebula_velodyne/src/hw_monitor_wrapper.cpp:L164 "diagnostics_updater_.setPeriod(1.0);"
+        #   (the hardware monitor; the cloud watchdog publishes nothing)
+        trigger: { timer: { period: 1s } }
+        output: [diagnostics]
+
+topics:
+  # [AWF-SEN-009] autoware_launch@0.53.0:autoware_universe_launch/autoware_sensor_driver_launch/launch/nebula_velodyne.launch.xml:L28 "<remap from=\"velodyne_points\" to=\"pointcloud_raw_ex\"/>"
+  pointcloud_raw_ex:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [velodyne_ros_wrapper_node/velodyne_points]
+  velodyne_packets:
+    type: velodyne_msgs/msg/VelodyneScan
+    pub: [velodyne_ros_wrapper_node/velodyne_packets]
+    # recorded for replay (a launch_hw:=false driver reads it); nothing in the tree subscribes
+    external: sub
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [velodyne_ros_wrapper_node/diagnostics]

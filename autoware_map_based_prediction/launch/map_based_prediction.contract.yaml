@@ -1,0 +1,66 @@
+# Contract: autoware_map_based_prediction/launch/map_based_prediction.launch.xml
+# Scope namespace: /perception/object_recognition/prediction.
+#
+# Map-based prediction, a standalone process [AWF-PER-003]: one prediction per
+# tracked-objects message, published as /perception/object_recognition/objects with the
+# input header (the tracker's publish time, AWF-PER-009) in frame map; traffic signals
+# are polled at each run; nothing is published, without a log, until the vector map has
+# arrived (Findings 8) [AWF-PER-012]. Processing above processing_time_tolerance (0.5 s) is
+# WARN, continuously for 1.0 s ERROR, five LiDAR periods.
+# [REC-PER-005] set processing_time_tolerance 0.05 s and the consecutive excess 0.3 s.
+# Consumers: the planners, the planning validator, AEB, the collision detector, the
+# evaluators and the analytics publisher.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+nodes:
+  map_based_prediction:
+    sub:
+      tracked_objects:
+        # [AWF-PER-012] autoware_universe@0.53.2:perception/autoware_map_based_prediction/src/map_based_prediction_node.cpp:L260 "\"~/input/objects\", 1,"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      vector_map:
+        # [AWF-PER-012] autoware_universe@0.53.2:perception/autoware_map_based_prediction/src/map_based_prediction_node.cpp:L266 "\"/vector_map\", rclcpp::QoS{1}.transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        sampled: true # [AWF-PER-012] the callback only stores the message; the path reads it when it runs
+      traffic_signals:
+        # [AWF-PER-012] autoware_universe@0.53.2:perception/autoware_map_based_prediction/lib/map_based_prediction_node/callbacks.cpp:L77 "node, \"/traffic_signals\", rclcpp::QoS{1});" (polling subscriber, taken at each run)
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        sampled: true # [AWF-PER-012] the callback only stores the message; the path reads it when it runs
+    pub:
+      objects:
+        # [AWF-PER-001] autoware_universe@0.53.2:perception/autoware_map_based_prediction/src/map_based_prediction_node.cpp:L215 "this->create_publisher<PredictedObjects>(\"~/output/objects\", rclcpp::QoS{1}));"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PER-008] 10 Hz to planning, at least 9 Hz
+        min_rate: 9Hz
+      processing_time_ms: {}
+      diagnostics: {}
+    paths:
+      predict:
+        trigger: { input: [tracked_objects] }
+        output: [objects, processing_time_ms, diagnostics]
+        # [GAP-PER-004] a fraction of the 100 ms period; Autoware warns only above 500 ms
+        #   (autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/object_recognition/prediction/map_based_prediction.param.yaml:L80 "processing_time_tolerance: 0.5 #[s]")
+        max_latency: { duration: 25ms, source: requirement }
+
+topics:
+  /perception/object_recognition/tracking/objects:
+    type: autoware_perception_msgs/msg/TrackedObjects
+    sub: [map_based_prediction/tracked_objects]
+  /perception/object_recognition/objects:
+    type: autoware_perception_msgs/msg/PredictedObjects
+    pub: [map_based_prediction/objects]
+  # The map loader has no contract yet (#18).
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [map_based_prediction/vector_map]
+    external: pub
+  /perception/traffic_light_recognition/traffic_signals:
+    type: autoware_perception_msgs/msg/TrafficLightGroupArray
+    sub: [map_based_prediction/traffic_signals]
+  /perception/object_recognition/prediction/map_based_prediction/debug/processing_time_ms:
+    type: autoware_internal_debug_msgs/msg/Float64Stamped
+    pub: [map_based_prediction/processing_time_ms]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [map_based_prediction/diagnostics]

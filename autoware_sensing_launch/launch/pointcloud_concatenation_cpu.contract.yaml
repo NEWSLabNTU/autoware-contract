@@ -1,0 +1,154 @@
+# Contract: autoware_sensing_launch/launch/pointcloud_concatenation_cpu.launch.xml
+# Scope namespace: /sensing/lidar (the sample kit's lidar.launch.xml).
+#
+# One concatenate_data node, loaded into /pointcloud_container (component_container_mt,
+# shared with perception and localization's filters [AWF-PER-003]), joins the
+# per-LiDAR pointcloud_before_sync clouds into /sensing/lidar/concatenated/pointcloud,
+# motion-compensated into base_link with the vehicle twist, stamped with the oldest
+# input's stamp [AWF-SEN-014]. A collector that misses a LiDAR at its timeout is
+# published without it and diagnosed ERROR; the diagnostic goes out only from the
+# publish path and no graph unit reads it [AWF-SEN-015] [AWF-SEN-016] (Findings 4, #64).
+#
+# The input set is the kit's input_topics parameter: the three below are the sample
+# kit's (right, top, left; the rear LiDAR is not listed, Findings 1, #61). A kit with
+# other LiDARs restates these endpoints and topics in its overlay copy.
+# [REC-SEN-002] the kit's 0.2 s timeout_sec makes every cloud of a degraded sensor set
+#   200 ms late; about 50 ms covers the sample kit's offsets, noise window and jitter.
+# Register: docs/requirements/sensing.md.
+rlm: ">=0.3.46"
+
+args:
+  use_concat_filter: { type: bool }
+
+deviations:
+  - rule: sync-budget
+    at: nodes./sensing/lidar/concatenate_data.paths.concatenate
+    reason: "GAP-SEN-009: the 20 ms bound runs from the input that completes the collector; the wait for the other LiDARs (16 ms offset, 36 ms stamp spread) is part of GAP-SEN-006, and the timeout applies only to an incomplete set. Kept visible because the sample kit's 0.2 s timeout_sec makes every degraded cloud 200 ms late (REC-SEN-002)."
+
+
+nodes:
+  concatenate_data:
+    if: $(var use_concat_filter)
+    params:
+      timeout_sec: { type: double }
+    sub:
+      right:
+        # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenate_and_time_sync_node.cpp:L61 "topic, rclcpp::SensorDataQoS().keep_last(params_.maximum_queue_size), callback);"
+        #   autoware_launch@0.53.0:sensor_kit/sample_sensor_kit_launch/sample_sensor_kit_launch/config/concatenate_and_time_sync_node.param.yaml:L14 "\"/sensing/lidar/right/pointcloud_before_sync\","
+        #   [REC-SEN-004] maximum_queue_size 1 would drop a late scan instead of queueing it
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+        # [GAP-SEN-006] its share of the 150 ms cloud age: 100 ms rotation (the stamp is the
+        #   scan's first point) + 30 ms per-LiDAR chain (GAP-SEN-008)
+        max_age: { duration: 130ms, source: requirement }
+        # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
+        #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
+        #   but links it nowhere (AWF-SEN-016), and not at all when every input stops
+        fault_reaction: { on: [omission, late], reaction: concatenate, within: 300ms }
+      top:
+        # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenate_and_time_sync_node.cpp:L61 "topic, rclcpp::SensorDataQoS().keep_last(params_.maximum_queue_size), callback);"
+        #   autoware_launch@0.53.0:sensor_kit/sample_sensor_kit_launch/sample_sensor_kit_launch/config/concatenate_and_time_sync_node.param.yaml:L15 "\"/sensing/lidar/top/pointcloud_before_sync\","
+        #   [REC-SEN-004] maximum_queue_size 1 would drop a late scan instead of queueing it
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+        # [GAP-SEN-006] its share of the 150 ms cloud age: 100 ms rotation (the stamp is the
+        #   scan's first point) + 30 ms per-LiDAR chain (GAP-SEN-008)
+        max_age: { duration: 130ms, source: requirement }
+        # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
+        #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
+        #   but links it nowhere (AWF-SEN-016), and not at all when every input stops
+        fault_reaction: { on: [omission, late], reaction: concatenate, within: 300ms }
+      left:
+        # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenate_and_time_sync_node.cpp:L61 "topic, rclcpp::SensorDataQoS().keep_last(params_.maximum_queue_size), callback);"
+        #   autoware_launch@0.53.0:sensor_kit/sample_sensor_kit_launch/sample_sensor_kit_launch/config/concatenate_and_time_sync_node.param.yaml:L16 "\"/sensing/lidar/left/pointcloud_before_sync\","
+        #   [REC-SEN-004] maximum_queue_size 1 would drop a late scan instead of queueing it
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+        # [GAP-SEN-006] its share of the 150 ms cloud age: 100 ms rotation (the stamp is the
+        #   scan's first point) + 30 ms per-LiDAR chain (GAP-SEN-008)
+        max_age: { duration: 130ms, source: requirement }
+        # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
+        #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
+        #   but links it nowhere (AWF-SEN-016), and not at all when every input stops
+        fault_reaction: { on: [omission, late], reaction: concatenate, within: 300ms }
+      twist:
+        # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/include/autoware/pointcloud_preprocessor/concatenate_data/concatenate_and_time_sync_node.ipp:L87 "\"~/input/twist\", rclcpp::QoS{100},"
+        qos: { reliability: reliable, durability: volatile, depth: 100 }
+        # [AWF-SEN-014] the callback queues the twist for the next concatenation's motion
+        #   compensation, which refuses a gap over 0.1 s:
+        #   autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/combine_cloud_handler_base.cpp:L143 "if (std::fabs(dt) > 0.1) {"
+        sampled: true
+        buffer: queue
+        # [GAP-SEN-011] the 0.1 s motion-compensation window, as for the distortion corrector
+        max_age: { duration: 100ms, source: requirement }
+    pub:
+      output:
+        # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenate_and_time_sync_node.cpp:L38 "\"output\", rclcpp::SensorDataQoS().keep_last(params_.maximum_queue_size));"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      output_info:
+        # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenate_and_time_sync_node.cpp:L41 "\"output_info\", rclcpp::SensorDataQoS().keep_last(params_.maximum_queue_size));"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      # publish_synchronized_pointcloud is true in the sample kit: each input is
+      # republished, transformed, as <input namespace>/pointcloud
+      synchronized_right:
+        # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenate_and_time_sync_node.cpp:L49 "new_topic, rclcpp::SensorDataQoS().keep_last(params_.maximum_queue_size));"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      synchronized_top:
+        # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenate_and_time_sync_node.cpp:L49 "new_topic, rclcpp::SensorDataQoS().keep_last(params_.maximum_queue_size));"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      synchronized_left:
+        # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenate_and_time_sync_node.cpp:L49 "new_topic, rclcpp::SensorDataQoS().keep_last(params_.maximum_queue_size));"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      diagnostics: {}
+    paths:
+      concatenate:
+        trigger: { input: [right, top, left] }
+        # [AWF-SEN-014] collect until every input is in or the collector's timer fires
+        #   (autoware_launch@0.53.0:sensor_kit/sample_sensor_kit_launch/sample_sensor_kit_launch/config/concatenate_and_time_sync_node.param.yaml:L21 "lidar_timestamp_offsets: [0.0, 0.015, 0.016]");
+        #   a cloud joins a collector when its offset-corrected stamp is within both noise
+        #   windows of the collector's: 16 ms largest offset + 2 x 10 ms = 36 ms spread
+        #   autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/matching_policy.cpp:L87 "time < reference_timestamp_max + topic_noise_window &&"
+        sync:
+          policy: timeout_any
+          max_interval: 36ms
+          timeout: $(param timeout_sec) s
+        output: [output, output_info, synchronized_right, synchronized_top, synchronized_left, diagnostics]
+        # [GAP-SEN-009] motion compensation, transform, merge and publish after the last input
+        max_latency: { duration: 20ms, source: requirement }
+
+topics:
+  /sensing/lidar/right/pointcloud_before_sync:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [concatenate_data/right]
+  /sensing/lidar/top/pointcloud_before_sync:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [concatenate_data/top]
+  /sensing/lidar/left/pointcloud_before_sync:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [concatenate_data/left]
+  /sensing/vehicle_velocity_converter/twist_with_covariance:
+    type: geometry_msgs/msg/TwistWithCovarianceStamped
+    sub: [concatenate_data/twist]
+  concatenated/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [concatenate_data/output]
+  concatenated/pointcloud_info:
+    type: autoware_sensing_msgs/msg/ConcatenatedPointCloudInfo
+    pub: [concatenate_data/output_info]
+    # no reader in the tree; perception has no contracts yet (#13)
+    external: sub
+  /sensing/lidar/right/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [concatenate_data/synchronized_right]
+    # no reader in the tree (visualization); perception has no contracts yet (#13)
+    external: sub
+  /sensing/lidar/top/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [concatenate_data/synchronized_top]
+    # no reader in the tree (visualization); perception has no contracts yet (#13)
+    external: sub
+  /sensing/lidar/left/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [concatenate_data/synchronized_left]
+    # no reader in the tree (visualization); perception has no contracts yet (#13)
+    external: sub
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [concatenate_data/diagnostics]

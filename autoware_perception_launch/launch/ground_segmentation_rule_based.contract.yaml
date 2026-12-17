@@ -1,0 +1,62 @@
+# Contract: autoware_perception_launch/launch/obstacle_segmentation/ground_segmentation_rule_based.launch.xml
+# Scope namespace: /perception/obstacle_segmentation.
+#
+# Rule-based obstacle segmentation, the 2.1.0 default (ground_segmentation_backend:=rule_based):
+# a range crop box and the scan ground filter, both composable nodes loaded into the shared
+# multi-threaded /pointcloud_container [AWF-PER-003], intra-process, event-driven on each
+# concatenated cloud. Both run on the pointcloud_preprocessor Filter base: sensor-data QoS
+# with keep-last max_queue_size (5), and the output keeps the input header, so
+# /perception/obstacle_segmentation/pointcloud carries the concatenated cloud's stamp
+# (the first point of the oldest scan) [AWF-PER-004].
+# [REC-PER-002] subscribe with keep-last 1: a 5-deep queue turns an overrun into up to
+#   500 ms of stale clouds that no output stamp reveals (max_queue_size := 1).
+# Consumers: the occupancy grid and the clustering branch (this subsystem), the planners,
+# the planning validator, AEB and the collision detector.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+nodes:
+  crop_box_filter:
+    sub:
+      input:
+        # [AWF-PER-004] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);", L77 "declare_parameter(\"max_queue_size\", 5)"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    pub:
+      output:
+        # [AWF-PER-004] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    paths:
+      filter:
+        trigger: { input: [input] }
+        output: [output]
+        # [GAP-PER-002] crop share of the clustering branch's 100 ms; Autoware only WARNs
+        #   above the same 10 ms (autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/obstacle_segmentation/ground_segmentation/crop_box_filter.param.yaml:L8 "processing_time_threshold_sec: 0.01")
+        max_latency: { duration: 10ms, source: requirement }
+  common_ground_filter:
+    sub:
+      input:
+        # [AWF-PER-004] autoware_universe@0.53.2:perception/autoware_ground_segmentation/src/scan_ground_filter/node.cpp:L40 ": autoware::pointcloud_preprocessor::AgnocastFilter(\"ScanGroundFilter\", options)" (Filter base, filter.cpp L181)
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    pub:
+      output:
+        # [AWF-PER-004] Filter base output, autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    paths:
+      filter:
+        trigger: { input: [input] }
+        output: [output]
+        # [GAP-PER-002] ground share of the 100 ms branch; with the crop it makes the 35 ms
+        #   obstacle-cloud bound of GAP-PER-003. The filter has no diagnostic.
+        max_latency: { duration: 25ms, source: requirement }
+
+topics:
+  /sensing/lidar/concatenated/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [crop_box_filter/input]
+  range_cropped/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [crop_box_filter/output]
+    sub: [common_ground_filter/input]
+  /perception/obstacle_segmentation/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [common_ground_filter/output]

@@ -1,0 +1,49 @@
+# Contract: autoware_lidar_centerpoint/launch/lidar_centerpoint.launch.xml
+# Scope namespace: /perception/object_recognition/detection/centerpoint.
+#
+# The DNN detector (lidar_detection_model:=centerpoint), a composable node in
+# /pointcloud_container [AWF-PER-003]. One inference per concatenated cloud; the objects
+# carry the cloud's header [AWF-PER-006]. Input through cuda_blackboard: with the default
+# cuda_pointcloud_preprocessing:=false no negotiated (…/pointcloud/cuda) publisher exists,
+# so the ROS fallback subscription below is the one that delivers.
+# A failed inference returns without output or diagnostic; the processing-time
+# diagnostic judges the last recorded time, so a stopped detector stays OK (Findings 5).
+# [REC-PER-003] diagnose at one period (100 ms) and report ERROR when no inference
+#   completed in 300 ms.
+# [REC-PER-002] cuda_blackboard's fixed SensorDataQoS (keep-last 5) should be keep-last 1.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+nodes:
+  lidar_centerpoint:
+    sub:
+      pointcloud:
+        # [AWF-PER-006] cuda_blackboard@0.5.0:src/cuda_blackboard_subscriber.cpp:L64 "topic_name, rclcpp::SensorDataQoS()," (keep-last 5); autoware_universe@0.53.2:perception/autoware_lidar_centerpoint/src/node.cpp:L215 "std::make_unique<cuda_blackboard::CudaBlackboardSubscriber<cuda_blackboard::CudaPointCloud2>>("
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    pub:
+      objects:
+        # [AWF-PER-006] autoware_universe@0.53.2:perception/autoware_lidar_centerpoint/src/node.cpp:L219 "\"~/output/objects\", rclcpp::QoS{1});"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      diagnostics: {}
+    paths:
+      detect:
+        trigger: { input: [pointcloud] }
+        output: [objects, diagnostics]
+        # [GAP-PER-002] one LiDAR period including the host-to-GPU copy: a longer inference
+        #   cannot keep up with 10 Hz and processes queued old clouds; Autoware alarms at 200 ms
+        max_latency: { duration: 100ms, source: requirement }
+      diagnose:
+        # [AWF-PER-006] autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/object_recognition/detection/lidar_model/centerpoint_common.param.yaml:L32 "validation_callback_interval_ms: 100.0"; autoware_universe@0.53.2:perception/autoware_lidar_centerpoint/src/node.cpp:L240 "diagnostic_processing_time_updater_.setPeriod(validation_callback_interval_ms / 1e3);"
+        trigger: { timer: { period: $(param diagnostics.validation_callback_interval_ms) ms } }
+        output: [diagnostics]
+
+topics:
+  /sensing/lidar/concatenated/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [lidar_centerpoint/pointcloud]
+  /perception/object_recognition/detection/centerpoint/objects:
+    type: autoware_perception_msgs/msg/DetectedObjects
+    pub: [lidar_centerpoint/objects]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [lidar_centerpoint/diagnostics]

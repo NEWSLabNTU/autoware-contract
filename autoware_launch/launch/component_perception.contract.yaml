@@ -1,0 +1,64 @@
+# Contract: autoware_launch/launch/components/component_perception.launch.xml
+# Scope: the perception component at its 2.1.0 defaults: LiDAR-only object recognition
+# (centerpoint, rule-based clustering in parallel, no object validator), rule-based
+# ground segmentation, the pointcloud-based occupancy grid. Its nodes are contracted
+# beside their own launch files; this file states the subsystem's end-to-end bounds.
+# Traffic light recognition is component_traffic_light.
+#
+# Object path: concatenated cloud -> (centerpoint) and (crop box -> ground filter -> voxel
+# downsample -> compare map -> euclidean cluster -> feature remover -> lanelet filter) ->
+# multi_object_tracker -> map_based_prediction -> /perception/object_recognition/objects.
+# Autoware documents 10 Hz rates and no response time for any perception output
+# [AWF-PER-002]; every bound below is ours.
+#
+# Processes [AWF-PER-003]: the five LiDAR stages (crop box, ground filter, grid, centerpoint,
+# map filter, euclidean cluster) are composable nodes of the one multi-threaded
+# /pointcloud_container, which also holds the sensing concatenation and localization's NDT
+# input filters; the object-list stages, the tracker and prediction are standalone.
+# [REC-PER-006] give NDT's input filters a container (or a reserved callback group and
+#   thread) of their own, so a perception overrun does not delay localization.
+#
+# Perception's route into the diagnostic graph is two topic-rate checks at 1.0 s (objects
+# and the obstacle cloud); no perception node's own diagnostic is linked [AWF-PER-019]
+# (Findings 4). The objects stream keeps 10 Hz with detection dead (Findings 2), so the
+# detection-channel and measurement-age reactions sit on the tracker (GAP-PER-005,
+# GAP-PER-006 in multi_object_tracker.contract.yaml).
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+event_chains:
+  # [GAP-PER-002] detection within one LiDAR period, on each branch: a slower branch
+  #   falls behind its 10 Hz input and the tracker, which updates on the slowest fresh
+  #   channel, waits for it
+  cloud_to_centerpoint_objects:
+    trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
+    output: [/perception/object_recognition/detection/centerpoint/objects]
+    max_latency: { duration: 100ms, source: requirement }
+  # [GAP-PER-002] crop 10 + ground 25 + downsample 10 + compare map 15 + cluster 30 +
+  #   feature remover 2 + lanelet filter 5 + two inter-process hops 3 = 100 ms
+  cloud_to_clustering_objects:
+    trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
+    output: [/perception/object_recognition/detection/clustering/objects]
+    max_latency: { duration: 100ms, source: requirement }
+  # [GAP-PER-001] detection 100 + tracker update 20 + publication wait and callback 100
+  #   + transports 5 = 225 ms
+  cloud_to_tracked:
+    trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
+    output: [/perception/object_recognition/tracking/objects]
+    max_latency: { duration: 225ms, source: requirement }
+  # [GAP-PER-001] the 250 ms of GAP-E2E-002: 225 + prediction 25 ms
+  cloud_to_objects:
+    trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
+    output: [/perception/object_recognition/objects]
+    max_latency: { duration: 250ms, source: requirement }
+  # [GAP-PER-003] crop 10 + ground 25 ms; the cloud keeps the scan's first-point stamp, so
+  #   with GAP-SEN-006 it is at most 185 ms old at publication
+  cloud_to_obstacle_pointcloud:
+    trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
+    output: [/perception/obstacle_segmentation/pointcloud]
+    max_latency: { duration: 35ms, source: requirement }
+  # [GAP-PER-003] obstacle cloud 35 + grid update 50 ms (Autoware's own tolerance)
+  cloud_to_occupancy_grid:
+    trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
+    output: [/perception/occupancy_grid_map/map]
+    max_latency: { duration: 85ms, source: requirement }

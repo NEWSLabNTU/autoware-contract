@@ -1,0 +1,51 @@
+# Contract: autoware_probabilistic_occupancy_grid_map/launch/pointcloud_based_occupancy_grid_map.launch.py
+# Scope namespace: /perception/occupancy_grid_map.
+#
+# The pointcloud-based occupancy grid (occupancy_grid_map_method default), a composable
+# node in /pointcloud_container [AWF-PER-003]. It keeps the last obstacle and the last raw
+# cloud and computes a grid only when their stamps are equal; the grid carries the raw
+# cloud's stamp; a missing map->base_link TF at that stamp skips the cycle with a WARN log.
+# Processing above processing_time_tolerance_ms (50 ms) is WARN, continuously above it
+# for 1000 ms ERROR [AWF-PER-005]. Nothing monitors the grid's output rate [AWF-PER-019].
+# [REC-PER-004] add a topic monitor on /perception/occupancy_grid_map/map (10 Hz nominal,
+#   0.3 s timeout) linked into /autoware/perception.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+nodes:
+  occupancy_grid_map_node:
+    sub:
+      obstacle_pointcloud:
+        # [AWF-PER-005] autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/pointcloud_based_occupancy_grid_map/pointcloud_based_occupancy_grid_map_node.cpp:L70 "\"~/input/obstacle_pointcloud\", rclcpp::SensorDataQoS{}.keep_last(1),"
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+      raw_pointcloud:
+        # [AWF-PER-005] autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/pointcloud_based_occupancy_grid_map/pointcloud_based_occupancy_grid_map_node.cpp:L73 "\"~/input/raw_pointcloud\", rclcpp::SensorDataQoS{}.keep_last(1),"
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+    pub:
+      occupancy_grid_map:
+        # [AWF-PER-001] autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/pointcloud_based_occupancy_grid_map/pointcloud_based_occupancy_grid_map_node.cpp:L76 "occupancy_grid_map_pub_ = create_publisher<OccupancyGrid>(\"~/output/occupancy_grid_map\", 1);"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      diagnostics: {}
+    paths:
+      update:
+        trigger: { input: [obstacle_pointcloud, raw_pointcloud] }
+        # [AWF-PER-005] autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/pointcloud_based_occupancy_grid_map/pointcloud_based_occupancy_grid_map_node.cpp:L160 "if (obstacle_pointcloud_.header.stamp == raw_pointcloud_.header.stamp) {" (last message of each, equal stamps)
+        sync: { policy: exact, max_interval: 0ms }
+        output: [occupancy_grid_map, diagnostics]
+        # [GAP-PER-003] Autoware's own 50 ms processing tolerance made a bound
+        #   (autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/occupancy_grid_map/pointcloud_based_occupancy_grid_map.param.yaml:L51 "processing_time_tolerance_ms: 50.0 # [ms]")
+        max_latency: { duration: 50ms, source: requirement }
+
+topics:
+  /perception/obstacle_segmentation/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [occupancy_grid_map_node/obstacle_pointcloud]
+  /sensing/lidar/concatenated/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [occupancy_grid_map_node/raw_pointcloud]
+  /perception/occupancy_grid_map/map:
+    type: nav_msgs/msg/OccupancyGrid
+    pub: [occupancy_grid_map_node/occupancy_grid_map]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [occupancy_grid_map_node/diagnostics]

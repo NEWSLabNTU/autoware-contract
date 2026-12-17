@@ -36,7 +36,7 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-008 — the sample kit's LiDAR set: four Velodynes at 600 rpm, one container each
 - **Class:** 1 (AWF)
-- **Applies to:** sample_sensor_kit_launch/launch/lidar.contract.yaml (planned, template) — header; nodes.*velodyne_ros_wrapper_node
+- **Applies to:** sample_sensor_kit_launch/launch/lidar.contract.yaml (template) — header; autoware_sensor_driver_launch/launch/nebula_velodyne.contract.yaml (template) — nodes.velodyne_ros_wrapper_node.paths.scan.trigger; autoware_sensing_launch/launch/pointcloud_crop_boxes.contract.yaml, pointcloud_preprocessor_cpu.contract.yaml — header
 - **Statement:** The sample kit runs a VLS-128 on top (max range 250 m) and VLP-16s left, right (max range 5.0 m) and rear (max range 1.5 m). Each LiDAR has its own component container (the top one multi-threaded, the others single-threaded) holding its driver and its preprocessing chain, connected intra-process. The drivers spin at the launch default `rotation_speed` 600 rpm, one full scan per 100 ms (10 Hz). The documented pipeline per LiDAR is driver, self crop box, mirror crop box, distortion corrector, ring outlier filter, then one concatenation of all LiDARs.
 - **Citation:**
   - autoware_launch@0.53.0:sensor_kit/sample_sensor_kit_launch/sample_sensor_kit_launch/launch/lidar.launch.xml:L20 "<arg name=\"use_multithread\" value=\"true\"/>", L23 "velodyne_VLS128.launch.xml", L27 "<arg name=\"max_range\" value=\"250.0\"/>", L50 "<arg name=\"use_multithread\" value=\"false\"/>", L57 "<arg name=\"max_range\" value=\"5.0\"/>", L121 "<arg name=\"max_range\" value=\"1.5\"/>"
@@ -46,7 +46,7 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-009 — Velodyne driver output: sensor-data QoS depth 10, stamped with the host receive time
 - **Class:** 1 (AWF)
-- **Applies to:** sample_sensor_kit_launch/launch/lidar.contract.yaml (planned, template) — nodes.*velodyne_ros_wrapper_node.pub.pointcloud_raw_ex.qos; input to GAP-SEN-007
+- **Applies to:** autoware_sensor_driver_launch/launch/nebula_velodyne.contract.yaml (template) — nodes.velodyne_ros_wrapper_node.pub.{velodyne_points,velodyne_packets}.qos, topics.pointcloud_raw_ex; input to GAP-SEN-007
 - **Statement:** The Nebula Velodyne wrapper publishes the cloud (remapped to `pointcloud_raw_ex`) best effort, volatile, keep-last 10, only while it has a subscriber. Its header.stamp is the time of the first packet of the scan, taken on the host from `std::chrono::high_resolution_clock` when the packet is received: the host system clock at receipt, not a sensor (PTP/GPS) time and not the ROS clock. Autoware's documentation expects the header to carry the time of the earliest point, and a full cycle to take 100 ms or less.
 - **Citation:**
   - nebula@v1.2.0:src/nebula_velodyne/nebula_velodyne/src/decoder_wrapper.cpp:L64 "auto qos_profile = rmw_qos_profile_sensor_data;", L66 "rclcpp::QoS(rclcpp::QoSInitialization(qos_profile.history, 10), qos_profile);", L203 "nebula_points_pub_->get_subscription_count() > 0 ||", L207-L208 "rclcpp::Time(seconds_to_chrono_nano_seconds(std::get<1>(pointcloud_ts)).count());"
@@ -58,14 +58,14 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-010 — the driver's 100 ms cloud watchdog only logs
 - **Class:** 1 (AWF)
-- **Applies to:** sample_sensor_kit_launch/launch/lidar.contract.yaml (planned, template) — header (input to GAP-SEN-010)
+- **Applies to:** autoware_sensor_driver_launch/launch/nebula_velodyne.contract.yaml (template) — header; nodes.velodyne_ros_wrapper_node.paths.hw_diagnostics (input to GAP-SEN-010)
 - **Statement:** The Velodyne wrapper arms a 100 ms watchdog fed by every decoded cloud; a miss produces a WARN log throttled to 5 s, no diagnostic.
 - **Citation:** nebula@v1.2.0:src/nebula_velodyne/nebula_velodyne/src/decoder_wrapper.cpp:L78 "std::make_shared<WatchdogTimer>(*parent_node, 100'000us, [this, parent_node](bool ok) {", L81 "logger_, *parent_node->get_clock(), 5000, \"Missed pointcloud output deadline\");"
 - **Status:** adopted
 
 ### AWF-SEN-011 — per-LiDAR preprocessing QoS and stamps
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml, autoware_sensing_launch/launch/pointcloud_crop_boxes.contract.yaml (planned) — nodes.*.{sub,pub}.qos
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml, autoware_sensing_launch/launch/pointcloud_crop_boxes.contract.yaml — header; nodes.*.{sub,pub}.qos
 - **Statement:** The crop box and ring outlier filters use the pointcloud_preprocessor Filter base: input and output SensorDataQoS with keep-last `max_queue_size` (default 5; the sample kit does not set it), output header.stamp copied from the input (AWF-LOC-032 cites the QoS lines). The distortion corrector subscribes and publishes SensorDataQoS (keep-last 5). The ring outlier filter publishes `pointcloud_before_sync` in the sensor frame.
 - **Citation:**
   - autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L77 "max_queue_size_ = static_cast<std::size_t>(this->declare_parameter(\"max_queue_size\", 5));", L228 "output->header.stamp = input->header.stamp;"
@@ -76,7 +76,7 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-012 — per-stage processing-time threshold 10 ms, a WARN only
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml, pointcloud_crop_boxes.contract.yaml (planned) — header; input to GAP-SEN-008
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml, pointcloud_crop_boxes.contract.yaml — header; nodes.*.paths.*.max_latency (input to GAP-SEN-008)
 - **Statement:** Each crop box, the distortion corrector and the ring outlier filter compare their callback's processing time with `processing_time_threshold_sec` = 0.01 s and set their diagnostic to WARN above it. They also compute the pipeline latency (now − header.stamp) and report it as a value without judging it.
 - **Citation:**
   - autoware_launch@0.53.0:autoware_universe_launch/autoware_sensing_launch/launch/pointcloud_crop_boxes.launch.xml:L23 "<param name=\"processing_time_threshold_sec\" value=\"0.01\"/>"
@@ -87,7 +87,7 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-013 — distortion correction needs twist and IMU within 100 ms of each point
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml (planned) — nodes.distortion_corrector_node.sub.{twist,imu}; input to GAP-SEN-011
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml — nodes.distortion_corrector_node.sub.{twist,imu}.{qos,sampled}, topics./sensing/vehicle_velocity_converter/twist_with_covariance; input to GAP-SEN-011
 - **Statement:** Twist (`/sensing/vehicle_velocity_converter/twist_with_covariance`) and IMU (`/sensing/imu/imu_data`) are polled once per cloud with the All policy from depth-100 queues and kept for 1 s. A point whose nearest twist or IMU sample is more than 0.1 s away counts as a mismatch and is corrected with the nearest sample anyway; a mismatch fraction above `timestamp_mismatch_fraction_threshold` = 0.01 sets the diagnostic to ERROR. With an empty twist queue the cloud is published uncorrected after a WARN log throttled to 10 s, and the diagnostic stays OK (Findings 3).
 - **Citation:**
   - autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/distortion_corrector/distortion_corrector_node.cpp:L63 "const uint16_t TWIST_QUEUE_SIZE = 100;", L67 "geometry_msgs::msg::TwistWithCovarianceStamped, autoware_utils::polling_policy::All>::", L100 "twist_sub_->take_data();"
@@ -98,7 +98,7 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-014 — concatenation: inputs, QoS, matching window, 0.2 s collector timeout, output stamp
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml (planned) — nodes.concatenate_data.{sub,pub,paths.concatenate}
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml — header; nodes.concatenate_data.{sub.*.qos, sub.twist.sampled, pub.*.qos, paths.concatenate.sync}
 - **Statement:** concatenate_data subscribes the `pointcloud_before_sync` of right, top and left (not rear, Findings 1) and the twist (QoS{100}); the clouds in and the concatenated cloud out are SensorDataQoS keep-last `maximum_queue_size` = 5. With the advanced matching strategy a cloud joins the collector whose reference time (its stamp minus its LiDAR's offset, 0.0 / 0.015 / 0.016 s) lies within the noise window (0.01 s). The first cloud of a collector starts a timer of `timeout_sec` = 0.2 s; the collector concatenates when all inputs are in or when the timer fires. The output is motion-compensated into `base_link` with the twist, refusing twist gaps over 0.1 s, and carries the stamp of the oldest input cloud.
 - **Citation:**
   - autoware_launch@0.53.0:sensor_kit/sample_sensor_kit_launch/sample_sensor_kit_launch/config/concatenate_and_time_sync_node.param.yaml:L5 "maximum_queue_size: 5", L6 "timeout_sec: 0.2", L14 "\"/sensing/lidar/right/pointcloud_before_sync\",", L15 "\"/sensing/lidar/top/pointcloud_before_sync\",", L16 "\"/sensing/lidar/left/pointcloud_before_sync\",", L18 "output_frame: base_link", L20 "type: advanced", L21 "lidar_timestamp_offsets: [0.0, 0.015, 0.016]", L22 "lidar_timestamp_noise_window: [0.01, 0.01, 0.01]"
@@ -112,7 +112,7 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-015 — concatenation on a missing or late LiDAR: publish without it, diagnose ERROR
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml (planned) — nodes.concatenate_data.paths.concatenate (behaviour); input to GAP-SEN-010
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml — header (behaviour); input to GAP-SEN-010
 - **Statement:** When the timer fires with a LiDAR missing, the cloud is published without it and the node's diagnostic is ERROR ("published but misses some topics"). A concatenated cloud older than the last published one is dropped (ERROR). The diagnostic is published only from the publish path, so if every input stops the node publishes neither a cloud nor a diagnostic. The diagnostic carries the node's fully qualified name; no diagnostic-graph unit reads it (AWF-SEN-016).
 - **Citation:**
   - autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenation_diagnostics.cpp:L125-L127 "} else if (topic_miss) {" "level = diagnostic_msgs::msg::DiagnosticStatus::ERROR;" "Concatenated pointcloud is published but misses some topics"
@@ -121,7 +121,7 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-016 — no sensing diagnostic reaches a mode; a LiDAR outage is seen only through obstacle segmentation at 1.0 s
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_launch/launch/component_sensing.contract.yaml (planned) — header; input to GAP-SEN-010
+- **Applies to:** sample_sensor_kit_launch/launch/lidar.contract.yaml (template), autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml, autoware_velodyne_monitor/launch/velodyne_monitor.contract.yaml — header; input to GAP-SEN-010
 - **Statement:** The graph file has no sensing unit. /autoware/perception links only two topic-rate checks, on `/perception/object_recognition/objects` and `/perception/obstacle_segmentation/pointcloud`; the latter (best effort, warn 5 Hz, error 1 Hz, timeout 1.0 s) is the only route by which a LiDAR outage removes the autonomous mode. The concatenation, distortion-corrector, crop-box, ring-outlier and Velodyne-monitor diagnostics are not linked.
 - **Citation:**
   - autoware_launch@0.53.0:autoware_launch/config/system/diagnostics/autoware-main.yaml:L1-L8 "files:" (control, localization, map, perception, planning, system, vehicle; no sensing)
@@ -145,7 +145,7 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-018 — Velodyne monitor: HTTP health checks, 5 s timeout, VLP-16 thresholds
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_velodyne_monitor/launch/velodyne_monitor.contract.yaml (planned) — nodes.velodyne_monitor
+- **Applies to:** autoware_velodyne_monitor/launch/velodyne_monitor.contract.yaml — header; nodes.velodyne_monitor.paths.check.trigger
 - **Statement:** One monitor per LiDAR polls the sensor's HTTP interface from its diagnostic updater (connection, temperature, motor rpm) with a 5.0 s request timeout; rpm below 0.70 of the set value is ERROR. The launch default loads the VLP-16 parameter file for every model, the VLS-128 included (Findings 6). The node is respawned after 5 s.
 - **Citation:**
   - autoware_universe@0.53.2:system/autoware_velodyne_monitor/launch/velodyne_monitor.launch.xml:L2 "config/VLP-16.param.yaml", L5 "respawn=\"true\" respawn_delay=\"5.0\""
@@ -156,7 +156,7 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-019 — Autoware's time model: the sensor's stamp, or the receive time when the sensor gives none
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_launch/launch/component_sensing.contract.yaml (planned) — header; input to GAP-SEN-006, GAP-SEN-007
+- **Applies to:** sample_sensor_kit_launch/launch/lidar.contract.yaml (template) — header; input to GAP-SEN-006, GAP-SEN-007
 - **Statement:** The temporal metrics start every chain at the sensor's timestamp (CPA #0) and fall back to the time Autoware receives the data when the sensor gives none (CPA #1).
 - **Citation:** autoware-documentation@e4a457b:docs/tutorials/others/defining-temporal-performance-metrics.md:L100 "If the sensors are not configured to output the timestamp, the time when Autoware receives the pointcloud is used instead."
 - **Status:** adopted
@@ -174,7 +174,7 @@ and `camera_info` are boundary inputs.
 
 ### GAP-SEN-006 — the concatenated cloud reaches its consumers within 150 ms of its stamp
 - **Class:** 2 (missing from AWF)
-- **Applies to:** the consumers of GAP-SEN-005 — sub.*.max_age = 150 ms (age of header.stamp at arrival); autoware_launch/launch/component_sensing.contract.yaml (planned) — event_chains.lidar_scan_to_cloud.max_latency
+- **Applies to:** the consumers of GAP-SEN-005 — sub.*.max_age = 150 ms (age of header.stamp at arrival); sample_sensor_kit_launch/launch/lidar.contract.yaml (template) — event_chains.{top,left,right}_scan_to_cloud.max_latency = 50 ms (the share after the 100 ms rotation); autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml — nodes.concatenate_data.sub.{right,top,left}.max_age = 130 ms
 - **Statement:** At arrival at each consumer, now − header.stamp of the concatenated cloud is at most 150 ms (header.stamp = the first point of the oldest scan, AWF-SEN-014).
 - **Reason:** The stamp is the scan's first point (AWF-SEN-009), so a cloud is already one rotation (100 ms, AWF-SEN-008) old when its driver publishes it. Arithmetic: 100 ms rotation + 30 ms per-LiDAR chain (GAP-SEN-008) + 16 ms largest LiDAR offset (AWF-SEN-014) + 4 ms concatenation and hop = 150 ms. This segment lies before the start of the end-to-end chain of GAP-E2E-001, which begins at the concatenated cloud; the obstacle is seen at the stamp, so these 150 ms are driven toward it as well and are charged nowhere today (raised against the e2e register). It is also the floor of every planner input age derived from the cloud (obstacle pointcloud, occupancy grid, GAP-PLN-005).
 - **Inputs:** AWF-SEN-008, AWF-SEN-009, AWF-SEN-014, AWF-SEN-019, GAP-SEN-008, GAP-E2E-001, GAP-PLN-005
@@ -183,7 +183,7 @@ and `camera_info` are boundary inputs.
 
 ### GAP-SEN-007 — LiDAR and camera stamps: first point / exposure time, in the Autoware time base, within 5 ms
 - **Class:** 2 (missing from AWF)
-- **Applies to:** sample_sensor_kit_launch/launch/lidar.contract.yaml (planned, template) — topics.*/pointcloud_raw_ex; the consumers of GAP-SEN-005 and GAP-SEN-012 — header (time-base requirement)
+- **Applies to:** sample_sensor_kit_launch/launch/lidar.contract.yaml (template), autoware_sensor_driver_launch/launch/nebula_velodyne.contract.yaml (template) — header; the consumers of GAP-SEN-005 and GAP-SEN-012 — header (time-base requirement)
 - **Statement:** Every LiDAR cloud is stamped with the time of its first point and every camera image and camera_info with its exposure time, in the clock the rest of Autoware runs on, with an error of at most 5 ms.
 - **Reason:** Autoware relies on these stamps without checking them (AWF-SEN-019): distortion correction pairs points with twist and IMU within 0.1 s (AWF-SEN-013), concatenation matches clouds within a 10 ms noise window (AWF-SEN-014), and the tracker, the occupancy grid and the traffic light detector look up TF at the stamp. A stamp error beyond the noise window splits one scan set into two collectors, each published incomplete after the 0.2 s timeout. 5 ms is half the window and the vehicle-status skew of GAP-VEH-005. The sample driver stamps with the host system clock at packet receipt (AWF-SEN-009): it is in the time base only on a synchronised host, carries the network delay, and ignores simulated time.
 - **Inputs:** AWF-SEN-009, AWF-SEN-013, AWF-SEN-014, AWF-SEN-019, GAP-VEH-005, GAP-LOC-009
@@ -192,7 +192,7 @@ and `camera_info` are boundary inputs.
 
 ### GAP-SEN-008 — per-LiDAR preprocessing within 30 ms
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml (planned) — event_chains.raw_to_before_sync.max_latency; nodes.{crop_box_filter_self,crop_box_filter_mirror}.paths.*.max_latency = 5 ms, nodes.{distortion_corrector_node,ring_outlier_filter}.paths.*.max_latency = 10 ms
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml — event_chains.raw_to_before_sync.max_latency, nodes.{distortion_corrector_node.paths.correct,ring_outlier_filter.paths.filter}.max_latency = 10 ms; autoware_sensing_launch/launch/pointcloud_crop_boxes.contract.yaml — nodes.{crop_box_filter_self,crop_box_filter_mirror}.paths.filter.max_latency = 5 ms
 - **Statement:** From the driver's publication of `pointcloud_raw_ex` to `pointcloud_before_sync`: at most 30 ms; each crop box at most 5 ms, the distortion corrector and the ring outlier filter at most 10 ms each.
 - **Reason:** Autoware sets 10 ms per stage, as a WARN only (AWF-SEN-012); four stages at 10 ms are 40 ms. The crop boxes are single linear passes, budgeted at half of Autoware's threshold, which gives 30 ms. The chain runs intra-process in one container per LiDAR (AWF-SEN-008), so a stage over its budget delays every later stage of that LiDAR and, through the concatenation's wait, the whole cloud (GAP-SEN-006).
 - **Inputs:** AWF-SEN-008, AWF-SEN-012, GAP-SEN-006
@@ -201,7 +201,7 @@ and `camera_info` are boundary inputs.
 
 ### GAP-SEN-009 — concatenation within 20 ms of its last input
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml (planned) — nodes.concatenate_data.paths.concatenate.max_latency
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml — nodes.concatenate_data.paths.concatenate.max_latency; deviations (sync-budget)
 - **Statement:** The concatenation (motion compensation, transform to base_link, merge, publish) completes within 20 ms of the arrival that completes its collector.
 - **Reason:** It is a share of GAP-SEN-006 and runs in `/pointcloud_container` beside perception and the localization filters (AWF-PER-003); without a bound its run time and its interference with them are unknown to the scheduler. 20 ms covers the 4 ms of GAP-SEN-006 plus the 16 ms offset wait it overlaps with (the collector cannot run before its last LiDAR).
 - **Inputs:** AWF-SEN-014, AWF-PER-003, GAP-SEN-006
@@ -210,7 +210,7 @@ and `camera_info` are boundary inputs.
 
 ### GAP-SEN-010 — a missing LiDAR is a graph fault within 300 ms
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml (planned) — nodes.concatenate_data.sub.*.fault_reaction; autoware_launch/config/system/diagnostics/perception.yaml (deployment overlay) — a unit linking the concatenation diagnostic and a silence monitor of the concatenated cloud into /autoware/perception
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml — nodes.concatenate_data.sub.{right,top,left}.fault_reaction; sample_sensor_kit_launch/launch/lidar.contract.yaml (template) — header; autoware_launch/config/system/diagnostics/perception.yaml (deployment overlay) — a unit linking the concatenation diagnostic and a silence monitor of the concatenated cloud into /autoware/perception
 - **Statement:** When any configured LiDAR is absent from the concatenated cloud, or the concatenated cloud itself is silent, for 3 LiDAR periods (300 ms), a diagnostic ERROR reaches a unit of /autoware/perception, so the autonomous mode becomes unavailable and the MRM handler acts.
 - **Reason:** The concatenation diagnoses a missing LiDAR as ERROR (AWF-SEN-015), but no unit reads it and a total stop silences it; the driver's watchdog only logs (AWF-SEN-010); the only route to a mode is the obstacle-segmentation topic monitor with a 1.0 s timeout (AWF-SEN-016), 1.2 s FDTI (GAP-SYS-006). Losing the top VLS-128 alone is never detected: the 5 m VLP-16s (AWF-SEN-008) keep the cloud and every monitored topic alive while perception is blind beyond 5 m. 300 ms is the tracker's own staleness horizon for a channel (AWF-PER-008) and the planners' input age (GAP-PLN-005).
 - **Inputs:** AWF-SEN-008, AWF-SEN-010, AWF-SEN-015, AWF-SEN-016, AWF-PER-008, GAP-SYS-006, GAP-PLN-005
@@ -219,7 +219,7 @@ and `camera_info` are boundary inputs.
 
 ### GAP-SEN-011 — distortion correction runs on fresh motion data or reports a fault
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml (planned) — nodes.distortion_corrector_node.sub.{twist,imu}.max_age = 100 ms, fault_reaction; pointcloud_concatenation_cpu.contract.yaml — nodes.concatenate_data.sub.twist.max_age = 100 ms
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml — nodes.distortion_corrector_node.sub.{twist,imu}.{max_age = 100 ms, fault_reaction}, paths.motion_input_fault; pointcloud_concatenation_cpu.contract.yaml — nodes.concatenate_data.sub.twist.max_age = 100 ms
 - **Statement:** At each cloud the twist and IMU samples used are within 100 ms of every point (Autoware's own association window); an empty or older queue is a diagnostic ERROR, not a silent pass-through of the uncorrected cloud.
 - **Reason:** A point is up to 100 ms younger than its cloud's stamp; uncorrected it is displaced by speed × 0.1 s (0.42 m at Autoware's sample 4.17 m/s, AWF-SYS-037) and by yaw rate × range, which shifts obstacles and degrades NDT matching. Autoware counts mismatches only while a queue exists and reports OK when no twist ever arrived (AWF-SEN-013, Findings 3). The producers' ages are bounded by GAP-VEH-003 (twist) and GAP-SEN-002 (IMU).
 - **Inputs:** AWF-SEN-013, AWF-SEN-014, AWF-SYS-037, GAP-VEH-003, GAP-SEN-002
@@ -239,7 +239,7 @@ and `camera_info` are boundary inputs.
 
 ### REC-SEN-002 — shorten the concatenation timeout to the LiDAR spread
 - **Class:** 3 (recommended)
-- **Applies to:** sample_sensor_kit_launch/launch/lidar.contract.yaml (planned, template) — header; the kit's concatenate_and_time_sync_node.param.yaml `timeout_sec`
+- **Applies to:** sample_sensor_kit_launch/launch/lidar.contract.yaml (template), autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml — header, deviations (sync-budget); the kit's concatenate_and_time_sync_node.param.yaml `timeout_sec`
 - **Statement:** Set `timeout_sec` to the largest LiDAR offset plus the noise window plus the per-LiDAR chain's jitter, about 50 ms for the sample kit (0.016 + 0.01 + ~0.02 s), instead of 0.2 s.
 - **Reason:** With one LiDAR missing every collector waits the full timeout (AWF-SEN-014; Autoware's own example uses 0.12 s, concatenate-data.md L113): at 0.2 s every concatenated cloud is 200 ms late, which alone breaks GAP-SEN-006 and consumes most of GAP-E2E-002, and the next scan set arrives while the previous collector still waits. A short timeout keeps a degraded sensor set on time; GAP-SEN-010 makes the degradation visible.
 - **Inputs:** AWF-SEN-014, GAP-SEN-006, GAP-SEN-010, GAP-E2E-002
@@ -248,7 +248,7 @@ and `camera_info` are boundary inputs.
 
 ### REC-SEN-003 — feed the Velodyne monitor and a blockage diagnostic into the graph
 - **Class:** 3 (recommended)
-- **Applies to:** autoware_velodyne_monitor/launch/velodyne_monitor.contract.yaml (planned) — header; autoware_launch/config/system/diagnostics/perception.yaml (deployment overlay)
+- **Applies to:** autoware_velodyne_monitor/launch/velodyne_monitor.contract.yaml — header; autoware_launch/config/system/diagnostics/perception.yaml (deployment overlay)
 - **Statement:** Link each monitor's velodyne_connection and velodyne_rpm diagnostics (with the model's own parameter file) and a blockage diagnostic per LiDAR into /autoware/perception.
 - **Reason:** A stopped motor or a blocked window yields clouds that are on time but empty in a sector, which no rate or age requirement can see. The monitor exists (AWF-SEN-018) and a blockage node ships with the preprocessor but the default pipeline does not launch it (point-cloud.md L33); neither reaches a mode (AWF-SEN-016). Recommended rather than required: the HTTP check has a 5 s timeout and gives no detection-time bound.
 - **Inputs:** AWF-SEN-016, AWF-SEN-018
@@ -257,7 +257,7 @@ and `camera_info` are boundary inputs.
 
 ### REC-SEN-004 — depth 1 on the per-LiDAR chain and the concatenation inputs
 - **Class:** 3 (recommended)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml, pointcloud_concatenation_cpu.contract.yaml (planned) — sub.*.qos.depth
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml, pointcloud_crop_boxes.contract.yaml, pointcloud_concatenation_cpu.contract.yaml — sub.*.qos.depth
 - **Statement:** Use keep-last 1 (Filter `max_queue_size` 1, concatenation `maximum_queue_size` 1) instead of 5.
 - **Reason:** With depth 5 (AWF-SEN-011, AWF-SEN-014) a stage that falls behind processes up to five old scans back to back, so a transient overrun becomes up to 500 ms of stale output instead of one dropped scan; a dropped scan is visible to GAP-SEN-005 and GAP-SEN-010, a backlog is not.
 - **Inputs:** AWF-SEN-011, AWF-SEN-014

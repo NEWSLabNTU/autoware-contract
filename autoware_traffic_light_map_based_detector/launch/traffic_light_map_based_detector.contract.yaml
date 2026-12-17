@@ -1,0 +1,73 @@
+# Contract: autoware_traffic_light_map_based_detector/launch/traffic_light_map_based_detector.launch.xml
+# Scope namespace: /perception/traffic_light_recognition/<camera>/detection; included once
+# per camera, so the per-camera topic is declared once per camera under if:.
+#
+# Projects the route's traffic lights into the camera on each camera_info: the callback
+# blocks up to 0.2 s for the map->camera TF at the camera stamp and skips with a throttled
+# WARN when it is missing (Findings 7); the rough and expected ROIs carry the camera_info
+# header [AWF-PER-013]. A standalone process [AWF-PER-003]. camera6 reads the base
+# parameters (pose window -0.3..0.0 s), camera7 the extra ones (-0.04..0.0 s).
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+args:
+  camera_namespace: {}
+
+nodes:
+  traffic_light_map_based_detector:
+    sub:
+      vector_map:
+        # [AWF-PER-013] autoware_universe@0.53.2:perception/autoware_traffic_light_map_based_detector/src/traffic_light_map_based_detector_node.cpp:L45 "\"~/input/vector_map\", rclcpp::QoS{1}.transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        sampled: true # [AWF-PER-013] the callback only stores the message; the path reads it when it runs
+      camera_info:
+        # [AWF-PER-013] autoware_universe@0.53.2:perception/autoware_traffic_light_map_based_detector/src/traffic_light_map_based_detector_node.cpp:L48 "\"~/input/camera_info\", rclcpp::SensorDataQoS(),"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      route:
+        # [AWF-PER-013] autoware_universe@0.53.2:perception/autoware_traffic_light_map_based_detector/src/traffic_light_map_based_detector_node.cpp:L51 "\"~/input/route\", rclcpp::QoS{1}.transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        sampled: true # [AWF-PER-013] the callback only stores the message; the path reads it when it runs
+    pub:
+      rois:
+        # [AWF-PER-013] autoware_universe@0.53.2:perception/autoware_traffic_light_map_based_detector/src/traffic_light_map_based_detector_node.cpp:L56 "this->create_publisher<tier4_perception_msgs::msg::TrafficLightRoiArray>(\"~/output/rois\", 1);"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      expect_rois:
+        # [AWF-PER-013] autoware_universe@0.53.2:perception/autoware_traffic_light_map_based_detector/src/traffic_light_map_based_detector_node.cpp:L58 "this->create_publisher<tier4_perception_msgs::msg::TrafficLightRoiArray>(\"~/expect/rois\", 1);"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      detect:
+        trigger: { input: [camera_info] }
+        output: [rois, expect_rois]
+        # [GAP-PER-010] the map-based detector's share of the 200 ms bound: it finds the TF
+        #   within one 20 ms EKF period; the 0.2 s TF wait
+        #   (autoware_universe@0.53.2:perception/autoware_traffic_light_map_based_detector/src/traffic_light_map_based_detector_node.cpp:L78 "rclcpp::Duration::from_seconds(0.2), &error_msg)) {") is a fault case
+        max_latency: { duration: 20ms, source: requirement }
+
+topics:
+  # The map loader has no contract yet (#18).
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [traffic_light_map_based_detector/vector_map]
+    external: pub
+  /planning/mission_planning/route:
+    type: autoware_planning_msgs/msg/LaneletRoute
+    sub: [traffic_light_map_based_detector/route]
+  # Topic keys do not take $(var); one variant per camera instance, chosen by if:.
+  # No camera driver in the sample sensor kit (#65, #15).
+  /sensing/camera/camera6/camera_info:
+    if: $(var camera_namespace) == 'camera6'
+    type: sensor_msgs/msg/CameraInfo
+    sub: [traffic_light_map_based_detector/camera_info]
+    external: pub
+  # No camera driver in the sample sensor kit (#65, #15).
+  /sensing/camera/camera7/camera_info:
+    if: $(var camera_namespace) == 'camera7'
+    type: sensor_msgs/msg/CameraInfo
+    sub: [traffic_light_map_based_detector/camera_info]
+    external: pub
+  rough/rois:
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    pub: [traffic_light_map_based_detector/rois]
+  expect/rois:
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    pub: [traffic_light_map_based_detector/expect_rois]

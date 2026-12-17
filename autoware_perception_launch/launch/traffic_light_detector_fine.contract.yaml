@@ -1,0 +1,222 @@
+# Contract: autoware_perception_launch/launch/traffic_light_recognition/traffic_light_detector_fine.launch.xml
+# Scope namespace: /perception/traffic_light_recognition; included once per camera
+# (camera6, camera7, by traffic_light_recognition_fine.launch.xml), so every per-camera
+# topic is declared once per camera under if: $(var camera_namespace).
+#
+# Per camera: a topic_tools relay republishes camera_info under the recognition namespace
+# for the multi-camera fusion; one multi-threaded container
+# (<camera>/traffic_light_node_container) holds the image decompressor, the fine detector,
+# the car and pedestrian classifiers and the ROI visualizer [AWF-PER-003]. The map-based
+# detector (child scope, detection/) proposes rough and expected ROIs per camera_info; the
+# fine detector joins them with the image by exact time, the classifiers join the image
+# with the fine ROIs the same way [AWF-PER-014]. The fine detector (and the ROI visualizer)
+# subscribe lazily from a 100 ms timer while their output has a subscriber.
+# The sample sensor kit publishes no camera image or camera_info (#65): the camera
+# topics come from outside this tree until a kit provides them.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+args:
+  camera_namespace: {}
+
+nodes:
+  traffic_light_camera_info_relay:
+    sub:
+      input: {}
+    pub:
+      output: {}
+    paths:
+      relay:
+        trigger: { input: [input] }
+        output: [output]
+  traffic_light_image_decompressor:
+    sub:
+      compressed_image:
+        # [AWF-PER-014] autoware_universe@0.53.2:sensing/autoware_image_transport_decompressor/src/image_transport_decompressor_node.cpp:L31 "\"~/input/compressed_image\", rclcpp::SensorDataQoS(),"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    pub:
+      raw_image:
+        # [AWF-PER-014] autoware_universe@0.53.2:sensing/autoware_image_transport_decompressor/src/image_transport_decompressor_node.cpp:L34 "create_publisher<sensor_msgs::msg::Image>(\"~/output/raw_image\", rclcpp::SensorDataQoS());"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    paths:
+      decompress:
+        trigger: { input: [compressed_image] }
+        output: [raw_image]
+        # [GAP-PER-010] decompression share of the 200 ms camera-to-signals bound
+        max_latency: { duration: 10ms, source: requirement }
+  traffic_light_fine_detector:
+    sub:
+      image:
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_fine_detector/src/traffic_light_fine_detector_node.cpp:L108 "image_sub_.subscribe(this, \"~/input/image\", \"raw\", rmw_qos_profile_sensor_data);"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      rough_rois:
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_fine_detector/src/traffic_light_fine_detector_node.cpp:L109 "rough_roi_sub_.subscribe(this, \"~/input/rois\", rclcpp::QoS{1}.get_rmw_qos_profile());"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      expect_rois:
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_fine_detector/src/traffic_light_fine_detector_node.cpp:L110 "expect_roi_sub_.subscribe(this, \"~/expect/rois\", rclcpp::QoS{1}.get_rmw_qos_profile());"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    pub:
+      rois:
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_fine_detector/src/traffic_light_fine_detector_node.cpp:L81 "output_roi_pub_ = this->create_publisher<TrafficLightRoiArray>(\"~/output/rois\", 1);"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      detect:
+        trigger: { input: [image, rough_rois, expect_rois] }
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_fine_detector/src/traffic_light_fine_detector_node.cpp:L90 "sync_.reset(new Sync(SyncPolicy(10), image_sub_, rough_roi_sub_, expect_roi_sub_));" (ExactTime; autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_fine_detector/traffic_light_fine_detector.param.yaml:L19 "approximate_sync: false")
+        sync: { policy: exact, max_interval: 0ms }
+        output: [rois]
+        # [GAP-PER-010] fine detection share of the 200 ms camera-to-signals bound
+        max_latency: { duration: 40ms, source: requirement }
+  car_traffic_light_classifier:
+    sub:
+      image:
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_classifier/src/traffic_light_classifier_node.cpp:L72 "image_sub_.subscribe(this, \"~/input/image\", \"raw\", rmw_qos_profile_sensor_data);"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      rois:
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_classifier/src/traffic_light_classifier_node.cpp:L73 "roi_sub_.subscribe(this, \"~/input/rois\", rclcpp::QoS{1}.get_rmw_qos_profile());"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    pub:
+      traffic_signals:
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_classifier/src/traffic_light_classifier_node.cpp:L66 "\"~/output/traffic_signals\", rclcpp::QoS{1});"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      classify:
+        trigger: { input: [image, rois] }
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_classifier/src/traffic_light_classifier_node.cpp:L60 "sync_.reset(new Sync(SyncPolicy(10), image_sub_, roi_sub_));" (autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_classifier/car_traffic_light_classifier.param.yaml:L16 "approximate_sync: false")
+        sync: { policy: exact, max_interval: 0ms }
+        output: [traffic_signals]
+        # [GAP-PER-010] classifier share of the 200 ms bound (the two classifiers run in parallel)
+        max_latency: { duration: 25ms, source: requirement }
+  pedestrian_traffic_light_classifier:
+    sub:
+      image:
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_classifier/src/traffic_light_classifier_node.cpp:L72 "image_sub_.subscribe(this, \"~/input/image\", \"raw\", rmw_qos_profile_sensor_data);"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      rois:
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_classifier/src/traffic_light_classifier_node.cpp:L73 "roi_sub_.subscribe(this, \"~/input/rois\", rclcpp::QoS{1}.get_rmw_qos_profile());"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    pub:
+      traffic_signals:
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_classifier/src/traffic_light_classifier_node.cpp:L66 "\"~/output/traffic_signals\", rclcpp::QoS{1});"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      classify:
+        trigger: { input: [image, rois] }
+        # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_classifier/src/traffic_light_classifier_node.cpp:L60 "sync_.reset(new Sync(SyncPolicy(10), image_sub_, roi_sub_));" (autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_classifier/pedestrian_traffic_light_classifier.param.yaml:L16 "approximate_sync: false")
+        sync: { policy: exact, max_interval: 0ms }
+        output: [traffic_signals]
+        # [GAP-PER-010] classifier share of the 200 ms bound
+        max_latency: { duration: 25ms, source: requirement }
+  traffic_light_roi_visualizer:
+    sub:
+      image: {}
+      rois: {}
+      rough_rois: {}
+      traffic_signals: {}
+    pub:
+      debug_image: {}
+
+topics:
+  # Topic keys do not take $(var); one variant per camera instance, chosen by if:.
+  # No camera driver in the sample sensor kit (#65, #15).
+  /sensing/camera/camera6/camera_info:
+    if: $(var camera_namespace) == 'camera6'
+    type: sensor_msgs/msg/CameraInfo
+    sub: [traffic_light_camera_info_relay/input]
+    external: pub
+  camera6/camera_info:
+    if: $(var camera_namespace) == 'camera6'
+    type: sensor_msgs/msg/CameraInfo
+    pub: [traffic_light_camera_info_relay/output]
+  # No camera driver in the sample sensor kit (#65, #15).
+  /sensing/camera/camera6/image_raw/compressed:
+    if: $(var camera_namespace) == 'camera6'
+    type: sensor_msgs/msg/CompressedImage
+    sub: [traffic_light_image_decompressor/compressed_image]
+    external: pub
+  /sensing/camera/camera6/image_raw:
+    if: $(var camera_namespace) == 'camera6'
+    type: sensor_msgs/msg/Image
+    pub: [traffic_light_image_decompressor/raw_image]
+    sub: [traffic_light_fine_detector/image, car_traffic_light_classifier/image, pedestrian_traffic_light_classifier/image, traffic_light_roi_visualizer/image]
+  camera6/detection/rough/rois:
+    if: $(var camera_namespace) == 'camera6'
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    sub: [traffic_light_fine_detector/rough_rois, traffic_light_roi_visualizer/rough_rois]
+  camera6/detection/expect/rois:
+    if: $(var camera_namespace) == 'camera6'
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    sub: [traffic_light_fine_detector/expect_rois]
+  camera6/detection/rois:
+    if: $(var camera_namespace) == 'camera6'
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    pub: [traffic_light_fine_detector/rois]
+    sub: [car_traffic_light_classifier/rois, pedestrian_traffic_light_classifier/rois, traffic_light_roi_visualizer/rois]
+  camera6/classification/car/traffic_signals:
+    if: $(var camera_namespace) == 'camera6'
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    pub: [car_traffic_light_classifier/traffic_signals]
+  camera6/classification/pedestrian/traffic_signals:
+    if: $(var camera_namespace) == 'camera6'
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    pub: [pedestrian_traffic_light_classifier/traffic_signals]
+  camera6/classification/traffic_signals:
+    if: $(var camera_namespace) == 'camera6'
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    sub: [traffic_light_roi_visualizer/traffic_signals]
+  camera6/debug/rois:
+    if: $(var camera_namespace) == 'camera6'
+    type: sensor_msgs/msg/Image
+    pub: [traffic_light_roi_visualizer/debug_image]
+    external: sub
+  # No camera driver in the sample sensor kit (#65, #15).
+  /sensing/camera/camera7/camera_info:
+    if: $(var camera_namespace) == 'camera7'
+    type: sensor_msgs/msg/CameraInfo
+    sub: [traffic_light_camera_info_relay/input]
+    external: pub
+  camera7/camera_info:
+    if: $(var camera_namespace) == 'camera7'
+    type: sensor_msgs/msg/CameraInfo
+    pub: [traffic_light_camera_info_relay/output]
+  # No camera driver in the sample sensor kit (#65, #15).
+  /sensing/camera/camera7/image_raw/compressed:
+    if: $(var camera_namespace) == 'camera7'
+    type: sensor_msgs/msg/CompressedImage
+    sub: [traffic_light_image_decompressor/compressed_image]
+    external: pub
+  /sensing/camera/camera7/image_raw:
+    if: $(var camera_namespace) == 'camera7'
+    type: sensor_msgs/msg/Image
+    pub: [traffic_light_image_decompressor/raw_image]
+    sub: [traffic_light_fine_detector/image, car_traffic_light_classifier/image, pedestrian_traffic_light_classifier/image, traffic_light_roi_visualizer/image]
+  camera7/detection/rough/rois:
+    if: $(var camera_namespace) == 'camera7'
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    sub: [traffic_light_fine_detector/rough_rois, traffic_light_roi_visualizer/rough_rois]
+  camera7/detection/expect/rois:
+    if: $(var camera_namespace) == 'camera7'
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    sub: [traffic_light_fine_detector/expect_rois]
+  camera7/detection/rois:
+    if: $(var camera_namespace) == 'camera7'
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    pub: [traffic_light_fine_detector/rois]
+    sub: [car_traffic_light_classifier/rois, pedestrian_traffic_light_classifier/rois, traffic_light_roi_visualizer/rois]
+  camera7/classification/car/traffic_signals:
+    if: $(var camera_namespace) == 'camera7'
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    pub: [car_traffic_light_classifier/traffic_signals]
+  camera7/classification/pedestrian/traffic_signals:
+    if: $(var camera_namespace) == 'camera7'
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    pub: [pedestrian_traffic_light_classifier/traffic_signals]
+  camera7/classification/traffic_signals:
+    if: $(var camera_namespace) == 'camera7'
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    sub: [traffic_light_roi_visualizer/traffic_signals]
+  camera7/debug/rois:
+    if: $(var camera_namespace) == 'camera7'
+    type: sensor_msgs/msg/Image
+    pub: [traffic_light_roi_visualizer/debug_image]
+    external: sub

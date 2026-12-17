@@ -1,0 +1,32 @@
+# Contract: autoware_detected_object_feature_remover/launch/detected_object_feature_remover.launch.xml
+# Scope namespace: /perception/object_recognition/detection/clustering.
+#
+# Strips the cluster features from the clustering result; a standalone process
+# [AWF-PER-003], one output per input, header kept [AWF-PER-007].
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+nodes:
+  detected_object_feature_remover:
+    sub:
+      input:
+        # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_detected_object_feature_remover/src/detected_object_feature_remover_node.cpp:L29 "\"~/input\", rclcpp::QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    pub:
+      output:
+        # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_detected_object_feature_remover/src/detected_object_feature_remover_node.cpp:L27 "pub_ = this->create_publisher<DetectedObjects>(\"~/output\", rclcpp::QoS(1));"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      remove:
+        trigger: { input: [input] }
+        output: [output]
+        # [GAP-PER-002] an object-list copy: 2 ms of the clustering branch's 100 ms
+        max_latency: { duration: 2ms, source: requirement }
+
+topics:
+  /perception/object_recognition/detection/clustering/objects_with_feature:
+    type: tier4_perception_msgs/msg/DetectedObjectsWithFeature
+    sub: [detected_object_feature_remover/input]
+  /perception/object_recognition/detection/clustering/unfiltered/objects:
+    type: autoware_perception_msgs/msg/DetectedObjects
+    pub: [detected_object_feature_remover/output]

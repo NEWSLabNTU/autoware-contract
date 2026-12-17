@@ -1,0 +1,33 @@
+# Contract: autoware_launch/launch/components/component_traffic_light.launch.xml
+# Scope: fine traffic light recognition on camera6 and camera7 (the 2.1.0 default). Its
+# nodes are contracted beside their own launch files; this file states the end-to-end
+# bound per camera.
+#
+# Traffic light path, per camera: compressed image -> decompressor -> fine detector (joined
+# by exact time with the map-based detector's ROIs from camera_info) -> car and pedestrian
+# classifiers -> occlusion predictor -> multi-camera fusion -> arbiter -> crosswalk
+# estimator -> /perception/traffic_light_recognition/traffic_signals, which keeps the
+# camera stamp [AWF-PER-016]. Autoware documents 10 Hz and no response time (APER-001,
+# APER-002) [AWF-PER-002].
+# [GAP-PER-009] the output at no less than 8 Hz while the cameras deliver (on the
+#   estimator's publisher).
+# [GAP-PER-011] a traffic-signal outage of 500 ms must reach /autoware/perception; today the
+#   monitor (1.0 s) is linked to no unit, and with no camera input (the sample kit, #65)
+#   the autonomous mode stays available without traffic light recognition.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+event_chains:
+  # [GAP-PER-010] decompress 10 + fine detector 40 + classifiers 25 (parallel) + occlusion
+  #   20 + fusion, arbiter, estimator 10 + five inter-process hops at 4 = 125 ms after the
+  #   image arrives; with 50 ms exposure-to-arrival 175 ms of the camera-stamp bound
+  #   (200 ms), the rest being the map-based detector's parallel 20 ms and margin
+  camera6_to_traffic_signals:
+    trigger: { input: [/sensing/camera/camera6/image_raw/compressed] }
+    output: [/perception/traffic_light_recognition/traffic_signals]
+    max_latency: { duration: 200ms, source: requirement }
+  # [GAP-PER-010]
+  camera7_to_traffic_signals:
+    trigger: { input: [/sensing/camera/camera7/image_raw/compressed] }
+    output: [/perception/traffic_light_recognition/traffic_signals]
+    max_latency: { duration: 200ms, source: requirement }

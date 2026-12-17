@@ -1,0 +1,32 @@
+# Contract: autoware_velodyne_monitor/launch/velodyne_monitor.launch.xml
+# Scope namespace: the including LiDAR's (/sensing/lidar/<l>); included by
+# velodyne_VLS128/VLP16.launch.xml when launch_driver is true.
+#
+# One monitor per LiDAR polls the sensor's HTTP interface (connection,
+# temperature, motor rpm) from its diagnostic updater, each request with a 5 s
+# timeout, and is respawned 5 s after it exits [AWF-SEN-018]. The launch default
+# loads the VLP-16 thresholds for every model, the VLS-128 included (Findings 6, #66).
+# The four GET requests of one update (velodyne_monitor.cpp L68, L99, L167, L182)
+# run in the updater's callback: an unreachable sensor holds one update for up to
+# 20 s, so the monitor gives no detection-time bound
+# and nothing here is a fault detector. No graph unit reads its diagnostics
+# [AWF-SEN-016]; [REC-SEN-003] recommends linking velodyne_connection and
+# velodyne_rpm (with the model's own parameter file) into /autoware/perception.
+# Register: docs/requirements/sensing.md.
+rlm: ">=0.3.46"
+
+nodes:
+  velodyne_monitor:
+    pub:
+      diagnostics: {}
+    paths:
+      check:
+        # [AWF-SEN-018] autoware_universe@0.53.2:system/autoware_velodyne_monitor/include/autoware/velodyne_monitor/velodyne_monitor.hpp:L97 "diagnostic_updater::Updater updater_;  //!< @brief updater class which advertises to /diagnostics"
+        #   (no setPeriod: the updater's default 1.0 s period)
+        trigger: { timer: { period: 1s } }
+        output: [diagnostics]
+
+topics:
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [velodyne_monitor/diagnostics]

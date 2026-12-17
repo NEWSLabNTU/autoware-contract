@@ -1,0 +1,43 @@
+# Contract: autoware_detected_object_validation/launch/object_lanelet_filter.launch.xml
+# Scope namespace: /perception/object_recognition/detection.
+#
+# The lanelet filter on the clustering branch (use_object_filter:=true,
+# detected_objects_filter_method:=lanelet_filter): drops unknown objects outside the
+# lanes; a standalone process [AWF-PER-003], one output per input, header kept, nothing
+# until the vector map arrives (ERROR log) [AWF-PER-007].
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.46"
+
+nodes:
+  object_lanelet_filter:
+    sub:
+      input_object:
+        # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_detected_object_validation/src/lanelet_filter/lanelet_filter_base.cpp:L109 "\"input/object\", rclcpp::QoS{1},"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      vector_map:
+        # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_detected_object_validation/src/lanelet_filter/lanelet_filter_base.cpp:L104 "\"input/vector_map\", rclcpp::QoS{1}.transient_local(),"
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+        sampled: true # [AWF-PER-007] the callback only stores the message; the path reads it when it runs
+    pub:
+      output_object:
+        # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_detected_object_validation/src/lanelet_filter/lanelet_filter_base.cpp:L111 "object_pub_ = this->create_publisher<ObjsMsgType>(\"output/object\", rclcpp::QoS{1});"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      filter:
+        trigger: { input: [input_object] }
+        output: [output_object]
+        # [GAP-PER-002] lanelet filter share of the clustering branch's 100 ms
+        max_latency: { duration: 5ms, source: requirement }
+
+topics:
+  /perception/object_recognition/detection/clustering/unfiltered/objects:
+    type: autoware_perception_msgs/msg/DetectedObjects
+    sub: [object_lanelet_filter/input_object]
+  /perception/object_recognition/detection/clustering/objects:
+    type: autoware_perception_msgs/msg/DetectedObjects
+    pub: [object_lanelet_filter/output_object]
+  # The map loader has no contract yet (#18).
+  /map/vector_map:
+    type: autoware_map_msgs/msg/LaneletMapBin
+    sub: [object_lanelet_filter/vector_map]
+    external: pub

@@ -1,0 +1,68 @@
+# Contract: autoware_sensing_launch/launch/pointcloud_crop_boxes.launch.xml
+# Scope namespace: the including LiDAR's (/sensing/lidar/<l>); included by
+# pointcloud_preprocessor_cpu.launch.xml.
+#
+# The first two stages of the per-LiDAR chain, loaded into the LiDAR's container
+# with intra-process comms (use_intra_process true in the sample kit) [AWF-SEN-008]:
+# the vehicle-body crop box, then the secondary (mirror) crop box, both negative
+# and in base_link. Each is a pointcloud_preprocessor Filter: SensorDataQoS
+# keep-last max_queue_size (5, unset in the kit), output stamp copied from the
+# input [AWF-SEN-011]. Each WARNs above 10 ms of processing, a diagnostic no unit
+# reads [AWF-SEN-012]. Their ~/crop_box_polygon debug publishers are left out.
+# Node and topic names: the launch defaults (secondary_crop_box "mirror",
+# input pointcloud_raw_ex), which every sample-kit LiDAR uses.
+# Register: docs/requirements/sensing.md.
+rlm: ">=0.3.46"
+
+nodes:
+  crop_box_filter_self:
+    sub:
+      input:
+        # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);", L77 "declare_parameter(\"max_queue_size\", 5)"
+        #   [REC-SEN-004] depth 1 would drop a scan instead of queueing five stale ones
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    pub:
+      output:
+        # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      diagnostics: {}
+    paths:
+      filter:
+        trigger: { input: [input] }
+        output: [output, diagnostics]
+        # [GAP-SEN-008] a single linear pass, half of Autoware's 10 ms WARN threshold
+        #   [AWF-SEN-012] autoware_launch@0.53.0:autoware_universe_launch/autoware_sensing_launch/launch/pointcloud_crop_boxes.launch.xml:L23 "<param name=\"processing_time_threshold_sec\" value=\"0.01\"/>"
+        max_latency: { duration: 5ms, source: requirement }
+  crop_box_filter_mirror:
+    sub:
+      input:
+        # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);", L77 "declare_parameter(\"max_queue_size\", 5)"
+        #   [REC-SEN-004] depth 1 would drop a scan instead of queueing five stale ones
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+    pub:
+      output:
+        # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      diagnostics: {}
+    paths:
+      filter:
+        trigger: { input: [input] }
+        output: [output, diagnostics]
+        # [GAP-SEN-008] a single linear pass, half of Autoware's 10 ms WARN threshold
+        #   [AWF-SEN-012] autoware_launch@0.53.0:autoware_universe_launch/autoware_sensing_launch/launch/pointcloud_crop_boxes.launch.xml:L34 "<param name=\"processing_time_threshold_sec\" value=\"0.01\"/>"
+        max_latency: { duration: 5ms, source: requirement }
+
+topics:
+  pointcloud_raw_ex:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [crop_box_filter_self/input]
+  self_cropped/pointcloud_ex:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [crop_box_filter_self/output]
+    sub: [crop_box_filter_mirror/input]
+  mirror_cropped/pointcloud_ex:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [crop_box_filter_mirror/output]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [crop_box_filter_self/diagnostics, crop_box_filter_mirror/diagnostics]
