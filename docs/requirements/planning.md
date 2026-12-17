@@ -1,0 +1,553 @@
+# Planning subsystem — requirement register (Autoware 2.1.0)
+
+This register backs the provenance tags of the planning contracts (not written yet; the
+"Applies to" lines name the planned files). Scope is the planning tree that
+`autoware_launch/launch/autoware.launch.xml` starts through
+`autoware_launch/launch/components/component_planning.launch.xml` with its defaults:
+`planning_setting:=rule_based`, module preset `default` (velocity smoother
+`JerkFiltered`, remaining-distance calculator on, parking scenario launched). Node FQNs are those of
+the resolved launch tree:
+
+| node | process | trigger |
+|---|---|---|
+| /planning/mission_planning/mission_planner, route_selector, goal_pose_visualizer, manual_lane_change_handler | standalone | services, callbacks |
+| /planning/scenario_planning/scenario_selector | standalone | 10 Hz timer (scenario); trajectory forwarded on arrival |
+| /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner | behavior_planning_container (component_container_mt) | 10 Hz timer |
+| /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner | behavior_planning_container | path arrival |
+| /planning/scenario_planning/lane_driving/motion_planning/{elastic_band_smoother,path_optimizer,motion_velocity_planner} | motion_planning_container (component_container_mt) | input arrival |
+| /planning/scenario_planning/parking/{costmap_generator,freespace_planner} | parking_container | 10 Hz timers |
+| /planning/scenario_planning/velocity_smoother | standalone | trajectory arrival |
+| /planning/scenario_planning/external_velocity_limit_selector | standalone | input arrival |
+| /planning/scenario_planning/autoware_hazard_lights_selector | standalone | 10 Hz timer |
+| /planning/planning_validator | standalone | trajectory arrival |
+| /planning/planning_evaluator, /planning/remaining_distance_time_calculator | standalone | 100 ms timers |
+
+The nominal trajectory path is: behavior_path_planner (tick) → behavior_velocity_planner →
+elastic_band_smoother → path_optimizer → motion_velocity_planner →
+/planning/scenario_planning/lane_driving/trajectory → scenario_selector →
+velocity_smoother → planning_validator → /planning/trajectory. Every hop after the
+behavior_path_planner tick is event-driven and the tick time travels in `header.stamp`.
+
+Class-1 entries cite Autoware 2.1.0 sources (versions in [../sources.md](../sources.md));
+every quote was re-read at the pinned version. Class-2 and class-3 entries give the reason
+and the arithmetic. Speeds and stop distances are never requirement values here
+([../odd.md](../odd.md)); where an example needs them it uses Autoware's sample
+configuration (planning `max_vel` 4.17 m/s, AWF-SYS-037; stop margin 5.0 m, AWF-SYS-038)
+and says so. Hazards and modes belong to the system contract.
+
+## Class 1 — documented by Autoware
+
+### AWF-PLN-001 — behavior path planner runs at planning_hz = 10 Hz
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml (planned) — nodes.behavior_path_planner.paths.plan.trigger
+- **Statement:** The behavior path planner computes one path per tick of a timer with period 1/`planning_hz` = 100 ms. It is the only periodic stage of the lane-driving trajectory path; every later stage runs on the arrival of its predecessor's output.
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/behavior_path_planner.param.yaml:L10 "planning_hz: 10.0"
+  - autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L141-L142 "const auto planning_hz = declare_parameter<double>("planning_hz");" "const auto period_ns = rclcpp::Rate(planning_hz).period();"
+- **Status:** adopted
+
+### AWF-PLN-002 — behavior path planner inputs are polled
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml (planned) — nodes.behavior_path_planner.sub.*
+- **Statement:** All inputs are InterProcessPollingSubscribers taken in the tick (sampled): odometry, acceleration, scenario, objects, occupancy grid, costmap, traffic signals and lateral offset with the default QoS{1} (reliable, volatile, depth 1; the Latest policy returns the last message forever); route and map transient_local with the Newest policy; the operation mode and the selected velocity limit use absolute topic names (/system/operation_mode/state transient_local, /planning/scenario_planning/max_velocity volatile).
+- **Citation:**
+  - autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L93 "route_subscriber_{this, "~/input/route", rclcpp::QoS{1}.transient_local()};", L104 "this, "~/input/perception"};", L114 "this, "/system/operation_mode/state", rclcpp::QoS{1}.transient_local()};", L116 "external_limit_max_velocity_subscriber_{this, "/planning/scenario_planning/max_velocity"};"
+  - autoware_utils@1.11.0:autoware_utils_rclcpp/include/autoware_utils_rclcpp/polling_subscriber.hpp:L256 "return data_;"
+- **Status:** adopted
+
+### AWF-PLN-003 — behavior path planner input timeout 0.9 s, diagnostic only
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml (planned) — nodes.behavior_path_planner.sub.{perception,odometry,occupancy_grid_map}.max_age
+- **Statement:** Each tick checks that objects, odometry and the occupancy grid were taken within `cyclic_timeout` = 0.9 s (traffic signals only if `enable_traffic_signal_timeout`, false by default). The age is measured from the DDS source timestamp of the last taken message, not header.stamp. A timeout sets the diagnostic "incoming_message_timeout" to ERROR, but the planner deliberately keeps planning with the stale data; it returns early only when a mandatory input was never received. No diagnostic-graph unit links this diagnostic (see Findings 1).
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/behavior_path_planner.param.yaml:L6 "# The timeout means the time between source timestamp and current time.", L7 "cyclic_timeout: 0.90", L8 "enable_traffic_signal_timeout: false"
+  - autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L315 "if ((now - ts.value()).seconds() > timeout) {", L341-L342 "diagnostics_message_timeout_->update_level_and_message(" "diagnostic_msgs::msg::DiagnosticStatus::ERROR, "message timeout detected");", L355 "// `DataReadyStatus::TIMEOUT` is not handled intentionally as the reason in "NOTE" below"
+  - autoware_utils@1.11.0:autoware_utils_rclcpp/include/autoware_utils_rclcpp/polling_subscriber.hpp:L253 "timestamp_ = rclcpp::Time(message_info.get_rmw_message_info().source_timestamp, RCL_ROS_TIME);"
+- **Status:** adopted
+
+### AWF-PLN-004 — behavior path planner outputs and the tick stamp
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml (planned) — nodes.behavior_path_planner.pub.*
+- **Statement:** The path (path_with_lane_id), turn indicators, hazard lights and reroute availability are published depth 1 (reliable, volatile) once per tick; the modified goal is transient_local. The path header.stamp is the time taken at the start of the tick, and every later stage copies it (AWF-PLN-005, -007, -008, -009, -011), so /planning/trajectory carries the planning tick time.
+- **Citation:**
+  - autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L51 "path_publisher_ = create_publisher<PathWithLaneId>("~/output/path", 1);", L53 "create_publisher<TurnIndicatorsCommand>("~/output/turn_indicators_cmd", 1);", L54 "hazard_signal_publisher_ = create_publisher<HazardLightsCommand>("~/output/hazard_lights_cmd", 1);", L57 "create_publisher<PoseWithUuidStamped>("~/output/modified_goal", durable_qos);", L350 "const auto stamp = this->now();", L435 "path->header.stamp = stamp;"
+- **Status:** adopted
+
+### AWF-PLN-005 — behavior velocity planner is path-triggered, inputs polled
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml (planned) — nodes.behavior_velocity_planner.{sub,pub,paths.plan}
+- **Statement:** The behavior velocity planner runs once per arriving path_with_lane_id (depth 1) and publishes the path (depth 1) with the input header.stamp. Objects, obstacle pointcloud (single-depth sensor QoS), odometry, acceleration, traffic signals and occupancy grid are polled; map and the API velocity limit are transient_local. It skips the cycle (no output) while a required input has never been received; once received, any cached message is accepted regardless of age.
+- **Citation:**
+  - autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/src/experimental/node.cpp:L65 ""~/input/path_with_lane_id", 1, std::bind(&BehaviorVelocityPlannerNode::onTrigger, this, _1));", L77 "path_pub_ = this->create_publisher<autoware_planning_msgs::msg::Path>("~/output/path", 1);", L210-L211 "const auto temp = sub.take_data();" "if (temp) {", L283-L284 "if (!isDataReady(*get_clock())) {" "return;", L307 "output_path_msg.header.stamp = input_path_msg->header.stamp;"
+  - autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L66 "this, "~/input/no_ground_pointcloud", autoware_utils_rclcpp::single_depth_sensor_qos()};", L87 "this, "~/input/external_velocity_limit_mps", rclcpp::QoS{1}.transient_local()};"
+- **Status:** adopted
+
+### AWF-PLN-006 — behavior velocity planner assumes a 0.5 s response delay
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml (planned) — header comment; input to GAP-PLN-003 and GAP-PLN-004
+- **Statement:** The behavior velocity modules place their stop judge line with `delay_response_time` = 0.5 s of travel at the current speed (and declare `system_delay` = 0.5 s): Autoware's own assumption of how long the rest of the system takes to act on a stop decision. A planning-to-actuation delay longer than this makes the judge line too short.
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/behavior_velocity_planner_common.param.yaml:L5 "system_delay: 0.5", L6 "delay_response_time: 0.5"
+  - autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner_common/src/utilization/util.cpp:L364 "(velocity * velocity) / (2.0 * (-max_stop_acceleration)) + delay_response_time * velocity;"
+- **Status:** adopted
+
+### AWF-PLN-007 — elastic band smoother and path optimizer are path-triggered
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/motion_planning.contract.yaml (planned) — nodes.{elastic_band_smoother,path_optimizer}
+- **Statement:** Both run once per arriving path (depth 1), poll odometry (QoS{1}), skip the cycle while odometry was never received or the path has fewer than 2 points or no bounds, and publish depth 1 with the input header. No age check is made on the odometry.
+- **Citation:**
+  - autoware_universe@0.53.2:planning/autoware_path_smoother/src/elastic_band_smoother.cpp:L84 ""~/input/path", 1, std::bind(&ElasticBandSmoother::onPath, this, std::placeholders::_1));", L80 "path_pub_ = create_publisher<Path>("~/output/path", 1);", L160-L161 "const auto ego_state_ptr = odom_sub_.take_data();" "if (!isDataReady(*path_ptr, ego_state_ptr, *get_clock())) {", L229 "autoware::motion_utils::convertToTrajectory(full_traj_points, path_ptr->header);"
+  - autoware_universe@0.53.2:planning/autoware_path_optimizer/src/node.cpp:L102 ""~/input/path", 1, std::bind(&PathOptimizer::onPath, this, std::placeholders::_1));", L97 "traj_pub_ = create_publisher<Trajectory>("~/output/path", 1);", L242-L243 "const auto ego_odom_ptr = ego_odom_sub_.take_data();" "if (!ego_odom_ptr) {", L286 "autoware::motion_utils::convertToTrajectory(full_traj_points, path_ptr->header);"
+  - autoware_universe@0.53.2:planning/autoware_path_optimizer/include/autoware/path_optimizer/node.hpp:L99 "autoware_utils::InterProcessPollingSubscriber<Odometry> ego_odom_sub_{this, "~/input/odometry"};"
+- **Status:** adopted
+
+### AWF-PLN-008 — motion velocity planner is trajectory-triggered, inputs polled
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/motion_planning.contract.yaml (planned) — nodes.motion_velocity_planner.{sub,pub,paths.plan}
+- **Statement:** The motion velocity planner (obstacle stop, slow down, cruise and the other default modules) runs once per arriving trajectory (depth 1, its own mutually exclusive callback group) and publishes /planning/scenario_planning/lane_driving/trajectory (depth 1) with the input header. Objects, obstacle pointcloud (single-depth sensor QoS), odometry, acceleration, occupancy grid and traffic signals are polled; the map is QoS(10).transient_local. A pointcloud whose header.stamp is 1.0 s or more old is not discarded: it is transformed with the latest TF instead of the TF at its stamp (see Findings 8).
+- **Citation:**
+  - autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.cpp:L73-L74 ""~/input/trajectory", 1, std::bind(&MotionVelocityPlannerNode::on_trajectory, this, _1)," "create_subscription_options(this));", L51 "node_ptr->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);", L88 "this->create_publisher<autoware_planning_msgs::msg::Trajectory>("~/output/trajectory", 1);", L245-L246 "const bool is_pcl_time_valid = (this->get_clock()->now() - rclcpp::Time(msg->header.stamp)) <" "rclcpp::Duration::from_seconds(1.0);", L253 "transform = tf_buffer_.lookupTransform("map", msg->header.frame_id, tf2::TimePointZero);", L325 "output_trajectory_msg.header = input_trajectory_msg->header;"
+  - autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L76 "this, "~/input/no_ground_pointcloud", autoware_utils_rclcpp::single_depth_sensor_qos()};"
+- **Status:** adopted
+
+### AWF-PLN-009 — motion velocity planner velocity-limit outputs are transient_local
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/motion_planning.contract.yaml (planned) — nodes.motion_velocity_planner.pub.{velocity_limit,clear_velocity_limit}
+- **Statement:** The velocity limit candidate (to /planning/scenario_planning/max_velocity_candidates) and the clear command are published QoS{1}.transient_local().
+- **Citation:** autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.cpp:L90 ""~/output/velocity_limit", rclcpp::QoS{1}.transient_local());", L92 ""~/output/clear_velocity_limit", rclcpp::QoS{1}.transient_local());"
+- **Status:** adopted
+
+### AWF-PLN-010 — scenario selector: 10 Hz scenario, trajectory relayed on arrival, 1.0 s delay gate
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_scenario_selector/launch/scenario_selector.contract.yaml (planned) — nodes.scenario_selector.paths.{select,relay}
+- **Statement:** The scenario is decided on a timer of `update_rate` = 10 Hz (odometry polled with QoS{100}, all messages). The lane-driving and parking trajectories (QoS{1}) are relayed inside their subscription callback when their scenario is active; a trajectory whose header.stamp is older than `th_max_message_delay_sec` = 1.0 s is dropped with a throttled WARN log only. Outputs are QoS{1}.
+- **Citation:**
+  - autoware_universe@0.53.2:planning/autoware_scenario_selector/config/scenario_selector.param.yaml:L3 "update_rate: 10.0", L4 "th_max_message_delay_sec: 1.0"
+  - autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L489 "const auto period_ns = rclcpp::Rate(static_cast<double>(update_rate_)).period();", L457 ""input/lane_driving/trajectory", rclcpp::QoS{1},", L409 "publishTrajectory(msg);", L428-L430 "const auto delay_sec = (now - msg->header.stamp).seconds();" "if (delay_sec <= th_max_message_delay_sec_) {" "pub_trajectory_->publish(*msg);", L435 ""trajectory is delayed: scenario = %s, delay = %f, th_max_message_delay = %f",", L473 "this, "input/odometry", rclcpp::QoS{100});", L486 ""output/trajectory", rclcpp::QoS{1});"
+- **Status:** adopted
+
+### AWF-PLN-011 — velocity smoother: trajectory-triggered, JerkFiltered, inputs polled
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/scenario_planning.contract.yaml (planned) — nodes.velocity_smoother
+- **Statement:** The velocity smoother runs once per arriving trajectory (depth 1) with the JerkFiltered optimizer (default preset) and publishes its trajectory depth 1 with the input header, and the applied limit transient_local. Odometry (absolute /localization/kinematic_state), acceleration and operation mode are polled with the Latest policy; the selected external velocity limit is polled with the Newest policy (volatile QoS{1}) and kept in node state once received. The cycle is skipped while odometry, acceleration or the trajectory were never received; their age is never checked.
+- **Citation:**
+  - autoware_core@1.10.0:planning/autoware_velocity_smoother/src/node.cpp:L66 ""~/input/trajectory", 1, std::bind(&VelocitySmootherNode::onCurrentTrajectory, this, _1));", L60 "pub_trajectory_ = create_publisher<Trajectory>("~/output/trajectory", 1);", L63 ""~/output/current_velocity_limit_mps", rclcpp::QoS{1}.transient_local());", L466 "current_odometry_ptr_ = sub_current_odometry_->take_data();", L468 "external_velocity_limit_ptr_ = sub_external_velocity_limit_->take_data();", L440 "if (!current_odometry_ptr_ || !base_traj_raw_ptr_ || !current_acceleration_ptr_) {"
+  - autoware_core@1.10.0:planning/autoware_velocity_smoother/include/autoware/velocity_smoother/node.hpp:L97 "this, "/localization/kinematic_state");", L103 "VelocityLimit, autoware_utils_rclcpp::polling_policy::Newest>::SharedPtr", L106 "this, "~/input/external_velocity_limit_mps");"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/preset/default_preset.yaml:L137-L138 "name: velocity_smoother_type" "default: JerkFiltered"
+- **Status:** adopted
+
+### AWF-PLN-012 — external velocity limit selector: event-driven, lowest limit wins, volatile output
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_external_velocity_limit_selector/launch/external_velocity_limit_selector.contract.yaml (planned) — nodes.external_velocity_limit_selector
+- **Statement:** The selector has no timer: each arriving API limit (QoS{1} transient_local), internal candidate (QoS{10} transient_local, from motion_velocity_planner and the MRM comfortable-stop operator) or clear command (QoS{10} transient_local) updates a table keyed by sender and publishes the hardest limit once, depth 1, volatile, to /planning/scenario_planning/max_velocity. With an empty table the limit is the planning `max_vel` (AWF-SYS-037). Nothing is published before the first input arrives.
+- **Citation:** autoware_universe@0.53.2:planning/autoware_external_velocity_limit_selector/src/external_velocity_limit_selector_node.cpp:L123 ""input/velocity_limit_from_api", rclcpp::QoS{1}.transient_local(),", L127 ""input/velocity_limit_from_internal", rclcpp::QoS{10}.transient_local(),", L131 ""input/velocity_limit_clear_command_from_internal", rclcpp::QoS{10}.transient_local(),", L136 "this->create_publisher<VelocityLimit>("output/external_velocity_limit", 1);", L152, L164, L179 "publishVelocityLimit(velocity_limit);", L247 "default_velocity_limit.max_velocity = param.max_vel;"
+- **Inputs:** AWF-SYS-037 (max_vel), AWF-SYS-017 (comfortable-stop operator publishes its candidate transient_local)
+- **Status:** adopted
+
+### AWF-PLN-013 — hazard lights selector: 10 Hz OR of cached commands
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_hazard_lights_selector/launch/hazard_lights_selector.contract.yaml (planned) — nodes.autoware_hazard_lights_selector
+- **Statement:** A timer of period 1000/`update_rate` ms (integer, 100 ms) publishes /planning/hazard_lights_cmd (depth 1): ENABLE if the last planning command or the last system command was ENABLE. The two inputs (depth 1) are stored in callbacks without an age check.
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/autoware_hazard_lights_selector/hazard_lights_selector.param.yaml:L16 "update_rate: 10  # Hz"
+  - autoware_universe@0.53.2:planning/autoware_hazard_lights_selector/src/node.cpp:L35 "const auto period_ms = 1000 / params_.update_rate;", L40 ""input/planning/hazard_lights_command", 1,", L44 ""input/system/hazard_lights_command", 1,", L50 ""output/hazard_lights_command", 1);", L61 "hazard_lights_command_from_planning_ = msg;", L77 "if (hazard_lights_command_from_planning_) {"
+- **Status:** adopted
+
+### AWF-PLN-014 — planning validator: trajectory-triggered, standalone, gate to /planning/trajectory
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_validator/launch/planning_validator.contract.yaml (planned) — nodes.planning_validator
+- **Statement:** The validator is a standalone process. It runs once per arriving /planning/scenario_planning/velocity_smoother/trajectory (QoS{1}) and publishes /planning/trajectory and its status (depth 1). Kinematics, acceleration, obstacle pointcloud (SensorDataQoS depth 1), traffic signals and operation mode are polled; route and map are transient_local. It publishes nothing until trajectory, kinematics, acceleration, pointcloud and route/map have each been received once. While Autoware is not in autonomous control the verdicts are reset to valid.
+- **Citation:**
+  - autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/launch/planning_validator.launch.xml:L46 "<node pkg="autoware_planning_validator" exec="autoware_planning_validator_node" name="planning_validator" namespace="" output="both">"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_launch/launch/planning.launch.xml:L191 "<let name="validator_input_trajectory" value="/planning/scenario_planning/velocity_smoother/trajectory"", L195 "<arg name="output_trajectory" value="/planning/trajectory"/>"
+  - autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L36 ""~/input/trajectory", rclcpp::QoS{1},", L44 "pub_traj_ = create_publisher<Trajectory>("~/output/trajectory", 1);", L45 "pub_status_ = create_publisher<PlanningValidatorStatus>("~/output/validation_status", 1);", L136 "if (!isDataReady()) return;", L155 "if (!flag_autonomous_control_enabled_) {"
+  - autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/types.hpp:L120 "if (!obstacle_pointcloud) {", L124 "if (!route_handler->isHandlerReady()) {"
+- **Status:** adopted
+
+### AWF-PLN-015 — validator handling of an invalid trajectory
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_validator/launch/planning_validator.contract.yaml (planned) — nodes.planning_validator.paths.validate.fault_reaction
+- **Statement:** When a check fails, the validator publishes according to the most severe handling type requested by the failing checks: 0 the invalid trajectory as it is, 1 the last valid trajectory, 2 a soft stop on the last valid trajectory (-1.0 m/s^2, 0.3 m/s^3). The default is 0; only the trajectory-shift check requests 2. With no valid trajectory in the past it publishes nothing.
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L22 "default_handling_type: 0", L34 "soft_stop_deceleration: -1.0 # [m/s^2]", L35 "soft_stop_jerk_lim: 0.3 # [m/s^3]"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/trajectory_checker.param.yaml:L66 "handling_type: 2  # handling types are defined in common planning validator parameters"
+  - autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L208-L209 "if (handling_type == InvalidTrajectoryHandlingType::PUBLISH_AS_IT_IS) {" "pub_traj_->publish(*data->current_trajectory);", L217-L218 "if (!data->last_valid_trajectory) {" "// trajectory is not published.", L234 "if (handling_type == InvalidTrajectoryHandlingType::USE_PREVIOUS_RESULT_WITH_SOFT_STOP) {"
+- **Status:** adopted
+
+### AWF-PLN-016 — validator trajectory-checker thresholds
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_validator/launch/planning_validator.contract.yaml (planned) — header comment (thresholds are functional, not timing; recorded so a deployment sees them)
+- **Statement:** interval 100.0 m, curvature 1.0 1/m, relative angle 2.0 rad, lateral acceleration 9.8 m/s^2, longitudinal acceleration -9.8 / 9.8 m/s^2, lateral jerk 7.0 m/s^3, steering 1.414 rad, steering rate 10.0 rad/s, distance deviation 100.0 m, longitudinal distance deviation 1.0 m, velocity deviation 100.0 m/s, yaw deviation 1.5708 rad, forward length (deceleration -3.0 m/s^2, margin 2.0 m), trajectory shift (lateral 0.5 m, forward 1.0 m, backward 0.1 m). A violation is a diagnostic ERROR on the first occurrence (`diag_error_count_threshold` 0).
+- **Citation:** autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/trajectory_checker.param.yaml:L19 "threshold: 100.0", L22 "threshold: 1.0", L25 "threshold: 2.0 # (= 115 degree)", L28 "threshold: 9.8", L31 "threshold: -9.8", L34 "threshold: 9.8", L37 "threshold: 7.0", L40 "threshold: 1.414", L43 "threshold: 10.0", L46 "threshold: 100.0", L49 "threshold: 1.0", L52 "threshold: 100.0", L55 "threshold: 1.5708 # (= 90 degrees)", L59 "acceleration: -3.0", L60 "margin: 2.0", L63 "lat_shift_th: 0.5", L64 "forward_shift_th: 1.0", L65 "backward_shift_th: 0.1"; autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L29 "diag_error_count_threshold: 0"
+- **Status:** adopted
+
+### AWF-PLN-017 — validator latency check 1.0 s from the planning tick
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_validator/launch/planning_validator.contract.yaml (planned) — nodes.planning_validator.sub.trajectory.max_age
+- **Statement:** The latency checker judges now - header.stamp of the incoming trajectory (the behavior path planner tick, AWF-PLN-004) against `latency_checker.threshold` = 1.0 s and reports "trajectory_validation_latency". It requests no handling type, so with the default handling a late trajectory is still published.
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/latency_checker.param.yaml:L17 "enable: true", L18 "threshold: 1.0"
+  - autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator_latency_checker/src/latency_checker.cpp:L52 "const auto latency = (clock_->now() - current_trajectory.header.stamp).seconds();", L55 "status->is_valid_latency = latency <= latency_threshold_;", L63 "context_->diag_updater->add("trajectory_validation_latency", [&](auto & stat) {"
+- **Status:** adopted
+
+### AWF-PLN-018 — validator drops traffic signals older than 0.5 s
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_validator/launch/planning_validator.contract.yaml (planned) — nodes.planning_validator.sub.traffic_signals.max_age
+- **Statement:** The intersection checks ignore a traffic-signal message whose stamp is older than `th_traffic_light_timeout` = 0.5 s (treated as unknown). This is the only input age check in the planning chain that changes behaviour.
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L38 "th_traffic_light_timeout: 0.5 # [s]"
+  - autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/types.hpp:L218-L219 "const auto elapsed_time = (clock->now() - traffic_signals->stamp).seconds();" "if (elapsed_time > params.th_traffic_light_timeout) {"
+- **Status:** adopted
+
+### AWF-PLN-019 — validator diagnostics and their route into the graph
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_validator/launch/planning_validator.contract.yaml (planned) — nodes.planning_validator.paths.validate (diagnostic output); input to GAP-PLN-009
+- **Statement:** The validator force-updates its diagnostics in the trajectory callback and, through the diagnostic updater, republishes the last status every 1.0 s. The planning diagnostic graph ANDs the routing state, two topic-rate checks (route, /planning/trajectory) and eleven validator checks (finite, interval, curvature, relative angle, lateral acceleration, acceleration, deceleration, steering, steering rate, velocity deviation, trajectory shift) into /autoware/planning, which gates the autonomous mode (AWF-SYS-022).
+- **Citation:**
+  - autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/types.hpp:L244 "diag_updater->force_update();"
+  - autoware_core@1.10.0:common/autoware_agnocast_wrapper/include/autoware/agnocast_wrapper/diagnostic_updater.hpp:L100 "explicit Updater(autoware::agnocast_wrapper::Node * node, double period = 1.0)"
+  - autoware_launch@0.53.0:autoware_launch/config/system/diagnostics/planning.yaml:L9-L11 "- { type: link, link: /autoware/planning/topic_rate_check/route }" "- { type: link, link: /autoware/planning/topic_rate_check/trajectory }" "- { type: link, link: /autoware/planning/trajectory_validation }", L16 "- { type: link, link: /autoware/planning/trajectory_validation/finite }", L26 "- { type: link, link: /autoware/planning/trajectory_validation/trajectory_shift }"
+- **Inputs:** AWF-SYS-022, AWF-SYS-023
+- **Status:** adopted
+
+### AWF-PLN-020 — /planning/trajectory interface: reliable, volatile, depth 1, 10 s at 0.1 s
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_validator/launch/planning_validator.contract.yaml (planned) — nodes.planning_validator.pub.trajectory.qos; the trajectory_follower contract's reference_trajectory subscription
+- **Statement:** The component interface spec fixes /planning/trajectory as reliable, volatile, depth 1; the validator publisher matches it. The documentation describes the trajectory as about 10 s long with points about 0.1 s apart. The route (/planning/route) is reliable, transient_local, depth 1.
+- **Citation:**
+  - autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/planning.hpp:L72 "static constexpr char name[] = "/planning/trajectory";", L73 "static constexpr size_t depth = 1;", L74 "static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_RELIABLE;", L75 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_VOLATILE;", L66 "static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
+  - autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/components/planning/index.md:L127 "The trajectory is usually 10 seconds long with a 0.1 second interval."
+  - autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/planning.md:L59 "| Trajectory     | `/planning/trajectory`"
+- **Status:** adopted
+
+### AWF-PLN-021 — documented planning rates: trajectory 10 Hz, localization 50 Hz, perception 10 Hz
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/planning.contract.yaml (planned) — pub.trajectory.min_rate, sub arrival assumptions; inputs to GAP-PLN-002..-007
+- **Statement:** AWF's temporal metrics give the trajectory update rate as 10 Hz (AWOV-011), the localization rate received by planning as 50 Hz (AWOV-009) and the perception rate as 10 Hz (AWOV-001); the planning response time (AWOV-010, beginning of planning to the trajectory consumed in control) has no reference value.
+- **Citation:** autoware-documentation@e4a457b:docs/tutorials/others/defining-temporal-performance-metrics.md:L94 "| AWOV-011 | **Message rate** from CPA #21 to CPA #22             | Update rate of Trajectory message from Planning.", L92 "| AWOV-009 | **Message rate** from CPA #17 to CPA #19             | Update rate of Localization result received by Planning.", L84 "| AWOV-001 | **Message rate** from CPA #9 to CPA #18              | Update rate of result from Prediction to Planning.", L93 "| AWOV-010 | **Response time** from CPA #20 to CPA #23            | Processing time from beginning of Planning to consumption of Trajectory message in Control."
+- **Status:** adopted
+
+### AWF-PLN-022 — Autoware measures planning latency at the validator
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/planning.contract.yaml (planned) — event_chains.tick_to_trajectory (measurement point)
+- **Statement:** The pipeline latency monitor takes the planning step's latency from the validator status (the latency of AWF-PLN-017: tick to validation) and adds a fixed 100 ms planning offset (AWF-SYS-039) inside its 1000 ms pipeline threshold (AWF-SYS-030). This is the only end-to-end planning latency Autoware observes.
+- **Citation:** autoware_launch@0.53.0:autoware_launch/config/system/pipeline_latency_monitor/pipeline_latency_monitor.param.yaml:L44 "/planning/planning_validator/validation_status", L60 "- 100.0 # planning"
+- **Inputs:** AWF-SYS-030, AWF-SYS-039, AWF-PLN-017
+- **Status:** adopted
+
+### AWF-PLN-023 — planning processes and containers
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/{behavior_planning,motion_planning}.contract.yaml (planned) — processes
+- **Statement:** behavior_path_planner and behavior_velocity_planner share behavior_planning_container; elastic_band_smoother, path_optimizer and motion_velocity_planner share motion_planning_container (both component_container_mt in the resolved tree), all with use_intra_process_comms false. The scenario selector, velocity smoother, velocity limit selector, hazard lights selector and validator are standalone processes.
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_launch/launch/scenario_planning/lane_driving/behavior_planning/behavior_planning.launch.xml:L192 "name="behavior_planning_container"", L236 "<extra_arg name="use_intra_process_comms" value="false"/>"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_launch/launch/scenario_planning/lane_driving/motion_planning/motion_planning.launch.xml:L74 "name="motion_planning_container"", L94 "<extra_arg name="use_intra_process_comms" value="false"/>"
+- **Status:** adopted
+
+### AWF-PLN-024 — mission planner: latched route and state, one-shot readiness timer
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_mission_planner_universe/launch/mission_planner.contract.yaml (planned) — nodes.{mission_planner,route_selector}
+- **Statement:** The mission planner publishes route and route state transient_local depth 1 (matching the interface spec of AWF-PLN-020); odometry is a depth-1 callback; a 0.1 s timer checks map and odometry until the route API is ready and is then cancelled. Route changes come through services, not on a period, so the mission planner is not on the periodic trajectory path.
+- **Citation:** autoware_universe@0.53.2:planning/autoware_mission_planner_universe/src/mission_planner/mission_planner.cpp:L130 "pub_route_ = create_publisher<LaneletRoute>("~/route", durable_qos);", L131 "pub_state_ = create_publisher<RouteState>("~/state", durable_qos);", L107 ""~/input/odometry", rclcpp::QoS(1), std::bind(&MissionPlanner::on_odometry, this, _1));", L137 "this, get_clock(), 0.1s, [this] { check_initialization(); });", L196 "data_check_timer_->cancel();"
+- **Status:** adopted
+
+### AWF-PLN-025 — informational planning nodes at 10 Hz
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_evaluator/launch/planning_evaluator.contract.yaml, autoware_remaining_distance_time_calculator/launch/remaining_distance_time_calculator.contract.yaml (planned) — paths.*.trigger
+- **Statement:** The planning evaluator runs on a hard-coded 100 ms timer and publishes metrics depth 1; the remaining distance/time calculator (enabled by the default preset) runs at `update_rate` = 10 Hz and publishes reliable, volatile, depth 10. Neither feeds the trajectory path or a diagnostic-graph unit.
+- **Citation:**
+  - autoware_universe@0.53.2:evaluator/autoware_planning_evaluator/src/planning_evaluator_node.cpp:L56 "this, get_clock(), 100ms, std::bind(&PlanningEvaluatorNode::onTimer, this));", L138 "metrics_pub_ = create_publisher<MetricArrayMsg>("~/metrics", 1);"
+  - autoware_universe@0.53.2:planning/autoware_remaining_distance_time_calculator/config/remaining_distance_time_calculator.param.yaml:L3 "update_rate: 10.0"
+  - autoware_universe@0.53.2:planning/autoware_remaining_distance_time_calculator/src/remaining_distance_time_calculator_node.cpp:L72 "rclcpp::QoS(rclcpp::KeepLast(10)).durability_volatile().reliable());", L82 "const auto period_ns = rclcpp::Rate(param.update_rate).period();"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/preset/default_preset.yaml:L169-L170 "name: launch_remaining_distance_time_calculator" "default: "true""
+- **Status:** adopted
+
+### AWF-PLN-026 — parking scenario nodes at 10 Hz
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/parking.contract.yaml (planned) — nodes.{costmap_generator,freespace_planner}.paths.*.trigger
+- **Statement:** The costmap generator and the freespace planner run on timers of `update_rate` = 10 Hz; they produce output only while the scenario selector selects PARKING.
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/costmap_generator.param.yaml:L19 "update_rate: 10.0"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/parking/freespace_planner/freespace_planner.param.yaml:L19 "update_rate: 10.0"
+  - autoware_universe@0.53.2:planning/autoware_costmap_generator/src/costmap_generator.cpp:L183 "const auto period_ns = rclcpp::Rate(param_->update_rate).period();"
+  - autoware_universe@0.53.2:planning/autoware_freespace_planner/src/autoware_freespace_planner/freespace_planner_node.cpp:L110 "const auto period_ns = rclcpp::Rate(node_param_.update_rate).period();"
+- **Status:** adopted
+
+### AWF-PLN-027 — topic monitor on /planning/trajectory
+- **Class:** 1 (AWF)
+- **Applies to:** input to GAP-PLN-007 (the monitor itself is the component_state_monitor contract's, AWF-SYS-024)
+- **Statement:** The planning output is watched by topic_state_monitor_scenario_planning_trajectory with warn 5 Hz, error 1 Hz and a 1.0 s timeout; it is the only detector of a silent planning output that reaches the graph.
+- **Citation:** autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L96 "node_name_suffix: scenario_planning_trajectory", L97 "topic: /planning/trajectory", L101 "warn_rate: 5.0", L102 "error_rate: 1.0", L103 "timeout: 1.0"
+- **Inputs:** AWF-SYS-024
+- **Status:** adopted
+
+### AWF-PLN-028 — API maximum-velocity input is documented
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_external_velocity_limit_selector/launch/external_velocity_limit_selector.contract.yaml (planned) — sub.velocity_limit_from_api (external side)
+- **Statement:** The planning interface documents /planning/scenario_planning/max_velocity_default as the maximum velocity the operator sets; the velocity limit selector and the behavior velocity planner subscribe to it transient_local. In the default tree no node publishes it (Findings 7).
+- **Citation:**
+  - autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/planning.md:L41 "| Max velocity           | `/planning/scenario_planning/max_velocity_default`"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_launch/launch/scenario_planning/lane_driving/behavior_planning/behavior_planning.launch.xml:L202 "<remap from="~/input/external_velocity_limit_mps" to="/planning/scenario_planning/max_velocity_default"/>"
+- **Status:** adopted
+
+## Class 2 — missing from AWF
+
+### GAP-PLN-001 — periodic planning paths finish within their period
+- **Class:** 2 (missing from AWF)
+- **Applies to:** every planned planning contract — each timer path's max_latency equal to its period: behavior_path_planner.plan (100 ms), scenario_selector.select (100 ms), autoware_hazard_lights_selector.select (100 ms), costmap_generator and freespace_planner (100 ms), planning_evaluator (100 ms), remaining_distance_time_calculator (100 ms)
+- **Statement:** Each periodic planning callback completes within its own period (implicit deadline = period), with the period read from the parameter the node reads (planning_hz, update_rate) or the hard-coded 100 ms.
+- **Reason:** Autoware states the rates (AWF-PLN-001, -010, -013, -025, -026) but no deadline. Without one a timer path is unschedulable for the mapper and an overrun silently delays the next release; for the behavior path planner an overrun lowers the trajectory rate below the documented 10 Hz (AWF-PLN-021) and starts the GAP-PLN-007 outage clock. Implicit deadline = period is the standard periodic task model (Liu and Layland 1973), as in GAP-CTL-020.
+- **Inputs:** AWF-PLN-001, AWF-PLN-010, AWF-PLN-013, AWF-PLN-025, AWF-PLN-026
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** unknown — measure (no deadline, no overrun detection; the behavior path planner's run time on a real map has never been stated against 100 ms)
+
+### GAP-PLN-002 — every event-driven stage keeps up with the 10 Hz path
+- **Class:** 2 (missing from AWF)
+- **Applies to:** behavior_planning.contract.yaml — behavior_velocity_planner.paths.plan.max_latency; motion_planning.contract.yaml — {elastic_band_smoother,path_optimizer,motion_velocity_planner}.paths.*.max_latency; scenario_planning.contract.yaml — velocity_smoother.paths.smooth.max_latency; scenario_selector.contract.yaml — paths.relay.max_latency; planning_validator.contract.yaml — paths.validate.max_latency (all planned)
+- **Statement:** Each event-driven stage completes the processing of one message within one planning period (1/planning_hz = 100 ms), and the sum over the chain obeys GAP-PLN-003.
+- **Reason:** Every stage subscribes with depth 1 (AWF-PLN-005, -007, -008, -010, -011, -014). A stage slower than the arrival period does not queue: the newer path overwrites the waiting one, so the trajectory rate seen by control falls below 10 Hz (AWF-PLN-021) and the output is built from an older tick. Stages in one container (AWF-PLN-023) share the container's threads, so their budgets also bound each other's interference.
+- **Inputs:** AWF-PLN-001, AWF-PLN-023
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** unknown — measure (each node publishes ~/debug/processing_time_ms; no node compares it with a budget)
+
+### GAP-PLN-003 — planning tick to /planning/trajectory within 200 ms
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_planning_launch/launch/planning.contract.yaml (planned) — event_chains.tick_to_trajectory.max_latency (from behavior_path_planner.plan to planning_validator.pub.trajectory)
+- **Statement:** From the behavior path planner tick (the header.stamp it writes) to the publication of the trajectory built from it on /planning/trajectory: at most 2 planning periods (200 ms at planning_hz 10).
+- **Reason:** AWF bounds this latency nowhere (AWOV-010 has no reference value, AWF-PLN-021). Its only checks are 1.0 s gates (scenario selector AWF-PLN-010, validator AWF-PLN-017) that are 10 planning periods wide; at Autoware's sample ODD speed (4.17 m/s) 1.0 s is 4.2 m of travel on a stale plan, most of the 5.0 m obstacle stop margin (AWF-SYS-038). Arithmetic: one period (100 ms) for the seven-stage compute (GAP-PLN-002 bounds each stage by a period, so the pipeline is throughput-stable only if the whole chain fits about one period of compute) plus one period of slack for the stages that share a container and the five inter-process hops. The bound is consistent with Autoware's own latency model, which adds a fixed 100 ms planning offset to the measured part (AWF-PLN-022, AWF-SYS-039), and with the 0.5 s response delay the behavior velocity modules assume (AWF-PLN-006): 200 ms planning + 30 ms control (AWF-CTL-001) + 200 ms vehicle (AWF-SYS-039) = 430 ms < 500 ms.
+- **Inputs:** AWF-PLN-001, AWF-PLN-004, AWF-PLN-006, AWF-PLN-022, AWF-SYS-039, AWF-SYS-038, AWF-CTL-001
+- **Status:** proposed (measurement)
+- **Autoware 2.1.0 meets it:** unknown — measure (the validator status carries exactly this latency, AWF-PLN-017; Autoware only alarms at 1.0 s)
+
+### GAP-PLN-004 — obstacle data to a trajectory that reflects it within 300 ms
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_planning_launch/launch/planning.contract.yaml (planned) — event_chains.{objects_to_trajectory,obstacle_pointcloud_to_trajectory}.max_latency (perception sample arriving at motion_velocity_planner / behavior_velocity_planner to /planning/trajectory)
+- **Statement:** A new objects or obstacle-pointcloud message is reflected in /planning/trajectory within 300 ms of its arrival at planning.
+- **Reason:** The obstacle modules poll their inputs when a path arrives (AWF-PLN-005, -008), and paths arrive once per tick (AWF-PLN-001), so a message that arrives just after a take waits one planning period (100 ms) before it is used; the chain from that take to the output is bounded by GAP-PLN-003 (200 ms, a conservative bound since the motion velocity planner is late in the chain). 100 + 200 = 300 ms. This is the planning share of the obstacle reaction that the e2e register sums with perception and control; AWF states none of it.
+- **Inputs:** GAP-PLN-003, AWF-PLN-001, AWF-PLN-005, AWF-PLN-008, AWF-PLN-021
+- **Status:** proposed (measurement)
+- **Autoware 2.1.0 meets it:** unknown — measure
+
+### GAP-PLN-005 — input age limits at the planners
+- **Class:** 2 (missing from AWF)
+- **Applies to:** behavior_planning.contract.yaml, motion_planning.contract.yaml, scenario_planning.contract.yaml, planning_validator.contract.yaml (planned) — sub.{objects,obstacle_pointcloud,occupancy_grid}.max_age = 300 ms and sub.{odometry,acceleration}.max_age = 100 ms on behavior_path_planner, behavior_velocity_planner, elastic_band_smoother, path_optimizer, motion_velocity_planner, velocity_smoother, planning_validator
+- **Statement:** At the moment a planner takes an input, objects, obstacle pointcloud and occupancy grid are at most 300 ms old, odometry and acceleration at most 100 ms old, measured from header.stamp.
+- **Reason:** All planners poll with the Latest policy, which returns the last message forever (AWF-PLN-002, -005, -007, -008, -011, -014); only the behavior path planner checks age, at 0.9 s, against the DDS publish time, and keeps planning anyway (AWF-PLN-003). A dead perception or localization therefore leaves obstacle stops and the trajectory start computed from frozen data while the outputs look fresh. Arithmetic: perception at 10 Hz (AWOV-001): 2 lost messages plus the newest one in transit = 3 periods = 300 ms. Odometry at 50 Hz (AWOV-009): 3 EKF periods (60 ms) plus 40 ms transport and cache wait = 100 ms, the same bound the controller gets (GAP-CTL-004). header.stamp, not the publish time, because a relayed or re-published old message must not look fresh (Findings 13).
+- **Inputs:** AWF-PLN-002, AWF-PLN-003, AWF-PLN-021, GAP-CTL-004
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** no — the behavior path planner checks 0.9 s of publish-time age and ignores the result; the other planners check presence only; add header.stamp age checks
+
+### GAP-PLN-006 — a stale planning input is a diagnosed fault within one period
+- **Class:** 2 (missing from AWF)
+- **Applies to:** the planning contracts of GAP-PLN-005 — sub.*.fault_reaction; autoware_launch/config/system/diagnostics/planning.yaml (deployment overlay) — a unit linking the age diagnostics into /autoware/planning
+- **Statement:** When an input of GAP-PLN-005 exceeds its max_age while Autoware drives autonomously, the node reports a diagnostic ERROR within one planning period (100 ms), and that diagnostic is linked into /autoware/planning so the autonomous mode becomes unavailable and the MRM handler acts (AWF-SYS-021, -022).
+- **Reason:** A requirement without a reaction is not checkable at run time. Autoware's one existing age diagnostic (behavior path planner "incoming_message_timeout") is ERROR on a 0.9 s timeout but no graph unit reads it, and the planner keeps planning (AWF-PLN-003, Findings 1). Charging one period: the planners publish diagnostics from their trigger callback (the behavior path planner every tick), so the ERROR is out by the next tick; the route after the graph is the system register's (GAP-SYS-006 counts it inside the 1.2 s FDTI only for silent streams, so this is faster).
+- **Inputs:** GAP-PLN-005, AWF-PLN-003, AWF-PLN-019, AWF-SYS-021, AWF-SYS-022
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** no — no planner except the behavior path planner reports age, and its diagnostic is not linked in planning.yaml (L9-L11); add the diagnostics and the graph units
+
+### GAP-PLN-007 — /planning/trajectory silent for 3 planning periods is a fault
+- **Class:** 2 (missing from AWF)
+- **Applies to:** planning_validator.contract.yaml (planned) — pub.trajectory.min_rate 10 Hz and the consumer-side max_outage 300 ms; tier4_system_launch/launch/system.contract.yaml — hazard input (proposal for the system register)
+- **Statement:** An outage of /planning/trajectory longer than 3 planning periods (300 ms) while Autoware drives autonomously is detected and routed as a planning fault.
+- **Reason:** When any stage stops, the validator stops publishing and the controller keeps following the last trajectory; the controller's own 0.9 s check (AWF-CTL-007) reaches no reaction, and the validator keeps republishing its last OK verdict every 1.0 s (AWF-PLN-019, Findings 5), so the only route is the topic monitor: 1.0 s timeout + ticks = 1.2 s (AWF-PLN-027, GAP-SYS-006). At the sample ODD speed that is 5.0 m on an un-updated plan, the whole obstacle stop margin (AWF-SYS-038), and an obstacle that appeared meanwhile is never stopped for (GAP-PLN-004 cannot start). 300 ms = 3 periods at the documented 10 Hz (AWF-PLN-021): it tolerates two lost or late outputs, the same multiplier as GAP-PLN-005.
+- **Inputs:** AWF-PLN-021, AWF-PLN-019, AWF-PLN-027, AWF-CTL-007, GAP-SYS-006
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** no — detection is 1.2 s through the topic monitor; needs a 300 ms watchdog (for example in the validator, the controller, or a topic monitor with timeout 0.3 s)
+
+### GAP-PLN-008 — trajectory freshness at control 330 ms
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_planning_launch/launch/planning.contract.yaml (planned) — event_chains.tick_to_control.max_latency (behavior_path_planner.plan to controller_node_exe.paths.control); proposal for the e2e register
+- **Statement:** The trajectory the controller uses in a cycle was planned at most 330 ms earlier (age of its header.stamp at the controller's take).
+- **Reason:** AWF's only bound at control is 0.9 s of DDS publish-time age with no reaction (AWF-CTL-007). Arithmetic: chain 200 ms (GAP-PLN-003) + the controller keeps a trajectory until the next replaces it, one planning period (100 ms) + the controller samples it at its 30 ms period (AWF-CTL-001) = 330 ms. The planning tick stamp survives every stage (AWF-PLN-004), so the controller can check it.
+- **Inputs:** GAP-PLN-003, AWF-PLN-001, AWF-PLN-004, AWF-CTL-001, AWF-CTL-007
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** unknown — measure (the controller measures publish-time age against 0.9 s only)
+
+### GAP-PLN-009 — every validator verdict reaches the graph within 100 ms
+- **Class:** 2 (missing from AWF)
+- **Applies to:** planning_validator.contract.yaml (planned) — paths.validate.fault_reaction; autoware_launch/config/system/diagnostics/planning.yaml (deployment overlay)
+- **Statement:** Every check that can make the validator judge a trajectory invalid has a diagnostic that is linked into /autoware/planning, and an invalid verdict reaches the diagnostic graph within one planning period (100 ms).
+- **Reason:** Eight of the nineteen checks are not linked (size, distance deviation, longitudinal distance deviation, yaw deviation, forward trajectory length, latency, intersection collision, rear collision) and the lateral-jerk check has no diagnostic at all (Findings 4), so an invalid trajectory on those checks never removes the autonomous mode; with the default handling (AWF-PLN-015) control follows it. The validator force-updates its diagnostics in the same callback (AWF-PLN-019), so the 100 ms is one aggregator tick (AWF-SYS-018); the route to the MRM is the system register's (GAP-SYS-013).
+- **Inputs:** AWF-PLN-015, AWF-PLN-016, AWF-PLN-017, AWF-PLN-019, AWF-SYS-018, GAP-SYS-013
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** partly — the eleven linked checks reach the graph in the same callback; link the other eight and add a lateral-jerk diagnostic
+
+### GAP-PLN-010 — no invalid trajectory is forwarded in autonomous driving
+- **Class:** 2 (missing from AWF)
+- **Applies to:** planning_validator.contract.yaml (planned) — nodes.planning_validator.paths.validate.safe_state (soft stop on the last valid trajectory)
+- **Statement:** While Autoware drives autonomously the validator never publishes a trajectory it judged invalid; it publishes the soft stop on the last valid trajectory (handling 2) until the MRM takes over.
+- **Reason:** With the default handling type 0 the validator forwards the invalid trajectory (AWF-PLN-015) and the latency check never requests another handling (AWF-PLN-017). Between the verdict and the MRM command at the gate there is at least the graph and handler route (GAP-PLN-009 100 ms + GAP-SYS-013 200 ms), during which control would follow the invalid plan. A deployment meets it by setting default_handling_type 2 and by giving the latency check a handling type.
+- **Inputs:** AWF-PLN-015, AWF-PLN-017, GAP-PLN-009, GAP-SYS-013
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** no — default_handling_type 0 (planning_validator.param.yaml L22); a parameter change for the trajectory checks, a code change for the latency check
+
+### GAP-PLN-011 — selected velocity limit in the trajectory within 200 ms
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_planning_launch/launch/planning.contract.yaml (planned) — event_chains.velocity_limit_to_trajectory.max_latency (external_velocity_limit_selector.pub.external_velocity_limit to planning_validator.pub.trajectory)
+- **Statement:** A new selected velocity limit on /planning/scenario_planning/max_velocity is obeyed by /planning/trajectory within 200 ms.
+- **Reason:** The MRM comfortable stop acts only through this limit (AWF-SYS-008, AWF-SYS-017). The velocity smoother polls the limit when a trajectory arrives (AWF-PLN-011), and trajectories arrive once per planning period: up to 100 ms of waiting + velocity smoother and validator compute, bounded by one period (GAP-PLN-002 on those two stages) = 200 ms. GAP-SYS-013 bounds availability to the selected limit (200 ms) and GAP-SYS-009 charges planning 100 ms (AWF-SYS-039); this entry is the bound the code structure implies, twice that offset, and should replace it in GAP-SYS-009 (proposal for the system register).
+- **Inputs:** AWF-PLN-011, AWF-PLN-012, GAP-PLN-002, GAP-SYS-013, GAP-SYS-009, AWF-SYS-039
+- **Status:** proposed (measurement)
+- **Autoware 2.1.0 meets it:** unknown — measure
+
+### GAP-PLN-012 — an active velocity limit survives a consumer restart
+- **Class:** 2 (missing from AWF)
+- **Applies to:** external_velocity_limit_selector.contract.yaml (planned) — pub.external_velocity_limit.qos (durability transient_local) or a periodic republish path; velocity_smoother and behavior_path_planner sub.external_velocity_limit
+- **Statement:** A velocity smoother or behavior path planner that (re)starts while a limit is active receives the current selected limit before its first output.
+- **Reason:** The selector publishes once per input change, volatile, depth 1 (AWF-PLN-012), and both consumers subscribe volatile (AWF-PLN-002, -011). A respawned velocity smoother during an MRM comfortable stop (limit 0, AWF-SYS-008) plans at max_vel until some sender changes its limit, which during the stop does not happen: the MRM is lost without any fault (Findings 6).
+- **Inputs:** AWF-PLN-012, AWF-PLN-011, AWF-SYS-008, AWF-SYS-017
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** no — make the selector output transient_local (and the consumers' subscriptions), or republish it on a timer
+
+## Class 3 — recommended
+
+### REC-PLN-001 — the validator stays independent of the planners it checks
+- **Class:** 3 (recommended)
+- **Applies to:** autoware_planning_launch/launch/planning.contract.yaml (planned) — independence
+- **Statement:** The planning validator shall not share a process with the behavior or motion planners or the velocity smoother.
+- **Reason:** A crash or a stuck executor in a planning container would take its checker with it; a separate process at least keeps the validator's diagnostics alive (it is the last gate before control). 2.1.0 already runs it standalone (AWF-PLN-014, AWF-PLN-023); the entry keeps that from regressing to a container, as REC-CTL-001 does for the control monitors.
+- **Inputs:** AWF-PLN-014, AWF-PLN-023
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** yes — planning_validator.launch.xml L46 starts a standalone node
+
+### REC-PLN-002 — tighten the two 1.0 s trajectory gates to the chain budget
+- **Class:** 3 (recommended)
+- **Applies to:** scenario_selector.contract.yaml, planning_validator.contract.yaml (planned) — deviation reasons; deployment parameter overlay
+- **Statement:** Set th_max_message_delay_sec (scenario selector) and latency_checker.threshold (validator) to the GAP-PLN-003 budget (0.2 s), give the latency check a handling type, and link its diagnostic.
+- **Reason:** Both gates sit at 1.0 s (AWF-PLN-010, AWF-PLN-017), 5x the chain budget; because they are equal, a trajectory the selector passes almost never fails the validator's check, so the late-trajectory detector is effectively dead (Findings 2). At 0.2 s the validator detects a chain overrun instead of a near-total stall.
+- **Inputs:** GAP-PLN-003, AWF-PLN-010, AWF-PLN-017
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** no — both thresholds are 1.0 s and the latency diagnostic is unlinked
+
+### REC-PLN-003 — hazard lights selector ignores old commands
+- **Class:** 3 (recommended)
+- **Applies to:** hazard_lights_selector.contract.yaml (planned) — sub.{planning,system}_hazard_lights_command.max_age
+- **Statement:** A planning or system hazard-lights command older than 1.0 s (10 selector periods) is treated as absent.
+- **Reason:** The selector ORs the last command of each source forever (AWF-PLN-013): a behavior path planner that dies while requesting ENABLE keeps the hazards on indefinitely, and a dead source is never noticed. Hazard lights are a signal to other road users, not a control loop, so a generous 1.0 s is enough.
+- **Inputs:** AWF-PLN-013
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** no — no age check (node.cpp L61, L77)
+
+### REC-PLN-004 — informational planning nodes run below the trajectory chain
+- **Class:** 3 (recommended)
+- **Applies to:** the platform file — priorities of planning_evaluator, remaining_distance_time_calculator, goal_pose_visualizer, manual_lane_change_handler
+- **Statement:** These nodes run at a lower priority than the trajectory chain and the validator.
+- **Reason:** They feed no trajectory and no graph unit (AWF-PLN-025) but share the CPUs; the planning evaluator polls objects and trajectories and computes metrics on every 100 ms tick. Same rule as REC-SYS-001 for the system's informational nodes.
+- **Inputs:** AWF-PLN-025, REC-SYS-001
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** n/a (deployment choice)
+
+### REC-PLN-005 — measure stage times from the existing debug topics
+- **Class:** 3 (recommended)
+- **Applies to:** the planning contracts — measurement mapping for play_launch measure (GAP-PLN-001..-004, -011)
+- **Statement:** Use each node's ~/debug/processing_time_ms (behavior path planner, behavior velocity planner, smoother, optimizer, motion velocity planner, velocity smoother, scenario selector, validator) and the validator status latency to measure the GAP-PLN-001..-003 budgets before tightening them.
+- **Reason:** Every planning budget above is "unknown — measure"; the nodes already publish their compute time and the validator publishes tick-to-validation latency (AWF-PLN-017, AWF-PLN-022), so measurement needs no code change.
+- **Inputs:** AWF-PLN-017, AWF-PLN-022
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** yes — the topics exist; nothing compares them with a budget
+
+### REC-PLN-006 — measure input age from header.stamp
+- **Class:** 3 (recommended)
+- **Applies to:** behavior_planning.contract.yaml (planned) — note on sub.*.max_age semantics
+- **Statement:** Planning input ages (GAP-PLN-005) are measured from header.stamp, not from the DDS source timestamp the polling helper records.
+- **Reason:** The behavior path planner's timeout measures publish-time age (AWF-PLN-003); a component that re-publishes an old message, or a bag replay, looks fresh to it. The same issue is recorded for the controller (control register, upstream defect 11).
+- **Inputs:** AWF-PLN-003, GAP-PLN-005
+- **Status:** proposed
+- **Autoware 2.1.0 meets it:** no — autoware_utils polling_subscriber.hpp L253 records the source timestamp
+
+## Findings
+
+Autoware 2.1.0 defects found while extracting this register, with the evidence lines, for
+filing as C-finding issues. They complement A1-A8 of docs/upstream.md (A3 already covers
+unchecked polled ages in mrm_handler, controller and gate; Findings 8 extends it to planning).
+
+1. (#48) **Behavior path planner plans on timed-out inputs, and its timeout diagnostic reaches nothing.**
+   The 0.9 s check of objects, odometry and occupancy grid sets ERROR but the tick continues
+   with the stale data (AWF-PLN-003):
+   autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L355 "// `DataReadyStatus::TIMEOUT` is not handled intentionally as the reason in "NOTE" below".
+   No unit of the planning graph reads "incoming_message_timeout"; /autoware/planning links only
+   autoware_launch@0.53.0:autoware_launch/config/system/diagnostics/planning.yaml:L9-L11
+   "- { type: link, link: /autoware/planning/topic_rate_check/route }" "- { type: link, link: /autoware/planning/topic_rate_check/trajectory }" "- { type: link, link: /autoware/planning/trajectory_validation }"
+   (plus the routing state). Consequence: GAP-PLN-005, GAP-PLN-006.
+2. (#49) **Validator latency check is effectively dead.** Its 1.0 s threshold equals the scenario
+   selector's drop threshold, so trajectories that old are mostly dropped before they reach it
+   (autoware_universe@0.53.2:planning/autoware_scenario_selector/config/scenario_selector.param.yaml:L4 "th_max_message_delay_sec: 1.0";
+   autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/latency_checker.param.yaml:L18 "threshold: 1.0");
+   a failure requests no handling type (latency_checker.cpp L55 only sets the status:
+   autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator_latency_checker/src/latency_checker.cpp:L55 "status->is_valid_latency = latency <= latency_threshold_;");
+   "trajectory_validation_latency" is not linked in planning.yaml; and the configured
+   latency_checker.is_critical is never declared (latency_checker.cpp L37-L38 declare only
+   enable and threshold:
+   autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/latency_checker.param.yaml:L19 "is_critical: false").
+   Consequence: REC-PLN-002.
+3. (#50) **Validator forwards invalid trajectories by default.**
+   autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L22 "default_handling_type: 0";
+   autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L208-L209
+   "if (handling_type == InvalidTrajectoryHandlingType::PUBLISH_AS_IT_IS) {" "pub_traj_->publish(*data->current_trajectory);".
+   Consequence: GAP-PLN-010.
+4. (#51) **Eight validator checks are not in the diagnostic graph; lateral jerk has no diagnostic.**
+   The validator registers size, distance_deviation, longitudinal_distance_deviation,
+   yaw_deviation, forward_trajectory_length (trajectory checker), trajectory_validation_latency,
+   intersection_validation_collision_check and rear_collision_check, all four checker plugins
+   being launched by default, but planning.yaml L16-L26 links only finite, interval, curvature,
+   angle, lateral_acceleration, acceleration, deceleration, steering, steering_rate,
+   velocity_deviation and trajectory_shift. The lateral-jerk check makes the trajectory invalid
+   (autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L180 "s.is_valid_lateral_jerk && s.is_valid_longitudinal_max_acc &&")
+   but TrajectoryChecker::setup_diag registers no diagnostic for it (trajectory_checker.cpp
+   L113-L140). Consequence: GAP-PLN-009.
+5. (#52) **Validator diagnostics do not go stale when the planner stops.** The diagnostics are
+   force-updated only in the trajectory callback and otherwise republished with the last verdict
+   by the updater's 1.0 s timer
+   (autoware_core@1.10.0:common/autoware_agnocast_wrapper/include/autoware/agnocast_wrapper/diagnostic_updater.hpp:L100 "explicit Updater(autoware::agnocast_wrapper::Node * node, double period = 1.0)";
+   autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L166 "context_->update_diag();"),
+   so a stalled chain keeps "validated." OK in the graph; only the topic monitor detects it, after
+   autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L103 "timeout: 1.0".
+   Consequence: GAP-PLN-007.
+6. (#53) **Selected velocity limit is volatile and published only on change.** A velocity smoother or
+   behavior path planner that restarts during an MRM comfortable stop never learns the 0 m/s
+   limit:
+   autoware_universe@0.53.2:planning/autoware_external_velocity_limit_selector/src/external_velocity_limit_selector_node.cpp:L136 "this->create_publisher<VelocityLimit>("output/external_velocity_limit", 1);"
+   (published only from the three input callbacks, L152, L164, L179), consumed by
+   autoware_core@1.10.0:planning/autoware_velocity_smoother/include/autoware/velocity_smoother/node.hpp:L106 "this, "~/input/external_velocity_limit_mps");"
+   (default volatile QoS{1}). Consequence: GAP-PLN-012.
+7. (#54) **The documented API maximum velocity has no publisher in the default tree.** The interface
+   page lists /planning/scenario_planning/max_velocity_default as the operator's limit
+   (autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/planning.md:L41 "| Max velocity           | `/planning/scenario_planning/max_velocity_default`"),
+   but its only publisher is the evaluation adapter
+   (autoware_universe@0.53.2:evaluator/autoware_evaluation_adapter/src/velocity_limit.cpp:L30 ""/planning/scenario_planning/max_velocity_default", rclcpp::QoS(1).transient_local());"),
+   launched only for scenario simulation
+   (autoware_launch@0.53.0:tier4_universe_launch/tier4_autoware_api_launch/launch/autoware_api.launch.xml:L7 "<arg name="launch_evaluation_adapter" default="false"/>";
+   autoware_launch@0.53.0:autoware_launch/launch/components/tier4_autoware_api_component.launch.xml:L17 "<arg name="launch_evaluation_adapter" value="$(var scenario_simulation)"/>").
+   Either the documentation or the default launch is wrong.
+8. (#55) **Planners never check input age; the motion velocity planner re-anchors an old pointcloud.**
+   behavior velocity planner, elastic band smoother, path optimizer, motion velocity planner,
+   velocity smoother and validator accept any cached message (AWF-PLN-005, -007, -008, -011,
+   -014). Worse, the motion velocity planner does not drop an obstacle pointcloud 1.0 s or more
+   old: it transforms it with the latest TF instead of the TF at its stamp, so obstacles from an
+   old scan in a moving sensor frame are placed relative to the current pose:
+   autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.cpp:L245-L246
+   "const bool is_pcl_time_valid = (this->get_clock()->now() - rclcpp::Time(msg->header.stamp)) <" "rclcpp::Duration::from_seconds(1.0);",
+   L253 "transform = tf_buffer_.lookupTransform("map", msg->header.frame_id, tf2::TimePointZero);".
+   Consequence: GAP-PLN-005.
+9. (#56) **Design files contradict the code.** The velocity limit selector is declared periodic but has
+   no timer (AWF-PLN-012):
+   autoware_universe@0.53.2:planning/autoware_external_velocity_limit_selector/design/ExternalVelocityLimitSelector.node.yaml:L44 "- periodic: 10.0".
+   The behavior path planner is declared input-triggered but runs on its 10 Hz timer
+   (AWF-PLN-001):
+   autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/design/BehaviorPathPlanner.node.yaml:L125-L126 "- on_input: route" "- on_input: odometry".
+10. (#57) **Dead validator rate parameter.** planning_validator.param.yaml sets a rate that the
+    trajectory-triggered node never declares (only test utilities set it):
+    autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L16 "planning_hz: 10.0".
+11. (#58) **Hazard lights selector latches commands with no age.** A dead behavior path planner that
+    last requested ENABLE keeps the hazard lights on:
+    autoware_universe@0.53.2:planning/autoware_hazard_lights_selector/src/node.cpp:L61 "hazard_lights_command_from_planning_ = msg;", L77 "if (hazard_lights_command_from_planning_) {".
+    Consequence: REC-PLN-003.
+12. (#59) **Scenario selector drops late trajectories silently.** A trajectory older than 1.0 s is
+    dropped with a throttled WARN only, no diagnostic, so the resulting outage is visible only to
+    the 1.0 s topic monitor:
+    autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L435 ""trajectory is delayed: scenario = %s, delay = %f, th_max_message_delay = %f",".
+13. (#60) **Planning input ages use the publish time.** The behavior path planner's timeout reads the
+    DDS source timestamp (same defect as control register item 11):
+    autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/behavior_path_planner.param.yaml:L6 "# The timeout means the time between source timestamp and current time.".
+    Consequence: REC-PLN-006.
