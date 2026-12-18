@@ -76,7 +76,7 @@ modes:
     requires: []
     reaction: system.emergency_stop
     # [GAP-SYS-010] while the MRC is active the vehicle command must not accelerate; the
-    #   operator ramps from the last nominal acceleration ([REC-SYS-003]), so a positive
+    #   operator ramps from the last nominal acceleration (remedy: start at min(a_prev, 0)), so a positive
     #   acceleration at MRM entry violates this for up to a_prev / 1.5 m/s^3
     commands:
       /control/command/control_cmd:
@@ -177,8 +177,8 @@ event_chains:
     max_latency: { duration: 200ms, source: requirement }
 
 # [GAP-SYS-017] the MRM chain must not share a process or container with the
-#   nominal planning and control it replaces (#7288 R3: a monitor must not share a
-#   failure mode with what it monitors)
+#   nominal planning and control it replaces (ISO 26262-9 dependent failures: a
+#   monitor must not share a failure mode with what it monitors)
 independence:
   - of: [/system/mrm_handler, /system/mrm_emergency_stop_operator, /control/trajectory_follower/controller_node_exe]
     coupling_factors: [process, container]

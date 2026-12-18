@@ -9,8 +9,9 @@ Errors (exit 1):
   untagged   a line writes a tagged-class key and neither it nor an ancestor
              carries a tag
   undefined  a tag ID has no entry in docs/requirements/*.md
+  withdrawn  a tag cites an entry whose Status is withdrawn
 Warnings:
-  unused     a register entry no file uses
+  unused     a register entry no file uses (withdrawn entries excepted)
 Platform files (*.system.<target>.yaml) are checked too, but only warned.
 """
 import pathlib
@@ -20,6 +21,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TAG = re.compile(r"\[((?:AWF|GAP|REC)-[A-Z0-9]+-\d{3})\]")
 ENTRY = re.compile(r"^###\s+((?:AWF|GAP|REC)-[A-Z0-9]+-\d{3})\b", re.M)
+WITHDRAWN = re.compile(r"^- \*\*Status:\*\*\s+withdrawn\b", re.M)
 KEYS = {
     # requirements
     "min_rate", "max_rate", "max_age", "max_outage", "availability", "max_latency", "max_jitter", "drop",
@@ -86,10 +88,15 @@ def lint_file(path, rel):
 
 
 def main():
-    register = {}
+    register, withdrawn = {}, set()
     for md in sorted((ROOT / "docs" / "requirements").glob("*.md")):
-        for m in ENTRY.finditer(md.read_text()):
+        text = md.read_text()
+        entries = list(ENTRY.finditer(text))
+        for i, m in enumerate(entries):
             register[m.group(1)] = md.relative_to(ROOT)
+            end = entries[i + 1].start() if i + 1 < len(entries) else len(text)
+            if WITHDRAWN.search(text, m.end(), end):
+                withdrawn.add(m.group(1))
     errors, warnings, used_all = [], [], set()
     files = [p for p in ROOT.rglob("*.yaml")
              if ".git" not in p.parts and "docs" not in p.parts
@@ -101,7 +108,9 @@ def main():
         (warnings if ".system." in p.name else errors).extend(errs)
         for tag in sorted(used - register.keys()):
             errors.append(f"{rel}: undefined tag {tag} (no entry in docs/requirements/)")
-    for tag in sorted(register.keys() - used_all):
+        for tag in sorted(used & withdrawn):
+            errors.append(f"{rel}: tag {tag} cites a withdrawn entry ({register[tag]})")
+    for tag in sorted(register.keys() - used_all - withdrawn):
         warnings.append(f"{register[tag]}: unused register entry {tag}")
     for w in warnings:
         print("warning:", w)

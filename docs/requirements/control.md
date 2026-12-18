@@ -615,6 +615,14 @@ system contract's; proposals for them are in the authoring report, not here.
 - **Status:** adopted (derived)
 - **Autoware 2.1.0 meets it:** unknown — measure (the validator runs on each control_cmd; its run time against 30 ms never measured)
 
+### GAP-CTL-022 — monitors independent of the command path
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_control_launch/launch/control.contract.yaml — independence
+- **Statement:** AEB and the collision detector shall not share a process with the controller or the gate.
+- **Reason:** A monitor that shares a process with what it monitors fails with it: ISO 26262-9:2018 clause 7 (analysis of dependent failures: a shared process is a common cause of failure of the monitor and the monitored element) and ISO 26262-6:2018 Annex D (freedom from interference between software elements). Autoware states this failure mode for AEB itself: https://github.com/autowarefoundation/autoware_universe/issues/5633 ("If any control module fails, AEB will also fail since this node is included in the control container"). The MRM chain carries the same requirement (GAP-SYS-017), so both monitors have one class. Replaces REC-CTL-001 (#127).
+- **Status:** adopted
+- **Autoware 2.1.0 meets it:** yes — control_checker.launch.xml L51 and L65 start AEB and collision_detector as standalone nodes; the controller and gate load into /control/control_container
+
 ## Class 3 — recommended
 
 ### REC-CTL-001 — monitors independent of the command path
@@ -622,7 +630,7 @@ system contract's; proposals for them are in the authoring report, not here.
 - **Applies to:** autoware_control_launch/launch/control.contract.yaml — independence
 - **Statement:** AEB and the collision detector shall not share a process with the controller or the gate.
 - **Reason:** If a control process fails, a monitor in it fails too; the AEB issue says so explicitly: https://github.com/autowarefoundation/autoware_universe/issues/5633 ("If any control module fails, AEB will also fail since this node is included in the control container"). 2.1.0 already runs both monitors as standalone processes; the requirement keeps that from regressing.
-- **Status:** adopted
+- **Status:** withdrawn — restated as class 2 GAP-CTL-022: the failure mode and the standard behind it (ISO 26262-9 dependent failures) are the same as for the MRM chain, GAP-SYS-017 (#127)
 - **Autoware 2.1.0 meets it:** yes — control_checker.launch.xml L51 and L65 start AEB and collision_detector as standalone nodes; the controller and gate load into /control/control_container
 
 ### REC-CTL-002 — odometry chain jitter 35 ms

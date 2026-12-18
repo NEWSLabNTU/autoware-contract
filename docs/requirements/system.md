@@ -399,7 +399,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_mrm_emergency_stop_operator/launch/mrm_emergency_stop_operator.contract.yaml — paths.on_timer.safe_state.settle
 - **Statement:** From the first braking command to standstill takes at most the jerk-limited stop from the hazard's entry_speed (the ODD speed, GAP-SYS-001) at the operator's own target_acceleration and target_jerk, starting from a commanded acceleration <= 0 (GAP-SYS-010), plus a 200 ms actuation response; derived by vehicle.braking. At the sample configuration (4.17 m/s, -2.5 m/s^2, -1.5 m/s^3): 2.701 s.
-- **Reason:** Ramp to -2.5 m/s^2 at -1.5 m/s^3 takes 1.667 s and loses 2.083 m/s (5.79 m); the remaining 2.087 m/s at -2.5 m/s^2 takes 0.835 s (0.87 m): 2.501 s, 6.66 m from a0 = 0. The actuation response 200 ms is the pipeline_latency_monitor's vehicle-interface offset (AWF-SYS-039), used until the vehicle is measured (#25). Without a settle the FTTI check has no plant term. Ideal flat road; a positive a0 lengthens it (REC-SYS-003).
+- **Reason:** Ramp to -2.5 m/s^2 at -1.5 m/s^3 takes 1.667 s and loses 2.083 m/s (5.79 m); the remaining 2.087 m/s at -2.5 m/s^2 takes 0.835 s (0.87 m): 2.501 s, 6.66 m from a0 = 0. The actuation response 200 ms is the pipeline_latency_monitor's vehicle-interface offset (AWF-SYS-039), used until the vehicle is measured (#25). Without a settle the FTTI check has no plant term. Ideal flat road; a positive a0 lengthens it, which the clamp of GAP-SYS-010 removes.
 - **Inputs:** AWF-SYS-007, AWF-SYS-037, AWF-SYS-039
 - **Status:** proposed (vehicle measurement)
 - **Autoware 2.1.0 meets it:** unknown — measure (on the vehicle; the operator is configured -2.5 m/s^2, -1.5 m/s^3 at 30 Hz)
@@ -416,8 +416,8 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 ### GAP-SYS-010 — the MRC never accelerates
 - **Class:** 2 (missing from AWF)
 - **Applies to:** tier4_system_launch/launch/system.contract.yaml — modes.emergency_stop.commands
-- **Statement:** While the emergency stop is active every /control/command/control_cmd has longitudinal.acceleration <= 0.
-- **Reason:** An emergency stop that may command a positive acceleration is not a minimal risk condition. The operator ramps from the last nominal acceleration (mrm_emergency_stop_operator_core.cpp:L222-L224), so entering MRM while accelerating at +1.0 m/s^2 commands positive acceleration for 0.67 s: Autoware 2.1.0 can violate this at run time (REC-SYS-003).
+- **Statement:** While the emergency stop is active every /control/command/control_cmd has longitudinal.acceleration <= 0. Remedy: the emergency operator starts its ramp at min(a_prev, 0), not at the last nominal acceleration.
+- **Reason:** An emergency stop that may command a positive acceleration is not a minimal risk condition. The operator ramps from the last nominal acceleration (mrm_emergency_stop_operator_core.cpp:L222-L224), so entering MRM while accelerating at +1.0 m/s^2 commands positive acceleration for 0.67 s (a_prev / 1.5 m/s^3, the operator's target_jerk, AWF-SYS-007): Autoware 2.1.0 can violate this at run time. Clamping the ramp's start to zero is the remedy; it was REC-SYS-003, folded in here because the remedy is mandatory while this entry is class 2 (#129).
 - **Inputs:** AWF-SYS-007, AWF-SYS-010
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** no — calcTargetAcceleration ramps from prev_control_cmd.longitudinal.acceleration (mrm_emergency_stop_operator_core.cpp L222-L224); clamp the start to <= 0
@@ -479,7 +479,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Class:** 2 (missing from AWF)
 - **Applies to:** tier4_system_launch/launch/system.contract.yaml — independence
 - **Statement:** mrm_handler, the emergency operator and the trajectory follower share no process and no container.
-- **Reason:** A monitor must not share a failure mode with what it monitors (https://github.com/orgs/autowarefoundation/discussions/7288, rule R3). Today they are separate processes; the requirement keeps a future composition from merging them. The relay of the nominal command by the idle operator (AWF-SYS-016) is a data coupling this key cannot express.
+- **Reason:** A monitor must not share a failure mode with what it monitors: ISO 26262-9:2018 clause 7 (analysis of dependent failures: a shared process is a common cause of failure of the monitor and the monitored element) and ISO 26262-6:2018 Annex D (freedom from interference between software elements). Autoware's Safety Island discussion states the same rule (https://github.com/orgs/autowarefoundation/discussions/7288, rule R3); it is context, not a specification. The control monitors carry the same requirement (GAP-CTL-022). Today they are separate processes; the requirement keeps a future composition from merging them. The relay of the nominal command by the idle operator (AWF-SYS-016) is a data coupling this key cannot express.
 - **Inputs:** AWF-SYS-016
 - **Status:** adopted
 - **Autoware 2.1.0 meets it:** yes — mrm_handler (mrm_handler.launch.xml) and the emergency operator run as their own processes; the trajectory follower is in /control/control_container
@@ -536,7 +536,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Statement:** The emergency operator should clamp the starting acceleration to zero.
 - **Reason:** Ramping from a positive nominal acceleration keeps accelerating for up to a_prev / 1.5 m/s^3 (GAP-SYS-010) and lengthens the settle.
 - **Inputs:** GAP-SYS-010
-- **Status:** proposed (upstream change; it is the remedy GAP-SYS-010 requires, so it is not optional while GAP-SYS-010 is class 2; kept as the named fix, and GAP-SYS-008 assumes it)
+- **Status:** withdrawn — folded into GAP-SYS-010 as its named remedy: the clamp is mandatory while GAP-SYS-010 is class 2, so a recommendation tag misled (#129)
 - **Autoware 2.1.0 meets it:** no — calcTargetAcceleration has no min(a_prev, 0) clamp; it ramps from prev_control_cmd
 
 ### REC-SYS-004 — subscribe /api/operation_mode/state transient_local

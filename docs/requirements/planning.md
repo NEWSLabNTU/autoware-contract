@@ -527,7 +527,7 @@ and says so. Hazards and modes belong to the system contract.
 - **Class:** 3 (recommended)
 - **Applies to:** autoware_planning_launch/launch/planning.contract.yaml — independence (the validator against each planner, pairwise: the planners themselves share containers)
 - **Statement:** The planning validator shall not share a process with the behavior or motion planners or the velocity smoother.
-- **Reason:** A crash or a stuck executor in a planning container would take its checker with it; a separate process at least keeps the validator's diagnostics alive (it is the last gate before control). 2.1.0 already runs it standalone (AWF-PLN-014, AWF-PLN-023); the entry keeps that from regressing to a container, as REC-CTL-001 does for the control monitors.
+- **Reason:** A crash or a stuck executor in a planning container would take its checker with it; a separate process at least keeps the validator's diagnostics alive (it is the last gate before control). 2.1.0 already runs it standalone (AWF-PLN-014, AWF-PLN-023); the entry keeps that from regressing to a container, as GAP-CTL-022 does for the control monitors.
 - **Inputs:** AWF-PLN-014, AWF-PLN-023
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** yes — planning_validator.launch.xml L46 starts a standalone node

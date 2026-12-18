@@ -27,15 +27,16 @@ event_chains:
     #   the compute share: the MPC compensates a fixed delay in whole control periods
     max_jitter: { duration: 35ms, source: requirement }
 
-# [REC-CTL-001] the emergency-braking and collision monitors must not share a process
-#   with the controller and gate they guard (autoware_universe issue #5633)
+# [GAP-CTL-022] the emergency-braking and collision monitors must not share a process
+#   with the controller and gate they guard (ISO 26262-9 dependent failures;
+#   autoware_universe issue #5633)
 independence:
   - of:
       - /control/trajectory_follower/controller_node_exe
       - /control/autonomous_emergency_braking
       - /control/collision_detector
     coupling_factors: [process]
-  # [REC-CTL-001]
+  # [GAP-CTL-022]
   - of:
       - /control/vehicle_cmd_gate
       - /control/autonomous_emergency_braking
