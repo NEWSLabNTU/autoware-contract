@@ -254,8 +254,8 @@ are not on either path.
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_launch/launch/component_perception.contract.yaml — event_chains.cloud_to_obstacle_pointcloud.max_latency = 35 ms, cloud_to_occupancy_grid.max_latency = 85 ms; autoware_probabilistic_occupancy_grid_map/launch/pointcloud_based_occupancy_grid_map.contract.yaml — paths.update.max_latency = 50 ms
 - **Statement:** `/perception/obstacle_segmentation/pointcloud` is published within 35 ms (crop 10 + ground 25, GAP-PER-002) and `/perception/occupancy_grid_map/map` within 85 ms (35 + 50 ms grid update) of the concatenated cloud's arrival.
-- **Reason:** The planners read both by polling and age them from header.stamp, the scan's first point (AWF-PER-004, AWF-PER-005; GAP-PLN-005); OSEG-002 and OSEG-004 have no reference value (AWF-PER-002). The grid budget is Autoware's own tolerance (50 ms, AWF-PER-005) made a bound. With GAP-SEN-006 (150 ms) the obstacle cloud is at most 185 ms and the grid 235 ms old at publication; a planner's polling wait of up to one 100 ms period (AWF-PLN-005, -008) brings them to 285 and 335 ms. The grid therefore cannot meet GAP-PLN-005's 300 ms at the planner (raised against the planning register below).
-- **Inputs:** GAP-PER-002, AWF-PER-002, AWF-PER-004, AWF-PER-005, GAP-SEN-006, GAP-PLN-005, AWF-PLN-005, AWF-PLN-008
+- **Reason:** The planners read both by polling and age them from header.stamp, the scan's first point (AWF-PER-004, AWF-PER-005; GAP-PLN-005); OSEG-002 and OSEG-004 have no reference value (AWF-PER-002). The grid budget is Autoware's own tolerance (50 ms, AWF-PER-005) made a bound. With GAP-SEN-006 (150 ms), the obstacle cloud is at most 185 ms and the grid at most 235 ms old at publication. Neither can be younger than the 100 ms rotation already in the stamp (AWF-SEN-009), so successive publications spread by at most 85 ms (cloud) and 135 ms (grid). The planners' silence bounds are derived from that spread (GAP-PLN-014: one lost scan, 295 ms and 345 ms). These budgets are therefore what the planners rely on: tightening them would let GAP-PLN-014 shrink, and loosening them breaks it. They are not cut further to fit a 300 ms header-stamp age at the planner (#77). The rotation is physics, and the 50 ms grid update is Autoware's own tolerance.
+- **Inputs:** GAP-PER-002, AWF-PER-002, AWF-PER-004, AWF-PER-005, AWF-SEN-009, GAP-SEN-006, GAP-PLN-014, AWF-PLN-005, AWF-PLN-008
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** unknown — measure
 
@@ -392,12 +392,15 @@ are not on either path.
 - GAP-SEN-006 (150 ms from the scan's first point to the cloud's arrival) lies before the start
   of GAP-E2E-001, whose chain starts at the concatenated cloud; the obstacle-to-command
   bound does not charge it, and with 9.5 ms left in that allocation it cannot absorb it.
-- GAP-PLN-005 asks for the occupancy grid at most 300 ms old at the planner, measured from
-  header.stamp. The grid carries the scan's first-point stamp and is up to 235 ms old at
-  publication (GAP-PER-003); with the planners' polling wait it reaches 335 ms. Either the
-  planner bound for cloud-derived inputs is raised to about 350 ms or the sensing and grid
-  budgets shrink. The objects are not affected, because their stamp is the publish time
-  (AWF-PER-009); their sensor age is GAP-PER-005's.
+- (#77, resolved) The planners' bounds on the obstacle pointcloud and the occupancy grid are
+  GAP-PLN-014's: max_outage 295 ms and 345 ms (+ 10 ms max_latency). These are one lost scan at
+  the worst publication spread this register allows (GAP-PER-003 age at publication less the
+  100 ms rotation: 85 and 135 ms), plus the hop. They replace GAP-PLN-005's 300 ms header-stamp
+  age, which the grid could not meet: it is up to 235 ms old at publication and 335 ms after a
+  polling wait. Read from header.stamp, a planner sees the grid at most 345 ms old with no scan
+  lost (445 ms with one), and the obstacle cloud at most 295 ms (395 ms). The objects keep
+  GAP-PLN-005's 290 ms, because their stamp is the publish time (AWF-PER-009); their sensor age
+  is GAP-PER-005's.
 
 ## Findings
 

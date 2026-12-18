@@ -9,9 +9,11 @@
 #   delay_response_time = 0.5 s of travel (behavior_velocity_planner_common.param.yaml:L6):
 #   Autoware's own assumption of the planning-to-actuation delay; GAP-PLN-003 keeps the
 #   planning share of it at 200 ms.
-# [REC-PLN-006] every max_age below is measured from header.stamp; the polling helper's
+# [REC-PLN-006] a run-time age check measures from header.stamp; the polling helper's
 #   own age (behavior_path_planner's 0.9 s timeout) reads the DDS source timestamp, so a
-#   re-published old message looks fresh to it.
+#   re-published old message looks fresh to it. max_latency + max_outage below bound the
+#   publish-time age; a header.stamp check adds the producer's age at publication
+#   (GAP-PLN-014 for the cloud-derived inputs).
 # Inputs polled with the Latest policy return the last message forever; only the behavior
 # path planner checks an age, and it keeps planning on the stale data (Findings 1, 8 of
 # docs/requirements/planning.md). The input-triggered behavior velocity planner states its
@@ -75,9 +77,10 @@ nodes:
       occupancy_grid_map:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
-        # [GAP-PLN-005]
-        max_outage: { duration: 290ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        # [GAP-PLN-014] one lost grid at perception's worst jitter: 2 x 100 ms LiDAR period
+        #   + 135 ms publication jitter (235 ms GAP-PER-003 age less the 100 ms rotation) + 10 ms hop
+        max_outage: { duration: 345ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; its 10 ms spread is inside the outage
         max_latency: 10ms
         # [GAP-PLN-006]
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
@@ -146,9 +149,10 @@ nodes:
       no_ground_pointcloud:
         sampled: true
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
-        # [GAP-PLN-005]
-        max_outage: { duration: 290ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        # [GAP-PLN-014] one lost cloud at perception's worst jitter: 2 x 100 ms LiDAR period
+        #   + 85 ms publication jitter (185 ms GAP-PER-003 age less the 100 ms rotation) + 10 ms hop
+        max_outage: { duration: 295ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; its 10 ms spread is inside the outage
         max_latency: 10ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L69 "sub_vehicle_odometry_{this, "~/input/vehicle_odometry"};"
       vehicle_odometry:
@@ -174,9 +178,10 @@ nodes:
       occupancy_grid:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
-        # [GAP-PLN-005]
-        max_outage: { duration: 290ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        # [GAP-PLN-014] one lost grid at perception's worst jitter: 2 x 100 ms LiDAR period
+        #   + 135 ms publication jitter (235 ms GAP-PER-003 age less the 100 ms rotation) + 10 ms hop
+        max_outage: { duration: 345ms, source: requirement }
+        # [GAP-PLT-004] one hop, publish to take, on one host; its 10 ms spread is inside the outage
         max_latency: 10ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L84 "sub_lanelet_map_{this, "~/input/vector_map", rclcpp::QoS{1}.transient_local()};"
       vector_map:
