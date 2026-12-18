@@ -23,7 +23,9 @@
 # [REC-SEN-002] shorten the kit's timeout_sec (0.2 s) to the LiDAR spread, about 50 ms.
 #
 # The chains below are the per-LiDAR share of [GAP-SEN-006] (the concatenated cloud
-# at most 150 ms old at its consumers), from the driver's publication.
+# at most 150 ms old at its consumers), from the driver's publication. play_launch
+# charges them the driver's 100 ms scan period as well (150 ms, structurally infeasible):
+# the publisher of a chain's input is charged its own timer (#86), not a fault here.
 # Register: docs/requirements/sensing.md.
 rlm: ">=0.3.48"
 

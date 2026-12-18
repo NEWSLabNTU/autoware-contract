@@ -19,21 +19,20 @@
 # 2.1.0 is /planning/trajectory (planning_validator's output; the tree has no
 # /planning/scenario_planning/trajectory).
 #
-# Judged only once the missing leaf contracts exist:
-#   lidar_to_objects            needs perception (#13)
-#   objects_to_trajectory       needs planning (#10)
-#   lidar_to_control_cmd        needs perception (#13) and planning (#10)
-#   trajectory_to_control_cmd   routable now through the control contracts; checked
-#                               against control.contract.yaml's 40 ms
-# Until then play_launch (0.44.0) finds no nominal route for the first two and skips
-# them without a diagnostic. At this scope (the whole tree) it also finds no nominal
-# route for the other two and reports a "reaction route" that is not on the chain
-# (chain-latency warnings, 1314 ms and 1339 ms): a tool issue, see the notes at the end
-# of docs/requirements/e2e.md.
+# The two chains that start at the concatenated cloud exist only where sensing and
+# perception are launched: planning_simulator.launch.xml includes this file with
+# launch_sensing and launch_perception false (its objects come from the simulator), so
+# there they are not declared (if: below) instead of being reported unrouted.
+# The AD API's DELEGATE request to the MRM state (GAP-API-003) is stated here because
+# its ends lie in two subsystems (the API and the system's MRM handler); see its comment.
 # Kinematic state -> control_cmd is control.contract.yaml's odometry_to_command
 # (GAP-CTL-017) and LiDAR -> kinematic state is component_localization's
 # lidar_to_kinematic_state (GAP-LOC-006); neither is repeated here.
 rlm: ">=0.3.48"
+
+args:
+  launch_sensing: { type: bool }
+  launch_perception: { type: bool }
 
 # The operating domain, read from the nominal planner the deployment launches (the
 # same reads as tier4_system_launch/launch/system.contract.yaml).
@@ -55,6 +54,7 @@ event_chains:
   #   [REC-E2E-001] Autoware's own monitor (AWF-SYS-030, 1000 ms) does not see a
   #   violation of this bound; lower latency_threshold_ms to it
   lidar_to_control_cmd:
+    if: $(var launch_sensing) and $(var launch_perception)
     trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
     output: [/control/command/control_cmd]
     max_latency: $(let obstacle_budget)
@@ -62,6 +62,7 @@ event_chains:
   #   10 Hz publish cadence (100 ms, [AWF-E2E-003]) + tracking and prediction (50 ms)
   #   = 250 ms; Autoware's perception response time is "N/A" ([AWF-E2E-002], AWOV-002)
   lidar_to_objects:
+    if: $(var launch_sensing) and $(var launch_perception)
     trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
     output: [/perception/object_recognition/objects]
     max_latency: { duration: 250ms, source: requirement }
@@ -78,3 +79,13 @@ event_chains:
     trigger: { input: [/planning/trajectory] }
     output: [/control/command/control_cmd]
     max_latency: { duration: 50ms, source: requirement }
+  # [GAP-API-003] a DELEGATE request reaches the MRM handler only through the diagnostic graph:
+  #   forced /diagnostics + the aggregator's 10 Hz tick (100 ms) + the converter + the handler's
+  #   10 Hz tick and decision (140 ms, GAP-SYS-007) + hops = about 265 ms, rounded up to 300 ms.
+  #   Its stimulus is a service request, which an event chain cannot route yet (rlm chains
+  #   name topics; the request's only topic effect is the shared /diagnostics), so
+  #   chain-unrouted is expected here until rlm can start a chain at a service server.
+  mrm_request_to_mrm_state:
+    trigger: { input: [/api/fail_safe/mrm_request/send] }
+    output: [/system/fail_safe/mrm_state]
+    max_latency: { duration: 300ms, source: requirement }

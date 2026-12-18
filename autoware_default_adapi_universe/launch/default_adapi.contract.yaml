@@ -1346,10 +1346,5 @@ event_chains:
     trigger: { input: [/api/manual/local/command/pedals, /api/manual/remote/command/pedals] }
     output: [/external/selected/control_cmd]
     max_latency: { duration: 10ms, source: requirement }
-  # [GAP-API-003] a DELEGATE request reaches the MRM handler only through the diagnostic graph:
-  #   forced /diagnostics + the aggregator's 10 Hz tick (100 ms) + the converter + the handler's
-  #   10 Hz tick and decision (140 ms, GAP-SYS-007) + hops = about 265 ms, rounded up to 300 ms
-  mrm_request_to_mrm_state:
-    trigger: { input: [/api/fail_safe/mrm_request/send] }
-    output: [/system/fail_safe/mrm_state]
-    max_latency: { duration: 300ms, source: requirement }
+  # GAP-API-003 (a DELEGATE request to the MRM state, 300 ms) is stated at the root,
+  # autoware_launch/launch/autoware.contract.yaml: its output is the system's.

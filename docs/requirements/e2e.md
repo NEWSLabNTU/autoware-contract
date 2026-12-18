@@ -99,20 +99,16 @@ a HARA or a measurement (`play_launch measure`) on the target must confirm them.
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** no — the threshold is 1000 ms; a parameter change in the deployment's autoware_launch config
 
-## Notes: what `play_launch check` judges today (0.44.0, d88ca5d8)
+## Notes: what `play_launch check` judges today (play_launch 2b268667, rlm v0.3.49)
 
-- `lidar_to_objects` and `objects_to_trajectory` cross perception and planning,
-  which have no contracts yet (#13, #10). Their ends have no publisher in the
-  contract graph, so neither the nominal critical path nor the reaction walk finds a
-  route, and the checker skips them without a diagnostic. The bounds table still lists
-  them as consumed by `chain-latency`.
-- `lidar_to_control_cmd` and `trajectory_to_control_cmd` get a `chain-latency` warning
-  with a "reaction route" of 1314 ms and 1339 ms that runs through timers reading
-  sampled state (shift decider, the gate's command and status timers, mrm_handler,
-  the transition manager, the diagnostic aggregator) and is not a route of either
-  chain. The same ends as `trajectory_to_control_cmd` route to 40 ms at control's scope.
-  At the root scope `critical_path` builds its path graph over every node of the
-  subtree and returns no route when that graph has a cycle anywhere
-  (`topo_sort_paths` in `manifest_graph.rs`); the checker then falls back to the
-  reaction walk. These two warnings are the tool's, not violations; the chains are
-  judged once that is fixed and perception and planning have contracts.
+- `lidar_to_control_cmd` and `lidar_to_objects` are declared only where sensing and
+  perception are launched (`if: $(var launch_sensing) and $(var launch_perception)`):
+  planning_simulator.launch.xml includes autoware.launch.xml with both false (its objects
+  come from the simulator), where they used to be reported `chain-unrouted`.
+- `mrm_request_to_mrm_state` (GAP-API-003, register api.md) is declared here because its
+  ends lie in the AD API and the system's MRM handler; from the API scope its output was
+  invisible. It stays `chain-unrouted`: its stimulus is a service request, and rlm chains
+  start at topics (see GAP-API-003).
+- GAP-E2E-001 starts at the concatenated cloud, so GAP-SEN-006's 150 ms from the scan's
+  first point to the cloud is charged nowhere (#76). Charging it inside the 599.5 ms leaves
+  449.5 ms for the 590 ms of GAP-E2E-002..004; the re-allocation is open there.

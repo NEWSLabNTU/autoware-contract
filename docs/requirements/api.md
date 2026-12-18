@@ -206,10 +206,11 @@ per-hop delivery bound is the platform's (GAP-PLT-004, 10 ms).
 
 ### GAP-API-003 — a DELEGATE request starts the MRM within 300 ms
 - **Class:** 2 (missing from AWF)
-- **Applies to:** default_adapi.contract.yaml — event_chains.mrm_request_to_mrm_state.max_latency
+- **Applies to:** autoware_launch/launch/autoware.contract.yaml — event_chains.mrm_request_to_mrm_state.max_latency (at the root: its output, /system/fail_safe/mrm_state, is published by the system's MRM handler, outside the API scope)
 - **Statement:** From a DELEGATE request on /api/fail_safe/mrm_request/send to /system/fail_safe/mrm_state reporting the MRM (MRM_OPERATING, with the OperateMrm request sent): at most 300 ms, while the vehicle is under AUTONOMOUS control (AWF-SYS-009).
 - **Reason:** The request is how an application stops the vehicle; nothing bounds how long it takes. It reaches the handler only through the diagnostic graph: the forced /diagnostics message (AWF-API-007), the aggregator's 10 Hz tick (100 ms sampling, AWF-SYS-018), the converter (AWF-SYS-020) and the handler's 10 Hz tick and decision (140 ms, GAP-SYS-007): 10 + 100 + 5 + 10 + 140 = 265 ms, rounded up to 300 ms.
 - **Inputs:** AWF-API-007, AWF-SYS-018, AWF-SYS-020, GAP-SYS-007, AWF-SYS-009
+- **Checker (play_launch 2b268667, rlm v0.3.49):** `chain-unrouted` "no contract node of its scope reads its input /api/fail_safe/mrm_request/send", in both autoware.launch.xml and planning_simulator.launch.xml. The stimulus is a service request; rlm event chains name topics and the checker's graph has topic edges only, and the request's only topic effect is the shared /diagnostics, which every node publishes. The bound is judged by nothing until rlm can start a chain at a service server (upstream finding); the warning is expected.
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** unknown — measure (about 265 ms by parameter sum)
 
