@@ -37,6 +37,7 @@ nodes:
           liveliness: manual_by_topic
           lease_duration: 90ms
         # [GAP-CTL-007] a silent controller must give an emergency stop, not a held last command
+        #   (in AUTO, engaged, operation mode AUTONOMOUS)
         fault_reaction: { on: [omission, late], reaction: cmd_watchdog_stop, within: 100ms }
       # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L122 ""input/external/control_cmd", 1, std::bind(&VehicleCmdGate::onRemoteCtrlCmd, this, _1));"
       external_control_cmd:
@@ -90,8 +91,9 @@ nodes:
       steering:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
-        # [GAP-CTL-006] the limit filter and the stop command use the measured steer
-        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-CTL-006] the limit filter and the stop command use the measured steer;
+        #   3 x 33 ms at the 30 Hz floor (GAP-VEH-002) + one 30 ms command period = 130 ms age
+        max_outage: { duration: 120ms, source: requirement }
         # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-CTL-013] simulator status at 40 Hz is the fastest documented source; burst 2
@@ -198,6 +200,7 @@ nodes:
           # [GAP-CTL-012] a step to gate_decel from the ODD speed: odd_speed / gate_decel
           #   (Autoware's sample: 4.17 m/s / 2.4 m/s^2 = 1.74 s), plus the 0.1 s modelled
           #   actuation delay
+          # [AWF-CTL-045] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/trajectory_follower/longitudinal/pid.param.yaml:L16 "delay_compensation_time: 0.1 # {OVERRIDE}"
           settle: { duration: $(let odd_speed) / $(let gate_decel), response: 100ms }
       # The MRM heartbeat branch of onTimer (L458-L467): on a timeout it publishes the gate's
       #   own emergency stop and returns. Same callback and timer as command_timer.
@@ -212,6 +215,7 @@ nodes:
         safe_state:
           emits: control_cmd
           # [GAP-CTL-012]
+          # [AWF-CTL-045] response: the PID delay_compensation_time 0.1 s
           settle: { duration: $(let odd_speed) / $(let gate_decel), response: 100ms }
       command_timer:
         # [AWF-CTL-017] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/vehicle_cmd_gate/vehicle_cmd_gate.param.yaml:L16 "update_rate: 10.0"

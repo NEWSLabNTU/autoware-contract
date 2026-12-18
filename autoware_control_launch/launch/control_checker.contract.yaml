@@ -65,8 +65,9 @@ nodes:
       velocity:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
-        # [GAP-CTL-015] the braking distance is computed from this speed; 3 x 10 Hz design period
-        max_outage: { duration: 290ms, source: requirement }
+        # [GAP-CTL-015] the braking distance is computed from this speed; 3 x 33 ms at the
+        #   30 Hz floor (GAP-VEH-002) + one 100 ms AEB poll = 200 ms age
+        max_outage: { duration: 190ms, source: requirement }
         # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-CTL-015]

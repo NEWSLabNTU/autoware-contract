@@ -41,8 +41,9 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-CTL-006] MPC takes the measured steer as its initial state and nobody
-        #   checks the report's age (AWF documents this as a known weakness)
-        max_outage: { duration: 290ms, source: requirement }
+        #   checks the report's age (AWF documents this as a known weakness); 3 x 33 ms
+        #   at the 30 Hz floor (GAP-VEH-002) + one 30 ms poll = 130 ms age
+        max_outage: { duration: 120ms, source: requirement }
         # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L91-L92 "InterProcessPollingSubscriber<geometry_msgs::msg::AccelWithCovarianceStamped>"
@@ -103,6 +104,7 @@ nodes:
         # [AWF-CTL-021] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/trajectory_follower/longitudinal/pid.param.yaml:L73-L74 "emergency_acc: -5.0 # denotes acceleration"
         safe_state:
           emits: control_cmd
+          # [AWF-CTL-045] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/trajectory_follower/longitudinal/pid.param.yaml:L16 "delay_compensation_time: 0.1 # {OVERRIDE}"
           settle: { decel: $(param emergency_acc) m/s^2, jerk: $(param emergency_jerk) m/s^3, response: 100ms }
 
   lane_departure_checker_node:

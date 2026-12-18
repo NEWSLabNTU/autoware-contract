@@ -408,6 +408,14 @@ system contract's; proposals for them are in the authoring report, not here.
   - autoware_universe@0.53.2:common/autoware_component_interface_specs_universe/include/autoware/component_interface_specs_universe/control.hpp:L64-L66 "static constexpr size_t depth = 1; static constexpr auto reliability = RMW_QOS_POLICY_RELIABILITY_RELIABLE; static constexpr auto durability = RMW_QOS_POLICY_DURABILITY_TRANSIENT_LOCAL;"
 - **Status:** adopted
 
+### AWF-CTL-045 — PID longitudinal delay compensation 100 ms
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.controller_node_exe.paths.odometry_fault_stop.safe_state.settle.response; autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.paths.{cmd_watchdog_stop,heartbeat_stop}.safe_state.settle.response; docs/odd.md (the 100 ms actuation response)
+- **Statement:** The PID longitudinal controller models a 0.1 s delay from its command to the vehicle's longitudinal response (`delay_compensation_time`). It is the only actuation delay Autoware states for the control stop paths, so the contracts use it as their settle response until a deployment measures its own (#25).
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/trajectory_follower/longitudinal/pid.param.yaml:L16 "delay_compensation_time: 0.1 # {OVERRIDE}"
+- **Status:** adopted
+
 ## Class 2 — missing from AWF
 
 ### GAP-CTL-001 — controller path budget 7 ms
@@ -441,7 +449,7 @@ system contract's; proposals for them are in the authoring report, not here.
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.controller_node_exe.sub.current_odometry.{max_outage,fault_reaction}
 - **Statement:** The controller shall not use odometry older than 100 ms (header.stamp); on omission or late odometry it shall command its emergency stop (path odometry_fault_stop) within the next control cycle (30 ms).
-- **Reason:** The controller never checks odometry age and the polling cache returns the last pose forever (AWF-CTL-002), so a dead localizer leaves MPC/PID tracking a frozen pose. Arithmetic: the EKF publishes at 50 Hz (autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/ekf_localizer.param.yaml:L19 "predict_frequency: 50.0"); allow 3 EKF periods (60 ms: two lost outputs) + one control period of waiting in the cache (30 ms) + 10 ms transport and compute = 100 ms. At 25 m/s that is 2.5 m of unobserved motion.
+- **Reason:** The controller never checks odometry age and the polling cache returns the last pose forever (AWF-CTL-002), so a dead localizer leaves MPC/PID tracking a frozen pose. Arithmetic: the EKF publishes at 50 Hz (autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/ekf_localizer.param.yaml:L19 "predict_frequency: 50.0"); allow 3 EKF periods (60 ms: two lost outputs) + one control period of waiting in the cache (30 ms) + 10 ms transport and compute = 100 ms. At the ODD speed (docs/odd.md) that is 0.1 s x odd_speed of unobserved motion (0.42 m at the sample 4.17 m/s).
 - **Inputs:** AWF-CTL-001, AWF-CTL-002
 - **Status:** proposed (HARA for the tolerable unobserved distance; needs a code change: an age check in Controller::processData)
 - **Autoware 2.1.0 meets it:** no — Controller::processData (controller_node.cpp L171-L196) only checks that take_data() returned a message; add a 100 ms header.stamp age check and the stop reaction
@@ -450,27 +458,28 @@ system contract's; proposals for them are in the authoring report, not here.
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.controller_node_exe.paths.odometry_fault_stop
 - **Statement:** The reaction of GAP-CTL-004 runs in the control cycle budget (7 ms) and commands the PID emergency profile; its settle is the jerk-limited stop from the ODD speed (docs/odd.md) at the node's own emergency_acc and emergency_jerk (derived by vehicle.braking), plus 0.1 s actuation delay. Sample configuration: 1.67 s.
-- **Reason:** Without a defined reaction the age check of GAP-CTL-004 detects nothing. Settle arithmetic with the PID emergency profile (AWF-CTL-021: a = 5.0 m/s^2 at j = 3.0 m/s^3) from the ODD speed v0 = 4.17 m/s (docs/odd.md): the jerk ramp alone sheds a^2/(2j) = 4.17 m/s, so the vehicle stops inside it at t = sqrt(2 v0 / j) = sqrt(2 x 4.17 / 3.0) = 1.67 s -> 1.7 s. (At the gate's filter limit of 25 m/s it would be 5.83 s.) Response: the 0.1 s longitudinal delay the PID models (autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/trajectory_follower/longitudinal/pid.param.yaml:L16 "delay_compensation_time: 0.1 # {OVERRIDE}").
-- **Inputs:** AWF-CTL-021, GAP-CTL-004, GAP-CTL-001
+- **Reason:** Without a defined reaction the age check of GAP-CTL-004 detects nothing. Settle arithmetic with the PID emergency profile (AWF-CTL-021: a = 5.0 m/s^2 at j = 3.0 m/s^3) from the ODD speed v0 = 4.17 m/s (docs/odd.md): the jerk ramp alone sheds a^2/(2j) = 4.17 m/s, so the vehicle stops inside it at t = sqrt(2 v0 / j) = sqrt(2 x 4.17 / 3.0) = 1.67 s -> 1.7 s. (At the gate's filter limit of 25 m/s it would be 5.83 s.) Response: the 0.1 s longitudinal delay the PID models (AWF-CTL-045).
+- **Inputs:** AWF-CTL-021, AWF-CTL-045, GAP-CTL-004, GAP-CTL-001
 - **Status:** adopted (derived; the path needs the code change of GAP-CTL-004)
 - **Autoware 2.1.0 meets it:** no — a stale input only makes callbackTimerControl return; a path that commands the PID emergency profile must be added (with GAP-CTL-004)
 
-### GAP-CTL-006 — steering report age 300 ms
+### GAP-CTL-006 — steering report age 130 ms
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_control_launch/launch/trajectory_follower.contract.yaml — nodes.controller_node_exe.sub.current_steering.max_outage; autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.sub.steering.max_outage
-- **Statement:** Controller and gate shall not use a steering report older than 300 ms.
-- **Reason:** AWF documents that both read the latest steering angle and do not check its age: autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/list/vehicle-status-steering-status.md:L23 "read the latest steering angle and do not check its age". MPC uses the measured steer as its initial state and the gate's steer-difference filter and stop command use it, so a frozen report biases both. 300 ms = 3 x the 10 Hz design period (same file L7 "rate: 10 (design value)").
-- **Status:** proposed (multiplier 3 is a choice; confirm against the vehicle interface rate)
-- **Autoware 2.1.0 meets it:** no — processData has no steering age check and the gate's steering subscription only stores steering_tire_angle (vehicle_cmd_gate.cpp L107-L109); both need the 300 ms age check
+- **Statement:** Controller and gate shall not use a steering report older than 130 ms.
+- **Reason:** AWF documents that both read the latest steering angle and do not check its age: autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/list/vehicle-status-steering-status.md:L23 "read the latest steering angle and do not check its age". MPC uses the measured steer as its initial state and the gate's steer-difference filter and stop command use it, so a frozen report biases both. Arithmetic on the 30 Hz floor of GAP-VEH-002 (which rejects the 10 Hz design value, same file L7 "rate: 10 (design value)"): 3 periods of 33 ms = 100 ms age at receipt (the bound of GAP-VEH-003) + one 30 ms control period the report can wait in the cache before the controller polls it or the gate forwards the next command (AWF-CTL-001) = 130 ms. The contracts write 120 ms of outage plus the 10 ms hop of GAP-PLT-004.
+- **Inputs:** GAP-VEH-002, GAP-VEH-003, AWF-CTL-001
+- **Status:** proposed (multiplier 3 is a choice; rests on the 30 Hz floor of GAP-VEH-002, itself proposed)
+- **Autoware 2.1.0 meets it:** no — processData has no steering age check and the gate's steering subscription only stores steering_tire_angle (vehicle_cmd_gate.cpp L107-L109); both need the 130 ms age check
 
 ### GAP-CTL-007 — gate detects a silent controller (90 ms)
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.sub.auto_control_cmd.{qos.deadline,qos.liveliness,qos.lease_duration,fault_reaction}
-- **Statement:** The gate requests a QoS deadline and a manual-by-topic liveliness lease of 90 ms on the controller command and, while in AUTO, reacts to a miss with its emergency stop (path cmd_watchdog_stop) within 100 ms.
-- **Reason:** The gate is purely event-driven on this input (AWF-CTL-014): when the controller skips cycles, the gate publishes nothing and the vehicle holds the last command. Today only topic_state_monitor (timeout 1.0 s, autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L116 "timeout: 1.0") -> diag graph -> MRM notices, i.e. more than 1 s open loop (30 m at 30 m/s). Arithmetic: with one allowed miss (GAP-CTL-003) the longest normal gap is 2 x 30 ms + 7 ms path jitter = 67 ms; the deadline is the next whole period, 3 x 30 ms = 90 ms.
+- **Statement:** The gate requests a QoS deadline and a manual-by-topic liveliness lease of 90 ms on the controller command and, while the gate mode is AUTO and the gate is engaged (operation mode AUTONOMOUS), reacts to a miss with its emergency stop (path cmd_watchdog_stop) within 100 ms.
+- **Reason:** The gate is purely event-driven on this input (AWF-CTL-014): when the controller skips cycles, the gate publishes nothing and the vehicle holds the last command. Today only topic_state_monitor (timeout 1.0 s, autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L116 "timeout: 1.0") -> diag graph -> MRM notices, i.e. more than 1 s open loop (odd_speed x 1 s of open loop; 4.2 m at the sample 4.17 m/s). Arithmetic: with one allowed miss (GAP-CTL-003) the longest normal gap is 2 x 30 ms + 7 ms path jitter = 67 ms; the deadline is the next whole period, 3 x 30 ms = 90 ms. The reaction is limited to AUTONOMOUS and engaged because the controller also skips cycles while it has no trajectory (before a route; controller_node.cpp L244-L249) with the gate still in AUTO, and publishEmergencyStopControlCommands turns the hazard lights on (vehicle_cmd_gate.cpp L661-L664): an unconditional stop in AUTO would flash the hazards of a parked, unrouted vehicle. Once disengaged, the gate already outputs a stop command (L602-L604).
 - **Inputs:** GAP-CTL-003, GAP-CTL-001
 - **Status:** adopted (derived; needs a code change: QoS deadline/liveliness on the subscription and an event callback)
-- **Autoware 2.1.0 meets it:** no — no deadline or liveliness QoS anywhere under control/; the gate is purely event-driven on auto_control_cmd (vehicle_cmd_gate.cpp L365-L371); needs the requested deadline/lease and an AUTO-mode stop
+- **Autoware 2.1.0 meets it:** no — no deadline or liveliness QoS anywhere under control/; the gate is purely event-driven on auto_control_cmd (vehicle_cmd_gate.cpp L365-L371); needs the requested deadline/lease and a stop while in AUTO, engaged and AUTONOMOUS
 
 ### GAP-CTL-008 — controller offers deadline and lease 70 ms
 - **Class:** 2 (missing from AWF)
@@ -484,11 +493,11 @@ system contract's; proposals for them are in the authoring report, not here.
 ### GAP-CTL-009 — gate watchdog stop path
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop
-- **Statement:** On a deadline/liveliness event (GAP-CTL-007) or a stale external command (GAP-CTL-010) the gate publishes its emergency stop (AWF-CTL-020) and hazard lights from the event callback within 2 ms.
-- **Reason:** An event-callback reaction avoids the up-to-100 ms wait for the gate timer that the existing MRM heartbeat path pays (GAP-CTL-011). Same 2 ms budget as forwarding (GAP-CTL-002).
+- **Statement:** On a deadline/liveliness event (GAP-CTL-007) or a stale external command (GAP-CTL-010), in the modes where those entries apply, the gate publishes its emergency stop (AWF-CTL-020) and hazard lights from the event callback within 2 ms, and repeats it on every further event until commands resume.
+- **Reason:** An event-callback reaction avoids the up-to-100 ms wait for the gate timer that the existing MRM heartbeat path pays (GAP-CTL-011). Same 2 ms budget as forwarding (GAP-CTL-002). Today the gate stop is a single publish per call; without the repeat, the vehicle-side 100 ms watchdog (GAP-VEH-001) sees silence after one stop command.
 - **Inputs:** GAP-CTL-002, GAP-CTL-007, GAP-CTL-010, AWF-CTL-020
 - **Status:** adopted (design; needs a code change)
-- **Autoware 2.1.0 meets it:** no — the gate has no watchdog-event callback; publishEmergencyStopControlCommands is only called from onTimer on the MRM heartbeat timeout (vehicle_cmd_gate.cpp L458-L467)
+- **Autoware 2.1.0 meets it:** no — the gate has no watchdog-event callback; publishEmergencyStopControlCommands is only called from onTimer on the MRM heartbeat timeout (vehicle_cmd_gate.cpp L458-L467), one publish per call; the callback must repeat it on every event until commands resume
 
 ### GAP-CTL-010 — gate rejects stale external commands (1 s)
 - **Class:** 2 (missing from AWF)
@@ -512,8 +521,8 @@ system contract's; proposals for them are in the authoring report, not here.
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.paths.{heartbeat_stop,cmd_watchdog_stop}.safe_state.settle
 - **Statement:** From the gate emergency command to standstill: odd_speed / |emergency_acceleration| plus 0.1 s actuation delay, both read from the launch tree (docs/odd.md). Sample configuration: 4.17 / 2.4 = 1.74 s.
-- **Reason:** The plant settle is needed for every fault-reaction-time check that ends at the gate. Arithmetic: v0 = 4.17 m/s (ODD baseline, docs/odd.md, from AWF-SYS-037), a = 2.4 m/s^2 (AWF-CTL-020), commanded as a step: 4.17 / 2.4 = 1.74 s at the sample configuration. Response 0.1 s as in GAP-CTL-005. The gate's own velocity limit (autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/vehicle_cmd_gate/vehicle_cmd_gate.param.yaml:L29 "vel_lim: 25.0") is a filter limit, not the ODD: at 25 m/s the same stop takes 10.42 s, which no derived FTTI covers. The contract writes the quotient, so the checker re-derives it for every deployment.
-- **Inputs:** AWF-CTL-020
+- **Reason:** The plant settle is needed for every fault-reaction-time check that ends at the gate. Arithmetic: v0 = 4.17 m/s (ODD baseline, docs/odd.md, from AWF-SYS-037), a = 2.4 m/s^2 (AWF-CTL-020), commanded as a step: 4.17 / 2.4 = 1.74 s at the sample configuration. Response 0.1 s, the PID delay_compensation_time (AWF-CTL-045), as in GAP-CTL-005. The gate's own velocity limit (autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/vehicle_cmd_gate/vehicle_cmd_gate.param.yaml:L29 "vel_lim: 25.0") is a filter limit, not the ODD: at 25 m/s the same stop takes 10.42 s, which no derived FTTI covers. The contract writes the quotient, so the checker re-derives it for every deployment.
+- **Inputs:** AWF-CTL-020, AWF-CTL-045
 - **Status:** adopted (derived)
 - **Autoware 2.1.0 meets it:** unknown — measure (the gate commands the -2.4 m/s^2 step; time to standstill depends on the vehicle's actuators)
 
@@ -523,7 +532,7 @@ system contract's; proposals for them are in the authoring report, not here.
 - **Statement:** The gate absorbs: emergency control_cmd 30 Hz, MRM state 10 Hz, kinematics and acceleration 50 Hz, steering 50 Hz, each with burst 2.
 - **Reason:** These are event callbacks in the shared multi-threaded container (AWF-CTL-043); without a sporadic bound nothing limits how much of the container a second publisher or a replay can take from the 30 ms controller. Rates from the publishers: autoware_launch@0.53.0:autoware_launch/config/system/mrm_emergency_stop_operator/mrm_emergency_stop_operator.param.yaml:L16 "update_rate: 30"; autoware_launch@0.53.0:autoware_launch/config/system/mrm_handler/mrm_handler.param.yaml:L18 "update_rate: 10"; EKF 50 Hz (GAP-CTL-004); steering: autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/components/vehicle/index.md:L108 "publishes them at 40 Hz" (rounded up to 50 Hz). Burst 2 absorbs one late tick.
 - **Inputs:** AWF-CTL-043
-- **Status:** adopted (rates derived; burst chosen)
+- **Status:** adopted (rates derived; burst chosen. The steering 50 Hz is an assumed upper bound: GAP-VEH-002 sets only a 30 Hz floor and no vehicle entry bounds the steering rate from above)
 - **Autoware 2.1.0 meets it:** partly — the publishers run at the stated rates (operator 30 Hz, mrm_handler 10 Hz, EKF 50 Hz), but nothing bounds bursts on the gate's depth-1 callbacks (vehicle_cmd_gate.cpp L93-L118)
 
 ### GAP-CTL-014 — arrival curves of operator inputs
@@ -537,11 +546,11 @@ system contract's; proposals for them are in the authoring report, not here.
 ### GAP-CTL-015 — AEB input freshness with a reaction
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_control_launch/launch/control_checker.contract.yaml — nodes.autonomous_emergency_braking.sub.{pointcloud,velocity}.{max_outage,fault_reaction}
-- **Statement:** AEB shall treat a point cloud or a velocity report older than 300 ms as a fault and report ERROR (path input_fault) within one AEB period.
-- **Reason:** With a missing input AEB returns "no collision" and reports OK: autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/src/node.cpp:L452 "const std::string error_msg = "[AEB]: No Collision";" (reached through checkCollision returning false at L470-L471 when fetchLatestData fails), and it uses stale cached data otherwise. The point-cloud timeout was requested in https://github.com/autowarefoundation/autoware_universe/issues/5633 and is still absent. AEB is the last-resort function, so failing silent defeats it. 300 ms = 3 periods of the 10 Hz LiDAR/velocity cycle (velocity status design rate: autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/list/vehicle-status-velocity-status.md:L7 "rate: 10 (design value)").
-- **Inputs:** AWF-CTL-030, AWF-CTL-031
+- **Statement:** AEB shall treat a point cloud older than 300 ms or a velocity report older than 200 ms as a fault and report ERROR (path input_fault) within one AEB period.
+- **Reason:** With a missing input AEB returns "no collision" and reports OK: autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/src/node.cpp:L452 "const std::string error_msg = "[AEB]: No Collision";" (reached through checkCollision returning false at L470-L471 when fetchLatestData fails), and it uses stale cached data otherwise. The point-cloud timeout was requested in https://github.com/autowarefoundation/autoware_universe/issues/5633 and is still absent. AEB is the last-resort function, so failing silent defeats it. Point cloud: 300 ms = 3 periods of the 10 Hz LiDAR cycle. Velocity, on the 30 Hz floor of GAP-VEH-002 (which rejects the 10 Hz design value, autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/list/vehicle-status-velocity-status.md:L7 "rate: 10 (design value)"): 3 periods of 33 ms = 100 ms age at receipt (GAP-VEH-003) + one 100 ms AEB period the report can wait in the polling cache (AWF-CTL-030) = 200 ms. The contract writes the outage as the age bound less the 10 ms hop of GAP-PLT-004 (290 ms, 190 ms).
+- **Inputs:** AWF-CTL-030, AWF-CTL-031, GAP-VEH-002, GAP-VEH-003
 - **Status:** proposed (multiplier and code change)
-- **Autoware 2.1.0 meets it:** no — fetchLatestData (autonomous_emergency_braking node.cpp L349-L417) checks presence, never age; a missing input yields "[AEB]: No Collision" OK; add the 300 ms age check and an ERROR
+- **Autoware 2.1.0 meets it:** no — fetchLatestData (autonomous_emergency_braking node.cpp L349-L417) checks presence, never age; a missing input yields "[AEB]: No Collision" OK; add the 300 ms (point cloud) and 200 ms (velocity) age checks and an ERROR
 
 ### GAP-CTL-016 — AEB input fault reported within one period
 - **Class:** 2 (missing from AWF)
@@ -574,8 +583,8 @@ system contract's; proposals for them are in the authoring report, not here.
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_control_launch/launch/external_command.contract.yaml — event_chains.operator_pedals_to_gate.max_latency; autoware_external_cmd_selector/launch/external_cmd_selector.contract.yaml — paths.relay_*.max_latency; autoware_external_cmd_converter/launch/external_cmd_converter.contract.yaml — paths.convert.max_latency
 - **Statement:** Operator pedals command to /external/selected/control_cmd within 6 ms; each of the two event-driven hops within 2 ms.
-- **Reason:** Manual/remote driving closes the loop through a human; AWF bounds neither hop. Arithmetic: selector relay 2 ms + converter 2 ms + two local hops 1 ms each = 6 ms, small against the converter's 1 s timeout and the 30 ms vehicle command period.
-- **Status:** proposed (measurement)
+- **Reason:** Manual/remote driving closes the loop through a human; AWF bounds neither hop. Arithmetic: selector relay 2 ms + converter 2 ms + two local hops 1 ms each = 6 ms (tighter than the generic 10 ms hop bound of GAP-PLT-004; the operator path claims 1 ms per hop on one host), small against the converter's 1 s timeout and the 30 ms vehicle command period.
+- **Status:** proposed (measurement; open pending a ruling on the per-hop transport bound: with GAP-PLT-004's 10 ms per hop the chain is 2 + 2 + 2 x 10 = 24 ms)
 - **Autoware 2.1.0 meets it:** unknown — measure (selector relay and converter are inline event callbacks; never timed)
 
 ### GAP-CTL-020 — periodic monitors finish within their period

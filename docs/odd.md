@@ -37,8 +37,8 @@ whose ODD is slower than its planner limit lowers `max_vel`.
 | GAP-SYS-001 FTTI of the system hazards | `rlm/vehicle.stop_ftti.rlx`: (d_nominal_stop(v) + stop_margin) / v | 3.774 s |
 | GAP-SYS-008 emergency-stop settle | `rlm/vehicle.braking.rlx` (rlm's bundled extension) from the hazard's `entry_speed` | 2.501 s + 200 ms |
 | GAP-SYS-009 comfortable-stop settle | vehicle.braking | 5.837 s + 330 ms |
-| GAP-CTL-005 controller emergency settle | vehicle.braking | 1.67 s + 100 ms |
-| GAP-CTL-012 gate fallback settle | `odd_speed / gate_decel` in the contract | 1.74 s + 100 ms |
+| GAP-CTL-005 controller emergency settle | vehicle.braking | 1.67 s + 100 ms (AWF-CTL-045) |
+| GAP-CTL-012 gate fallback settle | `odd_speed / gate_decel` in the contract | 1.74 s + 100 ms (AWF-CTL-045) |
 
 `play_launch check --explain` prints each derivation's trace (`ftti-derived`,
 `settle-derived`) with the values it read, so a review of a deployment sees
@@ -50,7 +50,7 @@ its own numbers.
   deployment on grades adds them (a local extension, see docs/deployment.md).
 - The actuation responses (100, 200, 330 ms) are Autoware's modelled delays,
   not the vehicle's: 100 ms is the PID longitudinal controller's
-  `delay_compensation_time` (pid.param.yaml L16, cited in GAP-CTL-005), and
+  `delay_compensation_time` (AWF-CTL-045), and
   200 ms and 330 ms are pipeline_latency_monitor offsets (AWF-SYS-039). A
   deployment replaces them with measured values (#25).
 - Integrity (GAP-SYS-002, ASIL B) assumes urban driving at low speed with a
