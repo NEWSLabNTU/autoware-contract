@@ -326,8 +326,8 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 ### GAP-LOC-005 — measurement freshness behind a fresh-looking EKF output
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_ekf_localizer/launch/ekf_localizer.contract.yaml — header (a hazard for the system contract)
-- **Statement:** In AUTONOMOUS, the last applied pose update is at most 0.5 s old and the last applied twist update at most 0.1 s old; exceeding either is a localization fault.
-- **Reason:** EKF outputs carry the tick time (AWF-LOC-007) and the EKF dead-reckons; AWF raises ERROR only after 2 s (AWF-LOC-006), 33 m at 60 km/h. 0.5 s = 5 NDT periods at 10 Hz; 0.1 s = 5 EKF ticks. Not expressible on a subscriber (the EKF reads its inputs on a timer, so no `fault_reaction` can attach), hence a hazard proposal.
+- **Statement:** In AUTONOMOUS, the time since the EKF last applied a pose update is at most 0.5 s and the time since it last applied a twist update at most 0.1 s, both measured on the EKF tick clock (not header.stamp); exceeding either is a localization fault.
+- **Reason:** EKF outputs carry the tick time (AWF-LOC-007) and the EKF dead-reckons; AWF raises ERROR only after 2 s (AWF-LOC-006), that is 2 s x odd_speed of dead reckoning (8.3 m at the sample 4.17 m/s; docs/odd.md). The ages are taken on the tick clock because GAP-LOC-004 already admits twist inputs whose stamps are 0.2 s old, which a 0.1 s stamp-age limit would contradict. 0.5 s = 5 NDT periods at 10 Hz; 0.1 s = 5 EKF ticks. Not expressible on a subscriber (the EKF reads its inputs on a timer, so no `fault_reaction` can attach), hence a hazard proposal.
 - **Inputs:** AWF-LOC-006, AWF-LOC-007
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** no — the EKF only counts ticks without an update (WARN 50, ERROR 100) and reports delay_time as a key value; no 0.5 s pose / 0.1 s twist freshness fault exists
@@ -353,17 +353,17 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 ### GAP-LOC-008 — bounded answers from the map loader
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_ndt_scan_matcher/launch/ndt_scan_matcher.contract.yaml — cli.pcd_loader_service (comment); the map contract's servers of `/map/get_differential_pointcloud_map` and `/map/get_partial_pointcloud_map`
-- **Statement:** The map loader answers a differential map request within 5 s (`max_response` on its server).
-- **Reason:** NDT's map timer waits without bound (AWF-LOC-014), as does the pose initializer (AWF-LOC-026). A hung map server freezes map updates while the vehicle drives on; after `update_distance` 20 m of a 150 m radius map NDT is still covered, so the bound must be well under the time to drive ~130 m: 5 s is 83 m at 60 km/h. The client code has no timeout fact to write, so the bound goes on the server.
-- **Inputs:** AWF-LOC-014
-- **Status:** proposed
+- **Statement:** NDT's differential map request is answered within map_margin / odd_speed - 1 s, with map_margin = map_radius - lidar_radius - update_distance = 150 - 100 - 20 = 30 m and odd_speed the deployment's ODD speed (motion_velocity_planner `max_vel`, docs/odd.md): 30 / 4.17 - 1 = 6.2 s at the sample configuration. The map loader server's share of it is GAP-MAP-001 (`max_response` on its server).
+- **Reason:** NDT's map timer waits without bound (AWF-LOC-014), as does the pose initializer (AWF-LOC-026). A hung map server freezes map updates while the vehicle drives on. With update_distance 20 m, map_radius 150 m and lidar_radius 100 m (ndt_scan_matcher.param.yaml L141-L147), the scan leaves the loaded map 150 - 100 = 50 m from the last load centre, that is 30 m after the update is requested, and the request is noticed by the 1 s map timer (AWF-LOC-014). So the answer must come within 30 m / odd_speed - 1 s: 6.2 s at the sample 4.17 m/s. The former fixed 5 s held only up to an ODD speed of 30 m / 6 s = 5 m/s (at 16.7 m/s the budget is 0.8 s), so the bound is now stated as a function of odd_speed. The client code has no timeout fact to write, so the bound goes on the server.
+- **Inputs:** AWF-LOC-014, AWF-SYS-037
+- **Status:** proposed (derived from odd_speed; the server-side share is GAP-MAP-001)
 - **Autoware 2.1.0 meets it:** no — differential_map_loader serves PCD loads synchronously with no deadline and the NDT client waits without bound; the server must answer within the bound
 
 ### GAP-LOC-009 — one time base for all localization inputs
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_launch/launch/component_localization.contract.yaml — header; autoware_ekf_localizer/launch/ekf_localizer.contract.yaml — header
-- **Statement:** LiDAR, IMU, vehicle status and the Autoware host share one clock, offset at most 1 ms (e.g. PTP).
-- **Reason:** EKF delay compensation (AWF-LOC-031), NDT pose interpolation (AWF-LOC-016) and gyro_odometer pairing subtract stamps from each other and from now(). AWF assumes exact stamps (AWF-LOC-029) without a bound. 1 ms is 5% of the 20 ms EKF step. Platform-file fact (link `clock`), not a contract key.
+- **Statement:** LiDAR, IMU, vehicle status and the Autoware host share one clock (e.g. PTP), with each source's offset at most 5 ms (GAP-VEH-005, GAP-SEN-007).
+- **Reason:** EKF delay compensation (AWF-LOC-031), NDT pose interpolation (AWF-LOC-016) and gyro_odometer pairing subtract stamps from each other and from now(). AWF assumes exact stamps (AWF-LOC-029) without a bound. 5 ms is 1/4 of the 20 ms EKF step, the bound the vehicle (GAP-VEH-005) and LiDAR/camera (GAP-SEN-007) entries already state. Platform-file fact (link `clock`), not a contract key.
 - **Inputs:** AWF-LOC-029, AWF-LOC-031
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** n/a (deployment choice) (clock synchronisation is a platform setting; no Autoware code checks the clock offset)
@@ -469,7 +469,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 - **Class:** 3 (recommended)
 - **Applies to:** autoware_imu_corrector/launch/imu_corrector.contract.yaml — sub.input.qos (comment)
 - **Statement:** Subscribe the raw IMU best-effort, as gyro_bias_estimator does on the same topic (AWF-SEN-003).
-- **Reason:** Removes the silent incompatibility GAP-SEN-004 guards against.
+- **Reason:** Removes the silent incompatibility GAP-SEN-004 guards against; once adopted, GAP-SEN-004 can be withdrawn (a reliable or best-effort driver then both connect).
 - **Status:** proposed (code change)
 - **Autoware 2.1.0 meets it:** no — imu_corrector_core.cpp L82 subscribes "input" with rclcpp::QoS{1} (reliable); switch to SensorDataQoS
 

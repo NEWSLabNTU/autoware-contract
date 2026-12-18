@@ -48,9 +48,11 @@ its own numbers.
 
 - Flat, dry road: no grade term and no friction limit in either extension. A
   deployment on grades adds them (a local extension, see docs/deployment.md).
-- The actuation responses (100, 200, 330 ms) are Autoware's modelled delays
-  (AWF-SYS-039, the PID `delay_compensation_time`), not the vehicle's; a
-  deployment replaces them with measured values.
+- The actuation responses (100, 200, 330 ms) are Autoware's modelled delays,
+  not the vehicle's: 100 ms is the PID longitudinal controller's
+  `delay_compensation_time` (pid.param.yaml L16, cited in GAP-CTL-005), and
+  200 ms and 330 ms are pipeline_latency_monitor offsets (AWF-SYS-039). A
+  deployment replaces them with measured values (#25).
 - Integrity (GAP-SYS-002, ASIL B) assumes urban driving at low speed with a
   safety operator; it is not derived from the speed and must be set from the
   deployment's own HARA.

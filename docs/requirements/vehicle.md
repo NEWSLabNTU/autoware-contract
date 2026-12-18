@@ -197,7 +197,7 @@ stack under the vehicle's requirements; none of them applies to a vehicle.
 - **Class:** 2 (missing from AWF)
 - **Applies to:** sample_vehicle_launch/launch/vehicle_interface.contract.yaml — topics./control/command/control_cmd.external.on_silence.after
 - **Statement:** The drive-by-wire side detects 100 ms without `/control/command/control_cmd` and starts its own bounded-deceleration stop (its safe state), without help from the Autoware computer.
-- **Reason:** AWF states the reaction but no time (AWF-VEH-007). The only Autoware-side detectors are the 1 s topic monitor (AWF-VEH-011) and the gate's 0.5 s heartbeat, and both run on the computer whose failure silences the command. 100 ms = 3 nominal periods of 30 ms (AWF-VEH-006) + 10 ms jitter margin: two lost commands are tolerated, a third is a fault. At 16.7 m/s (60 km/h) the vehicle covers 1.7 m unsupervised before it brakes, against 16.7 m with a 1 s detector.
+- **Reason:** AWF states the reaction but no time (AWF-VEH-007). The only Autoware-side detectors are the 1 s topic monitor (AWF-VEH-011) and the gate's 0.5 s heartbeat, and both run on the computer whose failure silences the command. 100 ms = 3 nominal periods of 30 ms (AWF-VEH-006) + 10 ms jitter margin: two lost commands are tolerated, a third is a fault. At the ODD speed (docs/odd.md) the vehicle covers 0.1 s x odd_speed unsupervised before it brakes (0.42 m at the sample 4.17 m/s), against 1 s x odd_speed with a 1 s detector. Ordering with the gate: the gate's own command watchdog (GAP-CTL-007) publishes its stop at most 90 + 2 ms after the last command, which leaves about 8 ms for transport and the DBW receive path, inside one 10 ms hop (GAP-PLT-004). The DBW's stop may therefore act first; that is safe, and it means the gate's watchdog stop is the backup on this path, not the primary reaction.
 - **Inputs:** AWF-VEH-006, AWF-VEH-007, AWF-VEH-011
 - **Status:** proposed (confirm against the HARA's FTTI for loss of command and the DBW's own command watchdog)
 - **Autoware 2.1.0 meets it:** no — 2.1.0 ships no vehicle interface (sample_vehicle_launch vehicle_interface.launch.xml only declares vehicle_id); the DBW must add its own 100 ms command watchdog
@@ -218,13 +218,13 @@ stack under the vehicle's requirements; none of them applies to a vehicle.
 - **Reason:** Only gyro_odometer checks the twist's age (relative to the IMU, 0.2 s, AWF-LOC-018); vehicle_velocity_converter, the controller and the gate's steering input check none (AWF-VEH-005). gyro_odometer pairs the vehicle twist with the IMU within a 0.2 s window (AWF-LOC-018): bounding both sources at 100 ms (this entry and GAP-SEN-002) keeps the spread under the window with 2x margin. A stale steering angle feeds the gate's steering limits and the MPC state.
 - **Inputs:** AWF-VEH-005, AWF-LOC-018
 - **Status:** proposed
-- **Autoware 2.1.0 meets it:** partly — gyro_odometer drops twists older than message_timeout_sec 0.2 s; vehicle_velocity_converter, the controller and the gate's steering subscription never check age; nothing enforces 100 ms
+- **Autoware 2.1.0 meets it:** partly — gyro_odometer clears both queues when one input's stamp is more than message_timeout_sec 0.2 s behind the other's (relative, never now()); vehicle_velocity_converter, the controller and the gate's steering subscription never check age; nothing enforces 100 ms
 
 ### GAP-VEH-004 — velocity status arrival curve: 100 Hz sustained, burst 2
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_vehicle_velocity_converter/launch/vehicle_velocity_converter.contract.yaml — nodes.autoware_vehicle_velocity_converter_node.sub.velocity_status.arrival_curve
 - **Statement:** The vehicle publishes at most 100 reports per second, and at most 2 back to back.
-- **Reason:** Each report becomes one gyro_odometer twist into the EKF, whose twist staging queue keeps `max_twist_queue_size: 2` per 20 ms tick and drops the oldest beyond it ("if multiple measurements arrive within one ekf_dt, this limits must be adjusted", AWF-LOC-005): 2 / 20 ms = 100 Hz, burst 2. Publishers that send one report per CAN frame set (pacmod_interface, AWF-VEH-003's page) must pace to this.
+- **Reason:** Each report can become at most one gyro_odometer twist into the EKF (it fuses when both its queues hold data, gyro_odometer.cpp L114-L137), whose twist staging queue keeps `max_twist_queue_size: 2` per 20 ms tick and drops the oldest beyond it ("if multiple measurements arrive within one ekf_dt, this limits must be adjusted", AWF-LOC-005): 2 / 20 ms = 100 Hz, burst 2. Publishers that send one report per CAN frame set (pacmod_interface, AWF-VEH-003's page) must pace to this.
 - **Inputs:** AWF-LOC-005, AWF-LOC-003
 - **Status:** adopted
 - **Autoware 2.1.0 meets it:** no — no stock VI to pace the reports; the integrator's VI must keep 100 Hz, burst 2 (EKF max_twist_queue_size 2 at 50 Hz confirmed)
@@ -261,6 +261,7 @@ stack under the vehicle's requirements; none of them applies to a vehicle.
 - **Applies to:** sample_vehicle_launch/launch/vehicle_interface.contract.yaml — services./control/control_mode_request (comment; an external server has no endpoint to carry `max_response`)
 - **Statement:** The vehicle answers `/control/control_mode_request` within 1 s.
 - **Reason:** The transition manager sends the request asynchronously with no per-call timeout; only its 10 s `transition_timeout` ends the whole mode transition (AWF-CTL-026). A request that never returns leaves the operation mode undecided for those 10 s. 1 s keeps the answer an order of magnitude inside that bound.
+- **Inputs:** AWF-CTL-026
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** no — no stock control_mode_request server; the transition manager sends async_send_request with no per-call timeout (only transition_timeout 10 s ends the transition); the VI must answer within 1 s
 

@@ -13,8 +13,9 @@ resources:
   # [GAP-PLT-002] below PREEMPT_RT's threaded-IRQ default (50) so the NIC/CAN
   #   interrupt threads that deliver every input are never starved
   rt_priority_band: { min: 10, max: 45 }
-  # [GAP-PLT-003] Linux default /proc/sys/kernel/sched_rr_timeslice_ms; stated so
-  #   equal-rank nodes share by SCHED_RR instead of FIFO starvation
+  # [GAP-PLT-003] Linux default /proc/sys/kernel/sched_rr_timeslice_ms, stated so the
+  #   checker can judge it: at 100 ms no tie group qualifies for SCHED_RR and equal-rank
+  #   peers stay SCHED_FIFO; a deployment lowers it below a group's shortest period
   rr_timeslice: 100ms
   # [REC-PLT-001] isolated_cpus deliberately unset: the core layout belongs to the
   #   vehicle computer; a deployment adds it (and pins the control/MRM chain) in its

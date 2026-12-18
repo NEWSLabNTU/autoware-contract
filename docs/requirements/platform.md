@@ -27,11 +27,9 @@ proposes RT executors only in discussions), so every entry is class 2 or 3.
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_launch/launch/autoware.system.posix.yaml — resources.rr_timeslice
 - **Statement:** The host's SCHED_RR timeslice is 100 ms (the Linux default, `/proc/sys/kernel/sched_rr_timeslice_ms`).
-- **Reason:** `chain_aware` gives nodes with equal facts the same priority; without a stated timeslice play_launch keeps them SCHED_FIFO, where the first one to run can starve its peers for a whole callback chain.
-- **Status:** adopted (change with the host setting)
+- **Reason:** `chain_aware` gives nodes with equal facts the same priority. The mapper derives SCHED_RR for such a tie group only when the slice is shorter than the group's shortest period. At the Linux default 100 ms no group qualifies (periods 1-100 ms), so equal-priority peers stay SCHED_FIFO (the check's `sched:other` warnings). The value is stated so the checker can say so; a deployment that wants round-robin among peers lowers `sched_rr_timeslice_ms` below the shortest period in each group.
+- **Status:** adopted (a fact of the host; see #9)
 - **Autoware 2.1.0 meets it:** n/a (deployment choice)
-
-## Class 3 — recommended
 
 ### GAP-PLT-004 — one hop delivers within 10 ms on one host
 - **Class:** 2 (missing from AWF)
@@ -41,6 +39,8 @@ proposes RT executors only in discussions), so every entry is class 2 or 3.
 - **Inputs:** GAP-PLT-001
 - **Status:** proposed (measure per deployment: `play_launch measure`, #24)
 - **Autoware 2.1.0 meets it:** unknown — measure
+
+## Class 3 — recommended
 
 ### REC-PLT-001 — isolate CPUs for the control and MRM chain
 - **Class:** 3 (recommended)

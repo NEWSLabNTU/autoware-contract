@@ -304,7 +304,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Reason:** Autoware states no FTTI anywhere (the island proposal https://github.com/orgs/autowarefoundation/discussions/7288 defers it). Worst case: the fault strikes just as planning starts a nominal stop for a static obstacle, so the vehicle has the nominal stopping distance plus the stop margin before it hits it. Nominal stop from 4.17 m/s at -1.0 m/s^2, -1.0 m/s^3: 1 s jerk ramp (4.00 m, to 3.67 m/s) + 3.67 s at -1.0 (6.73 m) = 10.74 m. Without a reaction it reaches the obstacle after (10.74 + 5.0) / 4.17 = 3.774 s. The formula is the extension rlm/vehicle.stop_ftti.rlx; the checker evaluates it per launch tree and prints the trace (`ftti-derived`). Why read the planner's parameters and not a separate ODD value: the planner is what limits the speed on the road, so a deployment that raises max_vel without re-deriving the FTTI is impossible by construction; a deployment whose ODD speed is below its planner limit lowers max_vel. Detection + route + settle (time to standstill) <= FTTI is sufficient: a vehicle at standstill at T has travelled less than v x T. At 50 km/h the same formula gives 7.8 s.
 - **Inputs:** AWF-SYS-037, AWF-SYS-038
 - **Status:** proposed (needs the HARA and the ODD of the deployment)
-- **Autoware 2.1.0 meets it:** partly — at the sample configuration the parameter sums fit 3.774 s for availability loss (about 3.3 s) and heartbeat loss (about 2.5 s) but not for a diagnosed fault (about 4.18 s, 1.0 s topic timeouts); nothing in 2.1.0 states an FTTI
+- **Autoware 2.1.0 meets it:** partly — at the sample configuration the parameter sums (play_launch 2b268667) fit 3.774 s for availability loss (3.38 s) and heartbeat loss (2.54 s) but not for a diagnosed fault (4.08 s, 1.0 s topic timeouts; #2); nothing in 2.1.0 states an FTTI
 
 ### GAP-SYS-002 — integrity ASIL B
 - **Class:** 2 (missing from AWF)
@@ -322,7 +322,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Reason:** The aggregator and converter are single processes without redundancy; their loss blinds every diagnosed fault. AWF-SYS-002 is the detector; nothing states how fast the stop must follow. The comfortable stop is skipped because its own capability is lost with the stream, as in the code (mrm_handler_core.cpp:L474-L475).
 - **Inputs:** AWF-SYS-002, GAP-SYS-001
 - **Status:** proposed
-- **Autoware 2.1.0 meets it:** yes — onTimer: checkOperationModeAvailabilityTimeout (0.5 s) -> getCurrentMrmBehavior returns EMERGENCY_STOP (mrm_handler_core.cpp L474-L475); about 3.34 s < 3.774 s (sample configuration) by parameter sum, not measured
+- **Autoware 2.1.0 meets it:** yes — onTimer: checkOperationModeAvailabilityTimeout (0.5 s) -> getCurrentMrmBehavior returns EMERGENCY_STOP (mrm_handler_core.cpp L474-L475); 3.38 s < 3.774 s at the sample configuration (check: 500 + 180.33 + 2701.33 ms), by parameter sum, not measured
 
 ### GAP-SYS-004 — hazard: a diagnosed fault
 - **Class:** 2 (missing from AWF)
@@ -331,7 +331,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Reason:** Every diagnostic fault under map/localization/planning/perception/control/vehicle/system removes both autonomous and comfortable stop (AWF-SYS-022), so it goes straight to EMERGENCY_STOP (mrm_handler_core.cpp:L482-L490). Autoware states no deadline for this.
 - **Inputs:** AWF-SYS-021, AWF-SYS-022, GAP-SYS-006
 - **Status:** proposed
-- **Autoware 2.1.0 meets it:** no — the route exists (getCurrentMrmBehavior falls back to EMERGENCY_STOP), but with the 1.0 s topic timeouts it sums to about 4.18 s > 3.774 s at the sample configuration; shorten the timeouts (REC-SYS-002)
+- **Autoware 2.1.0 meets it:** no — the route exists (getCurrentMrmBehavior falls back to EMERGENCY_STOP), but with the 1.0 s topic timeouts it sums to 4.08 s > 3.774 s at the sample configuration (check: 1202 + 180.33 + 2701.33 = 4083.67 ms > 3774.05 ms, the only error of the run; ruling #2); shorten the timeouts (REC-SYS-002)
 
 ### GAP-SYS-005 — hazard: loss of the MRM state heartbeat
 - **Class:** 2 (missing from AWF)
@@ -339,8 +339,8 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Statement:** If mrm_handler stops publishing /system/fail_safe/mrm_state, the gate stops the vehicle on its own within the FTTI.
 - **Reason:** A dead handler can start no MRM; the gate heartbeat (AWF-SYS-033) is the only fallback and no deadline bounds it.
 - **Inputs:** AWF-SYS-033, GAP-SYS-001
-- **Status:** proposed
-- **Autoware 2.1.0 meets it:** yes — vehicle_cmd_gate onTimer isHeartbeatTimeout (0.5 s, 10 Hz) -> publishEmergencyStopControlCommands at -2.4 m/s^2; about 0.5 s detection + 0.2 s reaction hop (one 100 ms tick + the 100 ms timer-path deadline, GAP-CTL-011) + 1.9 s = 2.6 s by parameter sum, not measured
+- **Status:** adopted (derived; the check reproduces the sum)
+- **Autoware 2.1.0 meets it:** yes — vehicle_cmd_gate onTimer isHeartbeatTimeout (0.5 s, 10 Hz) -> publishEmergencyStopControlCommands at -2.4 m/s^2; 0.5 s detection + 0.2 s reaction hop (one 100 ms tick + the 100 ms timer-path deadline, GAP-CTL-011) + 1.84 s settle (GAP-CTL-012) = 2.54 s < 3.774 s by parameter sum (check: 2537.5 ms), not measured
 
 ### GAP-SYS-006 — FDTI of diagnosed faults derived from the deployed monitor timeouts
 - **Class:** 2 (missing from AWF)
@@ -363,8 +363,8 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 ### GAP-SYS-008 — emergency-stop settle derived from the operator profile
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_mrm_emergency_stop_operator/launch/mrm_emergency_stop_operator.contract.yaml — paths.on_timer.safe_state.settle
-- **Statement:** From the first braking command to standstill takes at most the jerk-limited stop from the hazard's entry_speed (the ODD speed, GAP-SYS-001) at the operator's own target_acceleration and target_jerk, plus a 200 ms actuation response; derived by vehicle.braking. At the sample configuration (4.17 m/s, -2.5 m/s^2, -1.5 m/s^3): 2.701 s.
-- **Reason:** Ramp to -2.5 m/s^2 at -1.5 m/s^3 takes 1.667 s and loses 2.083 m/s (5.79 m); the remaining 2.087 m/s at -2.5 m/s^2 takes 0.835 s (0.87 m): 2.501 s, 6.66 m from a0 = 0. The actuation response 200 ms is Autoware's vehicle-interface offset. Without a settle the FTTI check has no plant term. Ideal flat road; a positive a0 lengthens it (REC-SYS-003).
+- **Statement:** From the first braking command to standstill takes at most the jerk-limited stop from the hazard's entry_speed (the ODD speed, GAP-SYS-001) at the operator's own target_acceleration and target_jerk, starting from a commanded acceleration <= 0 (GAP-SYS-010), plus a 200 ms actuation response; derived by vehicle.braking. At the sample configuration (4.17 m/s, -2.5 m/s^2, -1.5 m/s^3): 2.701 s.
+- **Reason:** Ramp to -2.5 m/s^2 at -1.5 m/s^3 takes 1.667 s and loses 2.083 m/s (5.79 m); the remaining 2.087 m/s at -2.5 m/s^2 takes 0.835 s (0.87 m): 2.501 s, 6.66 m from a0 = 0. The actuation response 200 ms is the pipeline_latency_monitor's vehicle-interface offset (AWF-SYS-039), used until the vehicle is measured (#25). Without a settle the FTTI check has no plant term. Ideal flat road; a positive a0 lengthens it (REC-SYS-003).
 - **Inputs:** AWF-SYS-007, AWF-SYS-037, AWF-SYS-039
 - **Status:** proposed (vehicle measurement)
 - **Autoware 2.1.0 meets it:** unknown — measure (on the vehicle; the operator is configured -2.5 m/s^2, -1.5 m/s^3 at 30 Hz)
@@ -425,8 +425,8 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 ### GAP-SYS-015 — no fallback when the emergency operator fails
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — cli.emergency_stop_operate (deviation call-unbounded-mrc)
-- **Statement:** A timeout of the EMERGENCY_STOP request must lead to a bounded stop.
-- **Reason:** The handler enters MRM_FAILED and keeps publishing behavior EMERGENCY_STOP (L225-L235), so the gate keeps forwarding the operator topic, which a dead operator no longer refreshes; the gate heartbeat does not fire because mrm_state still arrives. Only the vehicle-side command timeout is left (GAP-SYS-017 and the vehicle register).
+- **Statement:** When the EMERGENCY_STOP request fails or the emergency operator's command stops arriving while the MRM behavior is EMERGENCY_STOP, the gate shall replace it with its own emergency stop (AWF-CTL-020) once the emergency command is older than 2 operator periods (67 ms at the sample 30 Hz), within one gate forward (2 ms, GAP-CTL-002).
+- **Reason:** The handler enters MRM_FAILED and keeps publishing behavior EMERGENCY_STOP (L225-L235), and while is_system_emergency_ the gate substitutes its cached emergency_commands_.control for every arriving auto command (vehicle_cmd_gate.cpp L595-L599), so it keeps re-publishing the last operator command, which may be the relayed nominal command (AWF-SYS-016, #39); the gate heartbeat does not fire because mrm_state still arrives. Only the vehicle-side command timeout is left (GAP-SYS-017 and the vehicle register).
 - **Inputs:** AWF-SYS-003, AWF-SYS-016
 - **Status:** proposed (needs a code change: gate refuses an emergency command older than 2 operator periods)
 - **Autoware 2.1.0 meets it:** no — handleFailedRequest enters MRM_FAILED with behavior EMERGENCY_STOP and the gate forwards emergency commands without an age check; the gate must reject an emergency command older than about 2 operator periods
@@ -482,7 +482,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Class:** 3 (recommended)
 - **Applies to:** autoware_hazard_status_converter/launch/hazard_status_converter.contract.yaml, autoware_diagnostic_graph_utils/launch/logging.contract.yaml, autoware_processing_time_checker/launch/processing_time_checker.contract.yaml — nodes.*.criticality (low)
 - **Statement:** Nodes no hazard reaches are scheduled low.
-- **Reason:** They feed no mode; a low criticality keeps them from competing with the MRM chain. Written only where the checker confirms no hazard reaches the node (it derives criticality for every /diagnostics publisher, so system_monitor and pipeline_latency_monitor stay unwritten). component_state_monitor is not covered: its launch states reach fault_diagnosed through the legacy /autoware/state that autonomous_emergency_braking polls (AWF-CTL-031), so its criticality is derived.
+- **Reason:** They feed no mode; a low criticality keeps them from competing with the MRM chain. Written only where the checker confirms no hazard reaches the node (it derives criticality for every /diagnostics publisher, so system_monitor and pipeline_latency_monitor stay unwritten). component_state_monitor is not covered: its launch states reach fault_diagnosed through the legacy /autoware/state that autonomous_emergency_braking polls (AWF-CTL-031), so its criticality is derived. That derivation is the AEB -> /autoware/state path of #117; the ruling on it is GAP-SYS-020 (both nodes safety-relevant), with REC-SYS-008 (AEB should read the operation mode or MRM state instead).
 - **Status:** adopted
 - **Autoware 2.1.0 meets it:** n/a (deployment choice)
 
@@ -501,7 +501,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Statement:** The emergency operator should clamp the starting acceleration to zero.
 - **Reason:** Ramping from a positive nominal acceleration keeps accelerating for up to a_prev / 1.5 m/s^3 (GAP-SYS-010) and lengthens the settle.
 - **Inputs:** GAP-SYS-010
-- **Status:** proposed (upstream change)
+- **Status:** proposed (upstream change; it is the remedy GAP-SYS-010 requires, so it is not optional while GAP-SYS-010 is class 2; kept as the named fix, and GAP-SYS-008 assumes it)
 - **Autoware 2.1.0 meets it:** no — calcTargetAcceleration has no min(a_prev, 0) clamp; it ramps from prev_control_cmd
 
 ### REC-SYS-004 — subscribe /api/operation_mode/state transient_local
@@ -541,13 +541,25 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 ## Upstream tool issues
 
-Found while writing these contracts and tracked in [../upstream.md](../upstream.md):
-the reaction walk's detours (T1, fixed in play_launch #0115), timer-path
-fault reactions (T8, rlm v0.3.44), per-instance contracts for the 14
-topic_state_monitor includes (T12, open rlm design issue 62: the monitors are
-declared with absolute keys in the component_state_monitor contract meanwhile),
-`/diagnostics` counted as data flow (T4), ancestor modes in
-`cli.on_timeout.enters` (T5, fixed) and `$(param)` on dropped nodes (T6, fixed).
+Found while writing these contracts; tracked as GitHub issues (label C-upstream):
+
+- #29 (rlm): one contract cannot describe a launch file included N times; the 14
+  topic_state_monitor includes are declared with absolute keys in the
+  component_state_monitor contract meanwhile.
+- #32 (play_launch): the reaction walk follows every output of the reaction path
+  into other nodes' timers (the remainder of the detours fixed in play_launch
+  #0115); it forced mrm_handler's split into `decide` + `publish`.
+- #33 (play_launch): `chain-latency` never judges `system.gate_heartbeat_stop` in
+  the full tree.
+- #31 (rlm, play_launch): a timer path is assumed to read every sampled input of
+  its node (the gate's heartbeat timer and `odometry_to_command`).
+- #78 (play_launch, closed): reaction-walk route enumeration exploded with the
+  planning contracts.
+
+Resolved before the GitHub tracker existed (history in the frozen
+[../upstream.md](../upstream.md)): timer-path fault reactions (rlm v0.3.44),
+`/diagnostics` counted as data flow (intended, play_launch #0120), ancestor modes
+in `cli.on_timeout.enters` and `$(param)` on dropped nodes (both fixed).
 
 ## Upstream defects found
 

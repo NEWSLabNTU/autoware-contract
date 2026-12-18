@@ -39,7 +39,7 @@ nodes:
         max_response: { duration: 1s, source: requirement }
       get_differential_pcd_map:
         # [GAP-MAP-001] half the map margin at the ODD speed: 30 m x 0.5 / 4.17 m/s = 3.6 s at
-        #   the sample ODD; refines GAP-LOC-008's fixed 5 s
+        #   the sample ODD; the server's share of GAP-LOC-008's 30 m / odd_speed - 1 s
         # [GAP-MAP-005] a cell that fails to load must be left out of the answer and reported;
         #   today it is sent as an empty cell and never sent again (Findings 1)
         max_response: $(let map_margin) * 0.5 / $(let odd_speed)
