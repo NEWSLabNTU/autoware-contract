@@ -344,12 +344,12 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 ### GAP-SYS-006 — FDTI of diagnosed faults derived from the deployed monitor timeouts
 - **Class:** 2 (missing from AWF)
-- **Applies to:** tier4_system_launch/launch/system.contract.yaml — hazards.fault_diagnosed (objects_timeout … aggregator_period, derived fdti); rlm/autoware.monitor_fdti.rlx
-- **Statement:** A fault diagnosed by the graph is detected within the slowest topic-monitor timeout of the autonomous streams + one monitor diagnostic period + one aggregator tick, each read from the deployment's launch tree (1.0 + 0.1 + 0.1 = 1.2 s with the stock topics.yaml).
-- **Reason:** The worst documented route inside the graph is a monitored stream going silent: the topic monitor flags it after its timeout, reports on its next 100 ms diagnostic tick, and the aggregator turns it into a unit level on its next tick (the converter adds nothing, AWF-SYS-020). Faults reported directly by a node are faster. Autoware states no FDTI, and the timeouts are deployment configuration (component_state_monitor topics.yaml), so the interval is derived from the deployed values, as the FTTI is (GAP-SYS-001), and not restated. The stated interval is charged before the converter's detection. With the stock 1.0 s timeouts the hazard row is 1302 + 180 + 2701 = 4184 ms > 3774 ms: stock Autoware 2.1.0 does not meet the derived FTTI for stream loss, and the check fails until the deployment shortens the timeouts (REC-SYS-002). Only the seven autonomous streams launched in every mode are read; pose_twist_fusion_filter_pose and traffic_light_recognition_traffic_signals (online only) are not, and a deployment that raises their timeouts above the others must add them. A timeout of 0 disables a monitor and is refused by the extension's domain.
-- **Inputs:** AWF-SYS-023, AWF-SYS-024, AWF-SYS-018, GAP-SYS-001
+- **Applies to:** tier4_system_launch/launch/system.contract.yaml — hazards.fault_diagnosed (objects_timeout … monitor_period, derived fdti); rlm/autoware.monitor_fdti.rlx
+- **Statement:** A fault diagnosed by the graph is detected within the slowest topic-monitor timeout of the autonomous streams + one monitor diagnostic period, each read from the deployment's launch tree (1.0 + 0.1 = 1.1 s with the stock topics.yaml), before the converter's report.
+- **Reason:** The worst documented route inside the graph is a monitored stream going silent: the topic monitor flags it after its timeout and reports on its next 100 ms diagnostic tick; the aggregator turns that into a unit level on its next tick, and the converter publishes on each aggregator output (AWF-SYS-020), so the checker's converter report period (100 ms + 2 ms) is that tick and is not stated again. Faults reported directly by a node are faster. Autoware states no FDTI, and the timeouts are deployment configuration (component_state_monitor topics.yaml), so the interval is derived from the deployed values, as the FTTI is (GAP-SYS-001). With the stock 1.0 s timeouts the hazard row is 1202 + 180 + 2701 = 4084 ms > 3774 ms: stock Autoware 2.1.0 does not meet the derived FTTI for stream loss, and the check fails until the deployment shortens the timeouts (REC-SYS-002); at 0.5 s the row is 3584 ms. Only the seven autonomous streams launched in every mode are read; pose_twist_fusion_filter_pose and traffic_light_recognition_traffic_signals (online only) are not, and a deployment that raises their timeouts above the others must add them. A timeout of 0 disables a monitor and is refused by the extension's domain.
+- **Inputs:** AWF-SYS-023, AWF-SYS-024, AWF-SYS-018, AWF-SYS-020, GAP-SYS-001
 - **Status:** adopted (decision on #2)
-- **Autoware 2.1.0 meets it:** no with the stock configuration — 1.2 s detection leaves fault_diagnosed 410 ms over the derived FTTI; faults a node reports itself have no bound
+- **Autoware 2.1.0 meets it:** no with the stock configuration — fault_diagnosed is about 310 ms over the derived FTTI; faults a node reports itself have no bound
 
 ### GAP-SYS-007 — mrm_handler decision within 40 ms of its tick, reaction hop 140 ms
 - **Class:** 2 (missing from AWF)
@@ -490,7 +490,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Class:** 3 (recommended)
 - **Applies to:** tier4_system_launch/launch/system.contract.yaml — hazards.fault_diagnosed.fdti
 - **Statement:** Set the topic-monitor timeout of autonomous-critical streams to <= 0.5 s (5 periods of a 10 Hz stream).
-- **Reason:** With 1.0 s the diagnosed-fault row misses the derived FTTI (3.774 s at the sample configuration) by about 0.4 s (GAP-SYS-006); 0.5 s brings it under, and an input-triggered handler (REC-SYS-006) under it.
+- **Reason:** With 1.0 s the diagnosed-fault row misses the derived FTTI (3.774 s at the sample configuration) by about 0.31 s (4.084 s, GAP-SYS-006); 0.5 s brings it to about 3.58 s, inside with about 190 ms of slack. The contract reads the deployed timeouts (autoware.monitor_fdti), so applying this recommendation in the deployment's topics.yaml is what makes the check pass; an input-triggered handler (REC-SYS-006) adds margin.
 - **Inputs:** GAP-SYS-006
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** no — autoware_launch config/system/component_state_monitor/topics.yaml still sets timeout: 1.0 on 11 streams

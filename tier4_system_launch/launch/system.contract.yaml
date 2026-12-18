@@ -111,8 +111,9 @@ hazards:
     when: { field: comfortable_stop, equals: false }
     # [GAP-SYS-006] detection inside the graph, derived by autoware.monitor_fdti (rlm/ beside
     #   this file): the slowest topic-monitor timeout of the autonomous streams (AWF-SYS-024)
-    #   + one monitor diagnostic period + one aggregator tick (AWF-SYS-018), all read from the
-    #   deployment; 1.0 + 0.1 + 0.1 = 1.2 s with the stock topics.yaml. Only the streams
+    #   + one monitor diagnostic period, read from the deployment; 1.0 + 0.1 = 1.1 s with the
+    #   stock topics.yaml. The aggregator tick (AWF-SYS-018) is the converter's report period
+    #   the checker adds (AWF-SYS-020), so it is not stated here. Only the streams
     #   launched in every mode are read; pose_twist_fusion_filter_pose and
     #   traffic_light_recognition_traffic_signals (online only) carry the same stock 1.0 s.
     #   [AWF-SYS-023] a unit whose diag stops goes STALE after its default 1.0 s timeout;
@@ -127,7 +128,6 @@ hazards:
     tf_timeout: $(param /system/topic_state_monitor_transform_map_to_base_link timeout) s
     # [AWF-SYS-024] update_rate is the code default 10.0 (no launch source sets it), so a literal
     monitor_period: 100ms
-    aggregator_period: 1 / ($(param /system/aggregator_node rate) Hz)
     # [GAP-SYS-001] derived by vehicle.stop_ftti (rlm/ beside this file) from the ODD values in let:
     odd_speed: $(let odd_speed)
     stop_margin: $(let stop_margin)
