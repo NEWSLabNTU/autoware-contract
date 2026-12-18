@@ -30,6 +30,13 @@ args:
   input/detection01/channel: {}
   input/detection03/channel: {}
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   multi_object_tracker:
     sub:
@@ -41,7 +48,8 @@ nodes:
         # [GAP-PER-005] at each publication the newest measurement reflected is at most
         #   400 ms old (150 sensing + 100 detection + 20 update + 100 publication + 5 transport)
         max_outage: { duration: 390ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-PER-006] a silent or late channel is a diagnostic ERROR within one publish
         #   period (the tracker's own 100 ms diagnostic period), also with no tracks
@@ -53,7 +61,8 @@ nodes:
         sampled: true
         # [GAP-PER-005] same measurement-age bound as detection01
         max_outage: { duration: 390ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-PER-006] same silence reaction as detection01
         fault_reaction: { on: [omission, late], reaction: publish, within: 100ms }

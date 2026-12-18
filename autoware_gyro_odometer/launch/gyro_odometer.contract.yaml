@@ -13,6 +13,13 @@
 # Register: docs/requirements/localization.md.
 rlm: ">=0.3.48"
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   autoware_gyro_odometer_node:
     sub:
@@ -23,7 +30,8 @@ nodes:
         #   relative pairing window
         # [AWF-LOC-018] autoware_core@1.10.0:localization/autoware_gyro_odometer/config/gyro_odometer.param.yaml:L4 "message_timeout_sec: 0.2"
         max_outage: $(param message_timeout_sec) s
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       imu:
         # [AWF-LOC-017] autoware_core@1.10.0:localization/autoware_gyro_odometer/src/gyro_odometer_node.cpp:L91 "\"imu\", rclcpp::QoS{10},"
@@ -31,7 +39,8 @@ nodes:
         # [GAP-LOC-004] absolute age of the IMU sample, as for the vehicle twist
         # [AWF-LOC-018] autoware_core@1.10.0:localization/autoware_gyro_odometer/config/gyro_odometer.param.yaml:L4 "message_timeout_sec: 0.2"
         max_outage: $(param message_timeout_sec) s
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
     pub:
       twist_with_covariance:

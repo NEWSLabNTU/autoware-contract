@@ -403,7 +403,7 @@ are not on either path.
   of GAP-E2E-001, whose chain starts at the concatenated cloud; the obstacle-to-command
   bound does not charge it, and with 9.5 ms left in that allocation it cannot absorb it.
 - (#77, resolved) The planners' bounds on the obstacle pointcloud and the occupancy grid are
-  GAP-PLN-014's: max_outage 295 ms and 345 ms (+ 10 ms max_latency). These are one lost scan at
+  GAP-PLN-014's: max_outage 295 ms and 345 ms (+ max_latency at the same_host link's bound, GAP-PLT-004, 10 ms in the sample). These are one lost scan at
   the worst publication spread this register allows (GAP-PER-003 age at publication less the
   100 ms rotation: 85 and 135 ms), plus the hop. They replace GAP-PLN-005's 300 ms header-stamp
   age, which the grid could not meet: it is up to 235 ms old at publication and 335 ms after a

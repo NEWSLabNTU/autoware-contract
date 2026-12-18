@@ -12,6 +12,13 @@ args:
   launch_autonomous_emergency_braking: { type: bool }
   launch_collision_detector: { type: bool }
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   control_validator:
     if: $(var launch_control_validator)
@@ -61,7 +68,8 @@ nodes:
         # [GAP-CTL-015] AEB reports OK "No Collision" when a cloud is missing and
         #   checks stale clouds otherwise; 3 LiDAR periods at 10 Hz
         max_outage: { duration: 290ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-CTL-015] the last-resort braking function must not fail silent; the hop is
         #   one AEB tick (100 ms + jitter, 0 until measured) + input_fault's 100 ms deadline
@@ -73,7 +81,8 @@ nodes:
         # [GAP-CTL-015] the braking distance is computed from this speed; 3 x 33 ms at the
         #   30 Hz floor (GAP-VEH-002) + one 100 ms AEB poll = 200 ms age
         max_outage: { duration: 190ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-CTL-015]
         fault_reaction: { on: [omission, late], reaction: input_fault, within: 200ms }

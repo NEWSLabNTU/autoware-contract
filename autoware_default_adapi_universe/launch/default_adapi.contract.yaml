@@ -1327,7 +1327,8 @@ services:
 
 event_chains:
   # [GAP-API-006] a state notification reaches the application within one relay hop:
-  #   2 ms relay (GAP-API-005) + the 10 ms hop (GAP-PLT-004), rounded up to 20 ms
+  #   2 ms relay (GAP-API-005) + one hop at the same_host class bound (GAP-PLT-004; 10 ms
+  #   in the sample, unsourced), rounded up to 20 ms
   mrm_state_to_api:
     trigger: { input: [/system/fail_safe/mrm_state] }
     output: [/api/fail_safe/mrm_state]
@@ -1348,12 +1349,13 @@ event_chains:
     output: [/api/localization/initialization_state]
     max_latency: { duration: 20ms, source: requirement }
   # [GAP-API-007] a mode that becomes unavailable is shown within one 5 Hz tick (200 ms,
-  #   AWF-API-004) + the relay (2 ms) + the hop (10 ms), rounded up to 250 ms
+  #   AWF-API-004) + the relay (2 ms) + one same_host hop (GAP-PLT-004; 10 ms in the
+  #   sample, unsourced), rounded up to 250 ms
   availability_to_api:
     trigger: { input: [/system/operation_mode/availability] }
     output: [/api/operation_mode/state]
     max_latency: { duration: 250ms, source: requirement }
-  # [GAP-API-008] the API relay (1 ms) + one hop (GAP-PLT-004 share) in front of the
+  # [GAP-API-008] the API relay (1 ms) + one hop (the same_host class, GAP-PLT-004) in front of the
   #   external command unit's 6 ms (GAP-CTL-019)
   operator_pedals_to_gate:
     trigger: { input: [/api/manual/local/command/pedals, /api/manual/remote/command/pedals] }

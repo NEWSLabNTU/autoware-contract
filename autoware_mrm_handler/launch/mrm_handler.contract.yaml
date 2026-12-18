@@ -16,6 +16,13 @@
 #   (mrm_handler_core.cpp:L434-L436 "if (is_control_mode_autonomous) {", L552).
 rlm: ">=0.3.48"
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   mrm_handler:
     params:
@@ -45,7 +52,8 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-SYS-002] autoware_launch@0.53.0:autoware_launch/config/system/mrm_handler/mrm_handler.param.yaml:L19 "timeout_operation_mode_availability: 0.5"
         max_outage: { duration: 500ms, param: timeout_operation_mode_availability, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-SYS-007] the timeout is evaluated by the timer (decide): one 100 ms tick (+ jitter,
         #   0 until measured) + its 40 ms max_latency = 140 ms reaction hop
@@ -56,7 +64,8 @@ nodes:
         # [GAP-SYS-016] MRM_SUCCEEDED is declared from this cached odometry with no age check
         #   (mrm_handler_core.cpp:L548-L553); 100 ms = 3 EKF periods at 50 Hz
         max_outage: 90ms
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"
       control_mode: { sampled: true }
@@ -67,14 +76,16 @@ nodes:
         sampled: true
         # [GAP-SYS-016] a dead operator keeps reading AVAILABLE from the cache; 3 periods of its 10 Hz status
         max_outage: 290ms
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       emergency_stop_status:
         # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"
         sampled: true
         # [GAP-SYS-016] a dead operator keeps reading AVAILABLE from the cache; 3 periods of its 30 Hz status
         max_outage: 90ms
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       operation_mode_state:
         # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"

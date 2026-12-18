@@ -14,7 +14,7 @@ says where each part goes.
 | Vehicle interface | the vehicle integrator | provider sidecar in `<vehicle_model>_launch` | the drive-by-wire node, its publish rates and its own safe state |
 | Sensor kit | the sensor-kit integrator | provider sidecar in `<sensor_model>_launch` | driver nodes, rates, QoS |
 | Map | the map provider | `map_path:=` | no contract; map servers are Autoware's |
-| Platform | the deployment | `autoware_launch/launch/<stem>.system.<target>.yaml` | priorities, CPU isolation, reservations, realization mechanisms |
+| Platform | the deployment | `autoware_launch/launch/<stem>.system.<target>.yaml` | priorities, CPU isolation, reservations, realization mechanisms, measured per-hop transport (`measured.links`) |
 | Safety case | the deployment | a copy of `tier4_system_launch/launch/system.contract.yaml` in its overlay | integrity from its own HARA, extra hazards |
 
 ## Operating domain: parameters, not contracts
@@ -52,6 +52,26 @@ side, so any vehicle contract is checked against them:
 Platform files are found per launch stem: `autoware.system.posix.yaml` for
 `autoware.launch.xml`. A deployment replaces the sample (REC-PLT-001 asks
 for isolated CPUs, which only the deployment can choose) in its own overlay.
+
+## Per-hop transport
+
+A hop's transport is the deployment's, stated per hop class (GAP-PLT-004):
+`same_process`, `same_host` and `cross_host`, one rlm link each. Every
+subscriber that states `max_outage` names the link of its class, and its
+`max_latency` is at least that link's bound. Two places carry the numbers:
+
+- the design bound, `links.<class>.max_transport`, in each contract that
+  uses the class. rlm reads it only as a literal in the contract that
+  declares it, not from a launch argument or parameter, so a deployment
+  that changes a class bound edits every `links:` block in its overlay. The
+  sample writes 10 ms for each class, with no source;
+- the measurement, `measured.links.<class>: { max, n, run }`, in the
+  platform file, from `play_launch measure` (#24). The sample has none, so
+  `play_launch check` reports each link `link-unsourced`.
+
+A deployment that moves nodes to another host, or runs composables isolated
+(REC-PLT-002), changes the class of the hops it moves and renames the
+subscribers' `link:` to match.
 
 ## A deployment overlay
 

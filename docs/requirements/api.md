@@ -19,7 +19,7 @@ The fail-safe and MRM behaviour behind the API is registered in
 the handler runs at 10 Hz (AWF-SYS-001) and decides within 140 ms of a changed availability
 (GAP-SYS-007), MRM starts only under AUTONOMOUS control (AWF-SYS-009), and
 /api/operation_mode/state is read volatile by mrm_handler (AWF-SYS-036, REC-SYS-004). The
-per-hop delivery bound is the platform's (GAP-PLT-004, 10 ms).
+per-hop delivery bound is the deployment's, per hop class (GAP-PLT-004; the sample writes an unsourced 10 ms for each class).
 
 ## Class 1 — documented by Autoware
 
@@ -200,7 +200,7 @@ per-hop delivery bound is the platform's (GAP-PLT-004, 10 ms).
 - **Class:** 2 (missing from AWF)
 - **Applies to:** default_adapi.contract.yaml — nodes.operation_mode.srv.{change_to_stop,change_to_autonomous,change_to_local,change_to_remote,enable_autoware_control,disable_autoware_control}.max_response
 - **Statement:** Each of the six operation mode services answers within 150 ms of the request: accepted (the transition started), refused (ERROR_NOT_AVAILABLE, ERROR_IN_TRANSITION, NO_EFFECT) or SERVICE_TIMEOUT.
-- **Reason:** The AD API defines these as function calls, "used for processing that requires immediate results" (autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/index.md:L76), but states no bound. An operator who engages or stops the vehicle, or an FMS that disengages it, acts on the answer; with none, the caller cannot tell a refused stop from a lost one. The API handler blocks on the transition manager with no timeout (AWF-API-005), and its group also runs the state relay and the 5 Hz timer (AWF-API-004), so a stalled call silently freezes /api/operation_mode/state as well. Derivation: request hop 10 ms + the transition manager's one-thread wait behind its 10 Hz update path (100 ms deadline, GAP-CTL-020) + its handler (it starts the transition and answers at once, autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L90-L100) + response hop 10 ms + 2 ms API work = 124 ms, rounded up to 150 ms.
+- **Reason:** The AD API defines these as function calls, "used for processing that requires immediate results" (autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/index.md:L76), but states no bound. An operator who engages or stops the vehicle, or an FMS that disengages it, acts on the answer; with none, the caller cannot tell a refused stop from a lost one. The API handler blocks on the transition manager with no timeout (AWF-API-005), and its group also runs the state relay and the 5 Hz timer (AWF-API-004), so a stalled call silently freezes /api/operation_mode/state as well. Derivation: request hop (the same_host class bound, GAP-PLT-004: 10 ms in the sample, unsourced) + the transition manager's one-thread wait behind its 10 Hz update path (100 ms deadline, GAP-CTL-020) + its handler (it starts the transition and answers at once, autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L90-L100) + response hop (the same, 10 ms) + 2 ms API work = 124 ms, rounded up to 150 ms.
 - **Inputs:** AWF-API-004, AWF-API-005, GAP-CTL-020, GAP-PLT-004
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** partly — met while the transition manager runs (it answers in its callback); with the manager stalled the call never returns (Client::call without a timeout, operation_mode.cpp L79/L120/L129); needs a timeout ≤ 130 ms answered with SERVICE_TIMEOUT (REC-API-001)
@@ -246,7 +246,7 @@ per-hop delivery bound is the platform's (GAP-PLT-004, 10 ms).
 - **Class:** 2 (missing from AWF)
 - **Applies to:** default_adapi.contract.yaml — event_chains.{mrm_state_to_api,operation_mode_state_to_api,route_state_to_api,localization_state_to_api}.max_latency
 - **Statement:** A change of the MRM state, operation mode state, route state or localization initialization state appears on its /api topic within 20 ms.
-- **Reason:** The application reacts to these notifications: an HMI announces the MRM to passengers, a remote operator takes over on MRM_OPERATING, an FMS dispatches on ARRIVED. The relays are event-driven (AWF-API-008, AWF-API-014), so one relay (2 ms, GAP-API-005) and one hop (10 ms, GAP-PLT-004) suffice; 20 ms leaves room for the container's other callbacks.
+- **Reason:** The application reacts to these notifications: an HMI announces the MRM to passengers, a remote operator takes over on MRM_OPERATING, an FMS dispatches on ARRIVED. The relays are event-driven (AWF-API-008, AWF-API-014), so one relay (2 ms, GAP-API-005) and one hop at the same_host class bound (GAP-PLT-004; 10 ms in the sample, unsourced) suffice; 20 ms leaves room for the container's other callbacks.
 - **Inputs:** AWF-API-008, AWF-API-014, GAP-API-005, GAP-PLT-004
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** unknown — measure (event-driven in the code)
@@ -255,7 +255,7 @@ per-hop delivery bound is the platform's (GAP-PLT-004, 10 ms).
 - **Class:** 2 (missing from AWF)
 - **Applies to:** default_adapi.contract.yaml — event_chains.availability_to_api.max_latency
 - **Statement:** A change of /system/operation_mode/availability appears in the availability flags of /api/operation_mode/state within 250 ms.
-- **Reason:** The flags tell the operator whether the vehicle can be engaged or is about to start an MRM; the availability callback only stores the flags and the 5 Hz timer publishes them (AWF-API-004): 200 ms sampling + 2 ms + 10 ms hop, rounded up to 250 ms.
+- **Reason:** The flags tell the operator whether the vehicle can be engaged or is about to start an MRM; the availability callback only stores the flags and the 5 Hz timer publishes them (AWF-API-004): 200 ms sampling + 2 ms + one hop at the same_host class bound (GAP-PLT-004; 10 ms in the sample, unsourced), rounded up to 250 ms.
 - **Inputs:** AWF-API-004, GAP-API-005, GAP-PLT-004
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** yes — by the 5 Hz timer (about 212 ms by parameter sum), not measured

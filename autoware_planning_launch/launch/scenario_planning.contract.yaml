@@ -8,6 +8,13 @@
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
 rlm: ">=0.3.50"
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   velocity_smoother:
     sub:
@@ -20,7 +27,8 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] the smoother starts the profile from this state and never checks its age
         max_outage: { duration: 90ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-PLN-011] autoware_core@1.10.0:planning/autoware_velocity_smoother/include/autoware/velocity_smoother/node.hpp:L101 "this, "~/input/acceleration");"
       acceleration:
@@ -28,7 +36,8 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
         max_outage: { duration: 90ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-PLN-011] autoware_core@1.10.0:planning/autoware_velocity_smoother/include/autoware/velocity_smoother/node.hpp:L106 "this, "~/input/external_velocity_limit_mps");"
       #   Newest policy: the last received limit is kept in node state

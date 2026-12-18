@@ -5,6 +5,13 @@
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
 rlm: ">=0.3.48"
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   external_cmd_converter:
     params:
@@ -17,7 +24,8 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-041] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/launch/external_cmd_converter.launch.py:L66 "default_value="1.0","
         max_outage: { duration: 1s, param: control_command_timeout, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-CTL-014] relayed 1:1 from the operator inputs of the selector
         arrival_curve: { rate: 50Hz, burst: 5 }
@@ -27,7 +35,8 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-041] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/launch/external_cmd_converter.launch.py:L71 "default_value="3.0","
         max_outage: { duration: 3s, param: emergency_stop_timeout, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-CTL-014]
         arrival_curve: { rate: 50Hz, burst: 5 }

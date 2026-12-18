@@ -26,6 +26,13 @@ deviations:
     reason: "GAP-SEN-009: the 20 ms bound runs from the input that completes the collector; the wait for the other LiDARs (16 ms offset, 36 ms stamp spread) is part of GAP-SEN-006, and the timeout applies only to an incomplete set. Kept visible because the sample kit's 0.2 s timeout_sec makes every degraded cloud 200 ms late (REC-SEN-002)."
 
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   concatenate_data:
     if: $(var use_concat_filter)
@@ -40,7 +47,8 @@ nodes:
         # [GAP-SEN-006] its share of the 150 ms cloud age: 100 ms rotation (the stamp is the
         #   scan's first point) + 30 ms per-LiDAR chain (GAP-SEN-008)
         max_outage: { duration: 120ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
         #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
@@ -54,7 +62,8 @@ nodes:
         # [GAP-SEN-006] its share of the 150 ms cloud age: 100 ms rotation (the stamp is the
         #   scan's first point) + 30 ms per-LiDAR chain (GAP-SEN-008)
         max_outage: { duration: 120ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
         #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
@@ -68,7 +77,8 @@ nodes:
         # [GAP-SEN-006] its share of the 150 ms cloud age: 100 ms rotation (the stamp is the
         #   scan's first point) + 30 ms per-LiDAR chain (GAP-SEN-008)
         max_outage: { duration: 120ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
         #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
@@ -84,7 +94,8 @@ nodes:
         buffer: queue
         # [GAP-SEN-011] the 0.1 s motion-compensation window, as for the distortion corrector
         max_outage: { duration: 90ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
     pub:
       output:

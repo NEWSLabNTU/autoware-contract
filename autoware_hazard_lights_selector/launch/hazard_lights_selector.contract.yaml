@@ -5,6 +5,13 @@
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
 rlm: ">=0.3.48"
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   autoware_hazard_lights_selector:
     params:
@@ -17,7 +24,8 @@ nodes:
         # [REC-PLN-003] a dead behavior path planner that last requested ENABLE keeps the
         #   hazards on forever; 10 selector periods
         max_outage: { duration: 990ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-PLN-013] autoware_universe@0.53.2:planning/autoware_hazard_lights_selector/src/node.cpp:L44 ""input/system/hazard_lights_command", 1,"
       system_hazard_lights_command:

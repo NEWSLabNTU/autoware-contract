@@ -17,6 +17,13 @@
 rlm: ">=0.3.50"
 use: { vehicle.braking: "^1" }
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   planning_validator:
     params:
@@ -38,7 +45,8 @@ nodes:
         #   with the deployment's own gate: the stock 1.0 s gives 1000 ms + 10 ms against 290 ms
         #   (a deviation in planning.contract.yaml)
         max_outage: $(param latency_checker.threshold) s
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L40 ""/localization/kinematic_state", rclcpp::QoS{1},"
       #   onOdometry only adds the twist to the vehicle stop checker's buffer
@@ -51,7 +59,8 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] the checks judge the trajectory against this pose and never check its age
         max_outage: { duration: 90ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L103 "this, "~/input/acceleration");"
       acceleration:
@@ -59,7 +68,8 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
         max_outage: { duration: 90ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L96 "this, "~/input/pointcloud", rclcpp::SensorDataQoS(rclcpp::KeepLast(1)));"
       pointcloud:
@@ -69,7 +79,8 @@ nodes:
         #   jitter: 2 x 100 ms LiDAR period + 85 ms publication jitter (185 ms GAP-PER-003 age
         #   less the 100 ms rotation) + 10 ms hop
         max_outage: { duration: 295ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; its 10 ms spread is inside the outage
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its 10 ms spread is inside the outage
         max_latency: 10ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L111 "this, "~/input/traffic_signals");"
       traffic_signals:
@@ -79,7 +90,8 @@ nodes:
         #   an older message is treated as unknown: the only planning age check that
         #   changes behaviour
         max_outage: { duration: 500ms, param: th_traffic_light_timeout, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L88 "this, "~/input/route", rclcpp::QoS{1}.transient_local());"
       route:

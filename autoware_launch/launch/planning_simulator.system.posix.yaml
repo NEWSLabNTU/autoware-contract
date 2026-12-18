@@ -25,6 +25,17 @@ resources:
   # [REC-PLT-002] launch with --container-mode isolated so composables in
   #   /control/control_container can be scheduled per node
 
+# [GAP-PLT-004] per-hop transport, one link per hop class (the contracts' `links:`):
+#   same_process, same_host and cross_host. Each class's bound is the deployment's. This
+#   sample has measured none, so no `measured.links` entry is written and the checker
+#   reports every link `link-unsourced` (unverified) on this target. A run measured with
+#   `play_launch measure` (#24) fills them in, raw observations without margin:
+# measured:
+#   links:
+#     same_process: { max: <observed>, n: <samples>, run: <play_log dir> }
+#     same_host:    { max: <observed>, n: <samples>, run: <play_log dir> }
+#   (cross_host: no subscriber of this one-host sample crosses hosts)
+
 realization:
   nodes:
     /system/mrm_handler:

@@ -6,6 +6,13 @@
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
 rlm: ">=0.3.48"
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   scenario_selector:
     params:
@@ -20,14 +27,16 @@ nodes:
         #   [REC-PLN-002] lower it to the 0.2 s chain budget (GAP-PLN-003): at 1.0 s it is
         #   ten planning periods wide and equal to the validator's latency threshold
         max_outage: { duration: 1s, param: th_max_message_delay_sec, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L461 ""input/parking/trajectory", rclcpp::QoS{1},"
       parking_trajectory:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-PLN-010] same gate as the lane-driving trajectory
         max_outage: { duration: 1s, param: th_max_message_delay_sec, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L465 ""input/lanelet_map", rclcpp::QoS{1}.transient_local(),"
       #   (onMap and onRoute store their message; the timer reads it)

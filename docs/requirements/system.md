@@ -366,7 +366,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Reason:** Every diagnostic fault under map/localization/planning/perception/control/vehicle/system removes both autonomous and comfortable stop (AWF-SYS-022), so it goes straight to EMERGENCY_STOP (mrm_handler_core.cpp:L482-L490). Autoware states no deadline for this.
 - **Inputs:** AWF-SYS-021, AWF-SYS-022, GAP-SYS-006
 - **Status:** proposed
-- **Autoware 2.1.0 meets it:** no — the route exists (getCurrentMrmBehavior falls back to EMERGENCY_STOP), but with the 1.0 s topic timeouts it sums to 4.08 s > 3.774 s at the sample configuration (check: 1202 + 180.33 + 2701.33 = 4083.67 ms > 3774.05 ms, the only error of the run; ruling #2); shorten the timeouts (REC-SYS-002)
+- **Autoware 2.1.0 meets it:** no — the route exists (getCurrentMrmBehavior falls back to EMERGENCY_STOP), but with the 1.0 s topic timeouts it sums to 4.08 s > 3.774 s at the sample configuration (check: 1202 + 190.33 + 2701.33 = 4093.67 ms > 3774.05 ms, the only error of the run, the route including the 10 ms same_host link into the handler, GAP-PLT-004; ruling #2); shorten the timeouts (REC-SYS-002)
 
 ### GAP-SYS-005 — hazard: loss of the MRM state heartbeat
 - **Class:** 2 (missing from AWF)

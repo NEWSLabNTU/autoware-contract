@@ -9,6 +9,13 @@ args:
   trajectory_follower_mode: { choices: [trajectory_follower_node, smart_mpc_trajectory_follower, none] }
   launch_lane_departure_checker: { type: bool }
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   controller_node_exe:
     if: $(var trajectory_follower_mode) == 'trajectory_follower_node'
@@ -23,7 +30,8 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-007] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/src/controller_node.cpp:L162 "if (elapsed > cyclic_message_timeout_thr_sec_) {"
         max_outage: { duration: 900ms, param: cyclic_message_timeout_thr_sec, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L85-L86 "InterProcessPollingSubscriber<nav_msgs::msg::Odometry> sub_odometry_{"
       current_odometry:
@@ -32,7 +40,8 @@ nodes:
         # [GAP-CTL-004] the controller never checks odometry age; a dead localizer
         #   leaves the last pose in the polling cache and MPC/PID keep steering on it
         max_outage: { duration: 90ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-CTL-004] stale odometry must stop the vehicle, not be tracked; the hop is one
         #   control tick (30 ms + jitter, 0 until measured) + odometry_fault_stop's 7 ms
@@ -45,7 +54,8 @@ nodes:
         #   checks the report's age (AWF documents this as a known weakness); 3 x 33 ms
         #   at the 30 Hz floor (GAP-VEH-002) + one 30 ms poll = 130 ms age
         max_outage: { duration: 120ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L91-L92 "InterProcessPollingSubscriber<geometry_msgs::msg::AccelWithCovarianceStamped>"
       current_accel:
@@ -129,7 +139,8 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-010] autoware_universe@0.53.2:control/autoware_lane_departure_checker/src/lane_departure_checker_node/lane_departure_checker_node.cpp:L220 "constexpr double th_pose_timeout = 1.0;"
         max_outage: { duration: 990ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-CTL-009] autoware_universe@0.53.2:control/autoware_lane_departure_checker/include/autoware/lane_departure_checker/lane_departure_checker_node.hpp:L69 "this, "~/input/lanelet_map_bin", rclcpp::QoS{1}.transient_local());"
       lanelet_map_bin:

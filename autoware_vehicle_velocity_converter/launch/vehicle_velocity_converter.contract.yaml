@@ -13,6 +13,13 @@
 # Register: docs/requirements/vehicle.md.
 rlm: ">=0.3.48"
 
+# [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
+#   (same_process, same_host, cross_host) and measured on each target (measured.links in
+#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
+#   deployment's design value: no source, not measured; a deployment states its own.
+links:
+  same_host: { max_transport: 10ms }
+
 nodes:
   autoware_vehicle_velocity_converter_node:
     sub:
@@ -28,7 +35,8 @@ nodes:
         # [GAP-VEH-003] report age at receipt; keeps the twist/IMU stamp spread at
         #   gyro_odometer well inside its 0.2 s pairing window
         max_outage: { duration: 90ms, source: requirement }
-        # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
+        link: same_host
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
     pub:
       twist_with_covariance:
