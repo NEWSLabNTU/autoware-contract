@@ -523,3 +523,9 @@ services:
   external_cmd_selector/select_external_command:
     type: tier4_control_msgs/srv/ExternalCommandSelect
     client: [autoware_operation_mode_transition_manager/select_external_command]
+
+# [AWF-CTL-046] is_stopped's only subscriber, predicted_path_checker, is off by default
+deviations:
+  - rule: dangling-entity
+    at: topics./control/vehicle_cmd_gate/is_stopped
+    reason: "AWF-CTL-046: the only subscriber of is_stopped is predicted_path_checker (predicted_path_checker_node.cpp:L41), launched only with launch_predicted_path_checker, false by default (control_checker.launch.xml:L7, default_preset.yaml:L35-L36) and not contracted. Nothing reads it in the default deployment."

@@ -236,6 +236,15 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 - **Statement:** Best-effort input and output for the three NDT input filters.
 - **Status:** adopted
 
+### AWF-LOC-033 — the pose initializer creates its GNSS and stop-check subscriptions only when those modules are enabled
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_pose_initializer/launch/pose_initializer.contract.yaml — header, sub.{gnss_pose_cov,stop_check_twist}; tier4_simulator_launch/launch/simulator.contract.yaml — deviations (endpoint-unwired)
+- **Statement:** The `GnssModule` (subscription `gnss_pose_cov`) exists only with `gnss_enabled`, the `StopCheckModule` (subscription `stop_check_twist`) only with `stop_check_enabled`. The planning simulator includes the pose initializer with both false (localization_sim_mode `api` and `pose_twist_estimator`), so there the node has neither subscription; in the vehicle tree both exist and are wired.
+- **Citation:**
+  - autoware_core@1.10.0:localization/autoware_pose_initializer/src/pose_initializer_core.cpp:L52-L54 "if (declare_parameter<bool>(\"gnss_enabled\")) {" "gnss_ = std::make_unique<GnssModule>(this);", L63-L67 "if (declare_parameter<bool>(\"stop_check_enabled\")) {" ... "stop_check_ = std::make_unique<StopCheckModule>(this, stop_check_duration_ + 1.0);"
+  - autoware_launch@0.53.0:tier4_universe_launch/tier4_simulator_launch/launch/simulator.launch.xml:L49 "<arg name=\"gnss_enabled\" value=\"false\"/>", L52 "<arg name=\"stop_check_enabled\" value=\"false\"/>"
+- **Status:** adopted (the unwired endpoints are kept as deviations in the planning simulator: the grammar has no condition on an endpoint)
+
 ### AWF-SEN-001 — imu_corrector raw input: reliable, depth 1
 - **Class:** 1 (AWF)
 - **Applies to:** autoware_imu_corrector/launch/imu_corrector.contract.yaml — sub.input.qos

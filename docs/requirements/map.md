@@ -109,7 +109,7 @@ compare-map filter request as the vehicle moves (AWF-MAP-006).
 
 ### AWF-MAP-008 — the map hash: for applications outside Autoware, computed once
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_map_launch/launch/map_hash_generator.contract.yaml — nodes.map_hash_generator
+- **Applies to:** autoware_map_launch/launch/map_hash_generator.contract.yaml — nodes.map_hash_generator; autoware_default_adapi_universe/launch/default_adapi.contract.yaml — topics./api/autoware/get/map/info/hash.external
 - **Statement:** `map_hash_generator` hashes the map files once at start, latches `/api/autoware/get/map/info/hash` and serves the Lanelet2 XML on `/api/autoware/get/map/lanelet/xml`.
 - **Citation:**
   - autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/map.md:L90 "The `map_hash_generator` node of the `autoware_map_loader` package identifies the loaded map for applications outside Autoware."
@@ -121,6 +121,25 @@ compare-map filter request as the vehicle moves (AWF-MAP-006).
 - **Applies to:** autoware_map_launch/launch/lanelet2_map_loader.contract.yaml, autoware_map_launch/launch/pointcloud_map_loader.contract.yaml — headers (input of GAP-MAP-004)
 - **Statement:** `component_state_monitor` runs a transient_local topic monitor on `/map/vector_map` and (not in the planning simulator) on `/map/pointcloud_map` with no rate and no timeout: it reports whether the latched message was received.
 - **Citation:** autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L6 "topic: /map/vector_map", L9 "transient_local: true", L12 "timeout: 0.0", L15 "mode: [online, logging_simulation]", L19 "topic: /map/pointcloud_map"
+- **Status:** adopted
+
+### AWF-MAP-010 — the point cloud cell metadata has no subscriber in the launch tree
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_map_launch/launch/pointcloud_map_loader.contract.yaml — deviations (topics./map/pointcloud_map_metadata)
+- **Statement:** pointcloud_map_loader always latches /map/pointcloud_map_metadata. Its only subscriber in Autoware 2.1.0 is elevation_map_loader, which subscribes input/pointcloud_map_metadata only with use_sequential_load. The planning simulator starts elevation_map_loader only with perception/enable_elevation_map (false), and then neither sets use_sequential_load nor remaps that input to /map; autoware.launch.xml does not start it. The topic is read by nobody; the code comment calls it a liveness signal "for the map module to monitor", but the topic monitors watch /map/pointcloud_map, not the metadata (AWF-MAP-009).
+- **Citation:**
+  - autoware_core@1.10.0:map/autoware_map_loader/src/pointcloud_map_loader/pointcloud_map_loader_node.cpp:L96-L100 "pub_metadata_ = create_publisher<autoware_map_msgs::msg::PointCloudMapMetaData>(" "\"output/pointcloud_map_metadata\", durable_qos);"
+  - autoware_universe@0.53.2:perception/autoware_elevation_map_loader/src/elevation_map_loader_node.cpp:L103-L108 "if (use_sequential_load) {" "\"input/pointcloud_map_metadata\", durable_qos,"
+  - autoware_launch@0.53.0:autoware_launch/launch/planning_simulator/perception_simulation.launch.xml:L14 "<arg name=\"perception/enable_elevation_map\" default=\"false\" description=\"enable elevation map loader\"/>", L135-L147
+- **Status:** adopted (kept as a deviation: a dead output)
+
+### AWF-MAP-011 — the whole point cloud map is read by RViz and, outside the planning simulator, by its topic monitor
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_map_launch/launch/pointcloud_map_loader.contract.yaml — topics./map/pointcloud_map (external: sub)
+- **Statement:** The latched `/map/pointcloud_map` is displayed by RViz (autoware.rviz subscribes it reliable, transient_local) in both trees; the only node subscriber, the component_state_monitor topic monitor, runs in online and logging_simulation only (AWF-MAP-009). In the planning simulator RViz, which has no contract, is its only reader, so the subscriber side is marked external; in the vehicle tree the monitor's declared subscription takes precedence over the mark.
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_launch/rviz/autoware.rviz:L321-L324 "Durability Policy: Transient Local" ... "Value: /map/pointcloud_map"
+  - autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L19 "topic: /map/pointcloud_map"
 - **Status:** adopted
 
 ## Class 2 — missing from AWF
@@ -251,3 +270,9 @@ filing as C-finding issues.
 7. **The 2.1.0 map design page names the wrong release.**
    autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/components/map/index.md:L68 "No node in Autoware 2.0.0 uses them."
    (the vector map parts) — a documentation defect only.
+8. **The planning simulator's elevation map loader can never read the cell metadata.**
+   autoware_launch@0.53.0:autoware_launch/launch/planning_simulator/perception_simulation.launch.xml:L137-L146 remaps
+   input/pointcloud_map and input/vector_map but not input/pointcloud_map_metadata (the package's own launch does,
+   autoware_universe@0.53.2:perception/autoware_elevation_map_loader/launch/elevation_map_loader.launch.xml:L13), and sets no
+   use_sequential_load; the selected-map service it would call is off (enable_selected_load: false). With nothing else
+   subscribing, /map/pointcloud_map_metadata is a dead output (AWF-MAP-010).

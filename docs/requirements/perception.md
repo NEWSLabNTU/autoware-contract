@@ -83,7 +83,7 @@ are not on either path.
 
 ### AWF-PER-005 — occupancy grid: exact-stamp pair of obstacle and raw clouds, 50 ms processing tolerance
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_probabilistic_occupancy_grid_map/launch/pointcloud_based_occupancy_grid_map.contract.yaml — nodes.occupancy_grid_map_node.{sub,pub,paths.update}
+- **Applies to:** autoware_probabilistic_occupancy_grid_map/launch/pointcloud_based_occupancy_grid_map.contract.yaml — nodes.occupancy_grid_map_node.{sub,pub,paths.update}, deviations (sync-feasibility on paths.update.sync: the pair is matched by equal stamps, not by a window spanning the period)
 - **Statement:** The node subscribes the obstacle cloud and the raw concatenated cloud with SensorDataQoS keep-last 1 and computes a grid only when the two last messages have equal stamps; the grid carries the raw cloud's stamp. A missing TF at that stamp skips the cycle with a WARN log. Processing above `processing_time_tolerance_ms` = 50 ms is WARN, above it continuously for 1000 ms ERROR.
 - **Citation:**
   - autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/pointcloud_based_occupancy_grid_map/pointcloud_based_occupancy_grid_map_node.cpp:L70 "\"~/input/obstacle_pointcloud\", rclcpp::SensorDataQoS{}.keep_last(1),", L73 "\"~/input/raw_pointcloud\", rclcpp::SensorDataQoS{}.keep_last(1),", L160 "if (obstacle_pointcloud_.header.stamp == raw_pointcloud_.header.stamp) {", L265 "robot_pose = utils::getPose(raw_pointcloud_.header.stamp, tf2_, base_link_frame_, map_frame_);", L271-L272 "RCLCPP_WARN_STREAM(get_logger(), ex.what());" "return;", L200 "level = diagnostic_msgs::msg::DiagnosticStatus::ERROR;"
@@ -229,6 +229,16 @@ are not on either path.
   - autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L58 "topic: /perception/object_recognition/objects", L71 "topic: /perception/traffic_light_recognition/traffic_signals", L77 "timeout: 1.0"
 - **Inputs:** AWF-SYS-022, AWF-SYS-024
 - **Status:** adopted
+
+### AWF-PER-020 — the tracker creates no subscription for a channel left 'none'
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_multi_object_tracker/launch/multi_object_tracker.contract.yaml — sub.detection03, topics (comment); autoware_launch/launch/perception_simulation.contract.yaml — deviations (endpoint-unwired)
+- **Statement:** A detection channel whose `input/detectionNN/channel` is empty or `none` (the launch default) is disabled, and the node creates no subscription for it. The vehicle tree feeds detection01 (centerpoint) and detection03 (clustering); the planning simulator feeds only detection01 (the dummy detections), so there the node has no detection03 subscription.
+- **Citation:**
+  - autoware_universe@0.53.2:perception/autoware_multi_object_tracker/src/multi_object_tracker_node.cpp:L91-L92 "if (input_channel.empty() || input_channel == \"none\") {" "input_channel_config.is_enabled = false;", L248-L250 "if (!input_channel.is_enabled) {" "continue;"
+  - autoware_universe@0.53.2:perception/autoware_multi_object_tracker/launch/multi_object_tracker.launch.xml:L23 "<arg name=\"input/detection03/channel\" default=\"none\"/>"
+  - autoware_launch@0.53.0:autoware_launch/launch/planning_simulator/perception_simulation.launch.xml:L94-L96 "<include file=\"$(find-pkg-share autoware_multi_object_tracker)/launch/multi_object_tracker.launch.xml\">" ... "<arg name=\"input/detection01/channel\" value=\"detected_objects\"/>"
+- **Status:** adopted (the unwired endpoint is kept as a deviation in the planning simulator: the grammar has no condition on an endpoint)
 
 ## Class 2 — missing from AWF
 

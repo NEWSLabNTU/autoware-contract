@@ -323,6 +323,68 @@ and says so. Hazards and modes belong to the system contract.
   - autoware_universe@0.53.2:planning/autoware_path_optimizer/README.md:L201 "- under construction"
 - **Status:** adopted
 
+### AWF-PLN-033 — planning factor publishers: one topic per module, depth 1
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml — nodes.behavior_path_planner.pub.factors_*, nodes.behavior_velocity_planner.pub.factors_*; motion_planning.contract.yaml — nodes.motion_velocity_planner.pub.factors_*
+- **Statement:** Every planning module reports its stop, slow-down and shift decisions through the planning factor interface, which creates one publisher /planning/planning_factors/<name> (PlanningFactorArray, QoS depth 1: reliable, volatile) on the module's host node. The AD API reads them (AWF-API-013).
+- **Citation:**
+  - autoware_core@1.10.0:planning/autoware_planning_factor_interface/include/autoware/planning_factor_interface/planning_factor_interface.hpp:L52-L53 "pub_factors_{node->template create_publisher<PlanningFactorArray>(" ""/planning/planning_factors/" + name, 1)},"
+- **Status:** adopted
+
+### AWF-PLN-034 — behavior path planner publishes its own and each loaded module's factors per tick
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml — nodes.behavior_path_planner.pub.factors_*, paths.plan.output, topics./planning/planning_factors/{behavior_path_planner, static_obstacle_avoidance, avoidance_by_lane_change, lane_change_left, lane_change_right, start_planner, goal_planner}
+- **Statement:** The node owns the behavior_path_planner factor (the turn signal toward an intersection) and publishes it from the tick's turn-signal step; each loaded module manager owns a factor named after the module, and the planner manager publishes all of them at the end of every run(), so every factor topic is published once per 10 Hz tick (empty when the module has nothing to report). The modules loaded are the preset's launch_* args (behavior_planning.launch.xml builds launch_modules from them); the default preset loads static_obstacle_avoidance, avoidance_by_lane_change, lane_change_left/right, start_planner, goal_planner, side_shift and bidirectional_traffic. side_shift and bidirectional_traffic factors have no reader in the tree and are not declared.
+- **Citation:**
+  - autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L39 "std::make_unique<PlanningFactorInterface>(this, "behavior_path_planner")}", L548 "planning_factor_interface_->publish();"
+  - autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner_common/src/interface/scene_module_manager_interface.cpp:L68 "planning_factor_interface_ = std::make_shared<PlanningFactorInterface>(node, name_);"
+  - autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/planner_manager.cpp:L203 "m->publish_planning_factors();"
+  - module names: autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_static_obstacle_avoidance_module/include/autoware/behavior_path_static_obstacle_avoidance_module/manager.hpp:L34 "StaticObstacleAvoidanceModuleManager() : SceneModuleManagerInterface{"static_obstacle_avoidance"}"; autoware_behavior_path_lane_change_module/include/autoware/behavior_path_lane_change_module/manager.hpp:L64 ": LaneChangeModuleManager("lane_change_right", ...", L73 ": LaneChangeModuleManager("lane_change_left", ..."; autoware_behavior_path_avoidance_by_lane_change_module/src/manager.hpp:L42 ""avoidance_by_lane_change", ..."; autoware_behavior_path_start_planner_module/include/autoware/behavior_path_start_planner_module/manager.hpp:L33 "SceneModuleManagerInterface{"start_planner"}"; autoware_behavior_path_goal_planner_module/include/autoware/behavior_path_goal_planner_module/manager.hpp:L37 "SceneModuleManagerInterface{"goal_planner"}"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/preset/default_preset.yaml:L9-L47 (behavior path modules: launch_static_obstacle_avoidance "true", ... launch_dynamic_obstacle_avoidance "false")
+- **Status:** adopted
+
+### AWF-PLN-035 — behavior velocity planner publishes each loaded module's factors per path
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml — nodes.behavior_velocity_planner.pub.factors_*, paths.plan.output, topics./planning/planning_factors/{blind_spot, crosswalk, walkway, traffic_light, intersection, detection_area, virtual_traffic_light, no_stopping_area, stop_line}
+- **Statement:** Each loaded module's manager owns a factor named after the module (getModuleName) and publishes it at the end of its planning pass, which runs in the path_with_lane_id callback; so each factor topic is published once per path. The default preset loads crosswalk, walkway, traffic_light, intersection, blind_spot, detection_area, virtual_traffic_light, no_stopping_area and stop_line (the experimental plugins of behavior_planning.launch.xml). The intersection manager also owns intersection_occlusion, which nothing reads; it is not declared.
+- **Citation:**
+  - autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner_common/include/autoware/behavior_velocity_planner_common/experimental/scene_module_interface.hpp:L148-L150 "planning_factor_interface_ = std::make_shared<planning_factor_interface::PlanningFactorInterface>(&node, module_name, enable_console_output, throttle_duration_ms);", L205 "planning_factor_interface_->publish();" (in modifyPathVelocity)
+  - autoware_universe@0.53.2:planning/behavior_velocity_planner/autoware_behavior_velocity_traffic_light_module/src/experimental/manager.cpp:L96 "planning_factor_interface_->publish();" (its own modifyPathVelocity)
+  - autoware_universe@0.53.2:planning/behavior_velocity_planner/autoware_behavior_velocity_intersection_module/src/experimental/manager.cpp:L307-L308 "std::make_shared<planning_factor_interface::PlanningFactorInterface>(" "&node, "intersection_occlusion", ..."
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_launch/launch/scenario_planning/lane_driving/behavior_planning/behavior_planning.launch.xml:L218 "<param name="launch_modules" value="$(var behavior_velocity_planner_launch_modules)"/>"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/preset/default_preset.yaml:L49-L91 (behavior velocity modules)
+- **Status:** adopted
+
+### AWF-PLN-036 — five factor topics the AD API reads have no publisher with the default preset
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/behavior_planning.contract.yaml — topics comment (planning factors); motion_planning.contract.yaml — the surround obstacle checker is not contracted; the five dangling-entity warnings on autoware_default_adapi_universe/launch/default_adapi.contract.yaml topics./planning/planning_factors/{dynamic_obstacle_avoidance, roundabout, merge_from_private, occlusion_spot, surround_obstacle_checker}
+- **Statement:** The default preset does not load dynamic_obstacle_avoidance, roundabout, merge_from_private, occlusion_spot or the surround obstacle checker node, so their factor publishers do not exist; the API subscribes them anyway. The contracts do not declare these publishers (an endpoint cannot carry if:, #28/#85, so a declared but unloaded publisher would be reported unwired), and the API's subscriptions dangle: the check states the default tree as it is. A deployment that enables one adds its endpoint and topic (the topic gated by the same launch_* arg).
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/preset/default_preset.yaml:L17 "default: "false"" (launch_dynamic_obstacle_avoidance), L64 (launch_roundabout_module), L67 (launch_merge_from_private_module), L85 (launch_occlusion_spot_module), L146 (launch_surround_obstacle_checker)
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_launch/launch/scenario_planning/lane_driving/motion_planning/motion_planning.launch.xml:L220 "<group if="$(var launch_surround_obstacle_checker)">"
+  - autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/planning.cpp:L215-L244 "std::vector<std::string> factor_topics = {" ... ""/planning/planning_factors/roundabout"};"
+- **Status:** adopted
+
+### AWF-PLN-037 — motion velocity planner publishes each loaded module's factors per trajectory
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/motion_planning.contract.yaml — nodes.motion_velocity_planner.pub.factors_*, paths.plan.output, topics./planning/planning_factors/{obstacle_stop, obstacle_slow_down, obstacle_cruise, dynamic_obstacle_stop, run_out}
+- **Statement:** plan_velocities calls each loaded plugin's plan() and then its publish_planning_factor(), inside the trajectory callback, so each factor topic is published once per trajectory. The default preset loads obstacle_stop, obstacle_slow_down, obstacle_cruise, dynamic_obstacle_stop, out_of_lane, obstacle_velocity_limiter, run_out, boundary_departure_prevention and road_user_stop; out_of_lane and road_user_stop factors have no reader in the tree and are not declared; the velocity limiter and boundary departure modules publish none.
+- **Citation:**
+  - autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/planner_manager.cpp:L97 "plugin->publish_planning_factor();"
+  - autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_obstacle_stop_module/src/obstacle_stop_module.cpp:L149-L150 "std::make_unique<autoware::planning_factor_interface::PlanningFactorInterface>(" "&node, "obstacle_stop");"
+  - autoware_universe@0.53.2:planning/motion_velocity_planner/autoware_motion_velocity_obstacle_slow_down_module/src/obstacle_slow_down_module.cpp:L202 "&node, "obstacle_slow_down");", autoware_motion_velocity_obstacle_cruise_module/src/obstacle_cruise_module.cpp:L114 "&node, "obstacle_cruise");", autoware_motion_velocity_dynamic_obstacle_stop_module/src/dynamic_obstacle_stop_module.cpp:L49 "&node, "dynamic_obstacle_stop");", autoware_motion_velocity_run_out_module/src/run_out_module.cpp:L87 "&node, "run_out");"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/preset/default_preset.yaml:L107-L134 (motion velocity planner modules)
+- **Status:** adopted
+
+### AWF-PLN-038 — three factor topics the AD API reads have no producer in Autoware 2.1.0
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_planning_launch/launch/planning.contract.yaml — topics./planning/planning_factors/{motion_velocity_planner, obstacle_cruise_planner, obstacle_stop_planner} (external: pub)
+- **Statement:** The API subscribes /planning/planning_factors/obstacle_cruise_planner, obstacle_stop_planner and motion_velocity_planner, but no planning factor interface in the 2.1.0 sources is created with those names (the obstacle cruise and stop planners became motion velocity planner modules, whose factors are obstacle_cruise and obstacle_stop; the motion velocity planner node owns none). Only a deployment's own planner could publish them, so the producer side is marked external.
+- **Citation:**
+  - autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/planning.cpp:L224 ""/planning/planning_factors/obstacle_cruise_planner",", L225 ""/planning/planning_factors/obstacle_stop_planner",", L236 ""/planning/planning_factors/motion_velocity_planner","
+  - the publisher list of AWF-PLN-034, -035, -037 (every PlanningFactorInterface construction in planning/; none uses these names)
+- **Status:** adopted
+
 ## Class 2 — missing from AWF
 
 ### GAP-PLN-001 — periodic planning paths finish within their period

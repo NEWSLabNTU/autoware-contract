@@ -12,7 +12,7 @@ versions of [../sources.md](../sources.md); the tagging rules are in
 carry their derivation; `proposed` means a HARA or a measurement on the target
 vehicle must confirm them.
 
-Entries marked **(simulator-only)** (AWF-VEH-015..023, GAP-VEH-010/011, REC-VEH-003)
+Entries marked **(simulator-only)** (AWF-VEH-015..026, GAP-VEH-010/011, REC-VEH-003)
 hold for `planning_simulator.launch.xml`, where `autoware_simple_planning_simulator` stands
 in for the vehicle interface (and, in `full_motion`, for localization) and dummy
 publishers stand in for detection, traffic light recognition and the doors. They state
@@ -186,9 +186,56 @@ stack under the vehicle's requirements; none of them applies to a vehicle.
 ### AWF-VEH-023 — (simulator-only) laserscan-based occupancy grid: virtual scan, exact-time join, sensor-data QoS
 - **Class:** 1 (AWF)
 - **Scope:** simulator-only (in this tree; the vehicle tree uses the pointcloud-based grid, AWF-PER-005)
-- **Applies to:** autoware_probabilistic_occupancy_grid_map/launch/laserscan_based_occupancy_grid_map.contract.yaml — sub, pub, paths
-- **Statement:** `pointcloud_to_laserscan` turns the obstacle cloud into a virtual scan (sensor-data QoS in and out; it subscribes only while the scan has a subscriber); the grid node joins the scan and the obstacle cloud with an exact-time synchronizer (keep-last 1, sensor-data QoS) and publishes the grid depth 1.
-- **Citation:** pointcloud_to_laserscan@d969ec699f84fad827fbadfa3001c9c657482fbe:src/pointcloud_to_laserscan_node.cpp:L146-L149 "\"~/output/laserscan\", rclcpp::SensorDataQoS());", L190-L197 "if (subscription_count > 0) {" ... "qos.keep_last(input_queue_size_);"; autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/laserscan_based_occupancy_grid_map/laserscan_based_occupancy_grid_map_node.cpp:L64-L65 "this, \"~/input/laserscan\", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());", L78-L79 "sync_ptr_ =" "std::make_shared<Sync>(SyncPolicy(3), laserscan_sub_, obstacle_pointcloud_sub_, passthrough_);", L88 "create_publisher<OccupancyGrid>(\"~/output/occupancy_grid_map\", 1);"; laserscan_based_occupancy_grid_map_node.hpp:L85 "using SyncPolicy = message_filters::sync_policies::ExactTime<LaserScan, PointCloud2, PointCloud2>;"
+- **Applies to:** autoware_probabilistic_occupancy_grid_map/launch/laserscan_based_occupancy_grid_map.contract.yaml — sub, pub, paths, deviations (sync-feasibility on paths.update.sync)
+- **Statement:** `pointcloud_to_laserscan` turns the obstacle cloud into a virtual scan (sensor-data QoS in and out; it subscribes only while the scan has a subscriber); the grid node joins the scan and the obstacle cloud with an exact-time synchronizer (keep-last 1, sensor-data QoS) and publishes the grid depth 1. The scan carries the cloud's header, so every scan has the cloud it was made from at the identical stamp: the exact-time join needs equal stamps, not a window spanning the input period.
+- **Citation:** pointcloud_to_laserscan@d969ec699f84fad827fbadfa3001c9c657482fbe:src/pointcloud_to_laserscan_node.cpp:L215 "scan_msg->header = cloud_msg->header;", L146-L149 "\"~/output/laserscan\", rclcpp::SensorDataQoS());", L190-L197 "if (subscription_count > 0) {" ... "qos.keep_last(input_queue_size_);"; autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/laserscan_based_occupancy_grid_map/laserscan_based_occupancy_grid_map_node.cpp:L64-L65 "this, \"~/input/laserscan\", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());", L78-L79 "sync_ptr_ =" "std::make_shared<Sync>(SyncPolicy(3), laserscan_sub_, obstacle_pointcloud_sub_, passthrough_);", L88 "create_publisher<OccupancyGrid>(\"~/output/occupancy_grid_map\", 1);"; laserscan_based_occupancy_grid_map_node.hpp:L85 "using SyncPolicy = message_filters::sync_policies::ExactTime<LaserScan, PointCloud2, PointCloud2>;"
+- **Status:** adopted
+
+### AWF-VEH-024 — (simulator-only) dummy diag publisher: fixed diagnostics on an update_rate timer
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only
+- **Applies to:** autoware_dummy_diag_publisher/launch/dummy_diag_publisher_node.contract.yaml — pub.diagnostics.qos, paths.publish.trigger
+- **Statement:** `dummy_diag_publisher` (planning simulator only: `launch_dummy_diag_publisher` is true there, false in autoware.launch.xml) has no input. On a timer at `update_rate` (10 Hz, the launch default; no parameter file sets it) it publishes one `DiagnosticArray` on `/diagnostics` with `QoS(1)` (reliable, volatile, depth 1), stamped now, hardware_id `dummy_diag`, one status per active `required_diags` entry (OK unless configured or set by a parameter at run time). autoware_launch's list fakes the diagnostics of the monitors the planning simulator does not launch: the point cloud map topic monitor, NDT scan matching, the localization error monitor, the EKF, the pose topic monitor and the obstacle point cloud topic monitor.
+- **Citation:**
+  - autoware_universe@0.53.2:simulator/autoware_dummy_diag_publisher/src/dummy_diag_publisher_core.cpp:L208 "update_rate_ = this->get_parameter_or(\"update_rate\", 10.0);", L217-L219 "const auto period_ns = rclcpp::Rate(update_rate_).period();" "timer_ = rclcpp::create_timer(", L222 "pub_ = create_publisher<diagnostic_msgs::msg::DiagnosticArray>(\"/diagnostics\", rclcpp::QoS(1));", L128-L139 "if (e.is_active) {" ... "array.header.stamp = this->now();" "pub_->publish(array);"
+  - autoware_universe@0.53.2:simulator/autoware_dummy_diag_publisher/launch/dummy_diag_publisher.launch.xml:L4 "<arg name=\"update_rate\" default=\"10.0\"/>"; dummy_diag_publisher_node.launch.xml:L10 "<param name=\"update_rate\" value=\"$(var update_rate)\"/>"
+  - autoware_launch@0.53.0:autoware_launch/launch/planning_simulator.launch.xml:L22 "<arg name=\"launch_dummy_diag_publisher\" default=\"true\" description=\"launch dummy diag publisher\"/>"; autoware_launch@0.53.0:autoware_launch/launch/autoware.launch.xml:L40 "<arg name=\"launch_dummy_diag_publisher\" default=\"false\" description=\"launch dummy diag publisher\"/>"
+  - autoware_launch@0.53.0:autoware_launch/config/system/diagnostics/dummy_diag_publisher.param.yaml:L19 "\"topic_state_monitor_pointcloud_map: map_topic_status\": default", L23 "\"ndt_scan_matcher: scan_matching_status\": default", L26, L29, L32, L36
+- **Status:** adopted
+
+### AWF-VEH-025 — (simulator-only) the simulator's manual-driving and engage inputs have no publisher in the launch tree
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only
+- **Applies to:** autoware_simple_planning_simulator/launch/simple_planning_simulator.contract.yaml — topics./vehicle/command/manual_control_cmd, /vehicle/command/manual_gear_command, /vehicle/engage (external: pub)
+- **Statement:** The simulator subscribes `/vehicle/command/manual_control_cmd`, `/vehicle/command/manual_gear_command` and `/vehicle/engage` (the vehicle's driver controls), and no node of planning_simulator.launch.xml or autoware.launch.xml publishes them. In Autoware 2.1.0 the manual control command comes from tools started by hand (`simple_trajectory_follower.launch.xml` remaps its output there), engage from the joystick controller; nothing publishes the manual gear. The simulator starts engaged without any engage message (`initial_engage_state`, true in the planning simulator).
+- **Citation:**
+  - autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/launch/simple_planning_simulator.launch.py:L48 "(\"input/manual_ackermann_control_command\", \"/vehicle/command/manual_control_cmd\"),", L50 "(\"input/manual_gear_command\", \"/vehicle/command/manual_gear_command\"),", L54 "(\"input/engage\", \"/vehicle/engage\"),", L97 "\"initial_engage_state\": LaunchConfiguration(\"initial_engage_state\"),"
+  - autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L105 "simulate_motion_ = declare_parameter<bool>(\"initial_engage_state\");"
+  - autoware_universe@0.53.2:control/autoware_trajectory_follower_node/launch/simple_trajectory_follower.launch.xml:L11 "<remap from=\"~/output/control_cmd\" to=\"/vehicle/command/manual_control_cmd\"/>"
+  - autoware_universe@0.53.2:control/autoware_joy_controller/launch/joy_controller.launch.xml:L13 "<arg name=\"output_vehicle_engage\" default=\"/vehicle/engage\"/>"
+  - autoware_launch@0.53.0:autoware_launch/launch/planning_simulator.launch.xml:L24 "<arg name=\"initial_engage_state\" default=\"true\" description=\"/vehicle/engage state after starting Autoware\"/>"
+- **Status:** adopted
+
+### AWF-VEH-026 — (simulator-only) outputs nobody in the planning simulator reads
+- **Class:** 1 (AWF)
+- **Scope:** simulator-only
+- **Applies to:** autoware_simple_planning_simulator/launch/simple_planning_simulator.contract.yaml — topics./vehicle/status/actuation_status and /simulation/debug/localization/pose_estimator/pose_with_covariance (external: sub), deviations (topics./control/command/emergency_cmd)
+- **Statement:** Three planning-simulator topics have a publisher and no subscriber in the tree. (1) `/vehicle/status/actuation_status`: the simulator creates the publisher always but publishes only for the ACTUATION_CMD vehicle models (not the sample vehicle's), and no node of Autoware 2.1.0 subscribes it (calibration and logging tools only). (2) `/simulation/debug/localization/pose_estimator/pose_with_covariance`: in full_motion the simulator's pose is remapped to this debug name; RViz shows the NDT name. (3) `/control/command/emergency_cmd`: the command gate publishes it for the vehicle interface; the planning simulator launches no vehicle interface (`launch_vehicle_interface` false with `vehicle_simulation`) and the simulator that stands in for it subscribes no emergency command. Autoware leaves (3) dangling in this tree; it is kept as a deviation.
+- **Citation:**
+  - autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L176-L177 "pub_actuation_status_ =" "create_publisher<ActuationReportStamped>(\"output/actuation_status\", QoS{1});", L521-L523 "if (vehicle_model_ptr_->shouldPublishActuationStatus()) {" "publish_actuation_status();"; L113-L160 (its subscriptions: no emergency command)
+  - autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/launch/simple_planning_simulator.launch.py:L63 "(\"output/actuation_status\", \"/vehicle/status/actuation_status\"),", L75-L82 "elif LaunchConfiguration(\"motion_publish_mode\").perform(context) == \"full_motion\":" ... "\"/simulation/debug/localization/pose_estimator/pose_with_covariance\","
+  - autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L68 "create_publisher<VehicleEmergencyStamped>(\"output/vehicle_cmd_emergency\", durable_qos);"
+  - autoware_launch@0.53.0:autoware_launch/launch/planning_simulator.launch.xml:L59 "<let name=\"launch_vehicle_interface\" value=\"false\" if=\"$(var vehicle_simulation)\"/>"
+- **Status:** adopted (emergency_cmd kept as a deviation: unread in the planning simulator)
+
+### AWF-VEH-027 — the steering offset the controller reads comes from a calibration tool neither tree launches
+- **Class:** 1 (AWF)
+- **Applies to:** tier4_vehicle_launch/launch/vehicle.contract.yaml — topics./vehicle/calibration/steer_offset_estimator/steering_offset_update (external: pub)
+- **Statement:** The trajectory follower subscribes `/vehicle/calibration/steer_offset_estimator/steering_offset_update` (latched, depth 1). Its producer is `autoware_steer_offset_estimator` (`~/output/steering_offset_update`, latched), a vehicle calibration tool with its own launch file that neither autoware.launch.xml nor planning_simulator.launch.xml includes; without it the controller keeps its configured offset.
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_control_launch/launch/trajectory_follower/trajectory_follower.launch.xml:L14 "<arg name=\"input/steering_offset_update\" default=\"/vehicle/calibration/steer_offset_estimator/steering_offset_update\"/>"
+  - autoware_universe@0.53.2:control/autoware_trajectory_follower_node/src/controller_node.cpp:L111 "\"~/input/steering_offset_update\", rclcpp::QoS{1}.transient_local(),"
+  - autoware_universe@0.53.2:vehicle/autoware_steer_offset_estimator/src/node.cpp:L69-L70 "pub_steer_offset_update_ = this->create_publisher<Float32Stamped>(" "\"~/output/steering_offset_update\", rclcpp::QoS{1}.transient_local());"; autoware_universe@0.53.2:vehicle/autoware_steer_offset_estimator/launch/steer_offset_estimator.launch.xml:L24 "<remap from=\"~/output/steering_offset_update\" to=\"~/steering_offset_update\"/>"
 - **Status:** adopted
 
 ## Class 2 — missing from AWF
@@ -287,10 +334,10 @@ stack under the vehicle's requirements; none of them applies to a vehicle.
 ### GAP-VEH-011 — (simulator-only) each simulator timer finishes within its period
 - **Class:** 2 (missing from AWF)
 - **Scope:** simulator-only
-- **Applies to:** paths.*.max_latency equal to the period: simple_planning_simulator.contract.yaml — simulate (25 ms); dummy_perception_publisher.contract.yaml — publish (100 ms); dummy_traffic_light_publisher.contract.yaml — publish (100 ms); vehicle_door_simulator.contract.yaml — publish (200 ms)
+- **Applies to:** paths.*.max_latency equal to the period: simple_planning_simulator.contract.yaml — simulate (25 ms); dummy_perception_publisher.contract.yaml — publish (100 ms); dummy_traffic_light_publisher.contract.yaml — publish (100 ms); vehicle_door_simulator.contract.yaml — publish (200 ms); dummy_diag_publisher_node.contract.yaml — publish (1 / update_rate, 100 ms)
 - **Statement:** The simulator's timer callbacks finish within their periods.
 - **Reason:** Implicit deadline = period, as GAP-CTL-020 and GAP-PLN-001 state for the real nodes: a tick that overruns lowers the rate of every status and, in full_motion, of the kinematic state the controller and planners read, so the planning simulator would test the stack against slower inputs than the vehicle's (GAP-VEH-002 asks the vehicle for 30 Hz; the simulator gives 40 Hz only if it keeps its period). Without a bound the timer paths are unschedulable for the mapper.
-- **Inputs:** AWF-VEH-017, AWF-VEH-020, AWF-VEH-021, AWF-VEH-022
+- **Inputs:** AWF-VEH-017, AWF-VEH-020, AWF-VEH-021, AWF-VEH-022, AWF-VEH-024
 - **Status:** proposed (confirm with `play_launch measure`)
 - **Autoware 2.1.0 meets it:** unknown — measure (the dummy perception timer can block up to 0.5 s on a TF lookup, AWF-VEH-020, so it does not meet it while the TF is late)
 

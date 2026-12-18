@@ -78,7 +78,9 @@ topics:
   # The channels are launch arguments (topic keys do not take $(var)): the vehicle tree
   # (object_recognition_lidar.launch.xml) feeds centerpoint and clustering; the planning
   # simulator (perception_simulation.launch.xml) feeds the dummy perception's detections
-  # on detection01 and leaves detection03 disabled, so that endpoint is unwired there.
+  # on detection01 and leaves detection03 'none', for which the node creates no
+  # subscription [AWF-PER-020]; an endpoint takes no condition, so the unwired endpoint
+  # is a deviation in autoware_launch/launch/perception_simulation.contract.yaml.
   /perception/object_recognition/detection/centerpoint/objects:
     if: $(var input/detection01/channel) == 'lidar_centerpoint'
     type: autoware_perception_msgs/msg/DetectedObjects

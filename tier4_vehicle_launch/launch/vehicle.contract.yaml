@@ -6,6 +6,8 @@
 # up sensor -> base_link). It is not on any run-time path. The vehicle interface
 # itself is included from $(var vehicle_model)_launch: see
 # sample_vehicle_launch/launch/vehicle_interface.contract.yaml for the boundary.
+# The vehicle calibration tools (steer offset estimator) are not launched by either tree;
+# their outputs that Autoware reads are marked external here.
 # Register: docs/requirements/vehicle.md.
 rlm: ">=0.3.48"
 
@@ -24,3 +26,10 @@ topics:
     type: tf2_msgs/msg/TFMessage
     pub: [robot_state_publisher/tf_static]
     external: sub
+  # The controller reads the steering offset that the vehicle calibration tool
+  #   autoware_steer_offset_estimator publishes (latched); no launch file of either tree
+  #   starts that tool, so its publisher is outside the tree [AWF-VEH-027]. The subscriber
+  #   is declared in the control contract (trajectory_follower.contract.yaml).
+  /vehicle/calibration/steer_offset_estimator/steering_offset_update:
+    type: autoware_internal_debug_msgs/msg/Float32Stamped
+    external: pub

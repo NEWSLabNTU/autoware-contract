@@ -42,9 +42,13 @@ topics:
   /planning/planning_validator/validation_status:
     type: autoware_planning_validator/msg/PlanningValidatorStatus
     sub: [pipeline_latency_monitor/planning_latency]
+  # [AWF-SYS-045] published by raw_vehicle_cmd_converter, part of the vehicle interface
+  #   the deployment's vehicle package brings: sample_vehicle_launch starts none, and the
+  #   planning simulator starts it only for an actuation-command model
   /control/control_component_latency:
     type: autoware_internal_debug_msgs/msg/Float64Stamped
     sub: [pipeline_latency_monitor/control_latency]
+    external: pub
   pipeline_latency_monitor/output/total_latency_ms:
     type: autoware_internal_debug_msgs/msg/Float64Stamped
     pub: [pipeline_latency_monitor/total_latency]

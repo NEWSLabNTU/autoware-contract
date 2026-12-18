@@ -184,6 +184,16 @@ per-hop delivery bound is the platform's (GAP-PLT-004, 10 ms).
 - **Citation:** autoware_universe@0.53.2:system/autoware_default_adapi_universe/config/default_adapi.param.yaml:L3-L4 "period: 1.0"; autoware_core@1.10.0:api/autoware_default_adapi/config/default_adapi.param.yaml:L4 "period: 1.0", L11 "period: 1.0"
 - **Status:** adopted
 
+### AWF-API-024 — legacy /api/autoware/get outputs are read outside the launch tree
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_default_adapi_universe/launch/default_adapi.contract.yaml — topics./api/autoware/get/{emergency,map/info/hash}.external
+- **Statement:** Two tier4_external_api topics under /api/autoware/get are published by nodes outside the AD API and read only outside the launch tree: the gate's external emergency state (/api/autoware/get/emergency), shown by RViz's AutowareStatePanel, and the map hash, which identifies the loaded map for applications outside Autoware (AWF-MAP-008). The only in-tree reader of the map hash, elevation_map_loader, runs only with perception/enable_elevation_map in the planning simulator (AWF-MAP-010).
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_control_launch/launch/command_gate/command_gate.launch.xml:L86 "<remap from=\"output/external_emergency\" to=\"/api/autoware/get/emergency\"/>"
+  - autoware_universe@0.53.2:visualization/tier4_state_rviz_plugin/src/autoware_state_panel.cpp:L175-L176 "sub_emergency_ = raw_node_->create_subscription<tier4_external_api_msgs::msg::Emergency>(" "\"/api/autoware/get/emergency\", 10, std::bind(&AutowareStatePanel::onEmergencyStatus, this, _1));"
+  - autoware_universe@0.53.2:perception/autoware_elevation_map_loader/src/elevation_map_loader_node.cpp:L98-L99 "sub_map_hash_ = create_subscription<tier4_external_api_msgs::msg::MapHash>(" "\"/api/autoware/get/map/info/hash\", durable_qos,"
+- **Status:** adopted
+
 ## Class 2 — missing from AWF, added by us
 
 ### GAP-API-001 — operation mode change answered within 150 ms
@@ -369,9 +379,11 @@ Autoware 2.1.0 defects found while writing these contracts. Each has its evidenc
     ChangeOperationMode(STOP) asynchronously and never reads the response; if the transition
     manager refuses it (for example ERROR_IN_TRANSITION, autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L137-L139)
     nothing retries, and the vehicle stays in AUTONOMOUS with an ARRIVED route.
-12. **The planning contracts do not declare the planning factor outputs.** The API subscribes 29
-    /planning/planning_factors/* topics (planning.cpp:L215-L244); no planning contract
-    publishes one, so they show as dangling (contract gap for #12, not an Autoware defect).
+12. **Planning factor outputs (resolved by #116).** The API subscribes 29
+    /planning/planning_factors/* topics (planning.cpp:L215-L244). The planning contracts now
+    declare the 21 the default preset publishes (AWF-PLN-034, -035, -037); three names have no
+    producer in 2.1.0 and are marked external (AWF-PLN-038); five belong to modules the default
+    preset does not load and stay dangling (AWF-PLN-036).
 
 ## Tool issues
 

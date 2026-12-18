@@ -416,6 +416,17 @@ system contract's; proposals for them are in the authoring report, not here.
   - autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/trajectory_follower/longitudinal/pid.param.yaml:L16 "delay_compensation_time: 0.1 # {OVERRIDE}"
 - **Status:** adopted
 
+### AWF-CTL-046 — is_stopped is read only by the predicted path checker, off by default
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — deviations (topics./control/vehicle_cmd_gate/is_stopped)
+- **Statement:** The gate's moderate-stop interface publishes /control/vehicle_cmd_gate/is_stopped. Its only subscriber in Autoware 2.1.0 is predicted_path_checker, which control_checker.launch.xml starts only with launch_predicted_path_checker (false by default and in the default control preset). The topic has no subscriber in the default deployment.
+- **Citation:**
+  - autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/moderate_stop_interface.cpp:L24 "adaptor.init_pub(pub_is_stopped_);", L39 "pub_is_stopped_->publish(stop_state_);"
+  - autoware_universe@0.53.2:control/autoware_predicted_path_checker/src/predicted_path_checker_node/predicted_path_checker_node.cpp:L41 "adaptor.init_sub(sub_stop_state_, this, &PredictedPathCheckerNode::onIsStopped);"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_control_launch/launch/control_checker/control_checker.launch.xml:L7 "<arg name=\"launch_predicted_path_checker\" default=\"false\"/>", L91
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/preset/default_preset.yaml:L35-L36 "name: launch_predicted_path_checker" "default: \"false\""
+- **Status:** adopted (kept as a deviation; becomes a no-match warning if a deployment enables the checker and its contract is written)
+
 ## Class 2 — missing from AWF
 
 ### GAP-CTL-001 — controller path budget 7 ms

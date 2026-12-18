@@ -1,0 +1,42 @@
+# Contract: autoware_dummy_diag_publisher/launch/dummy_diag_publisher_node.launch.xml
+# Scope namespace: /. Included by dummy_diag_publisher.launch.xml (which adds only rqt
+# tools, off in tier4_system_launch system.launch.xml L44-L47), itself included by
+# system.launch.xml when launch_dummy_diag_publisher is true: planning_simulator.launch.xml
+# only (autoware.launch.xml defaults it to false).
+#
+# SIMULATOR-ONLY. Stands in for the diagnostics of the monitors the planning simulator does
+# not launch: on an update_rate timer it publishes one DiagnosticArray on /diagnostics with
+# a fixed status (OK unless set otherwise, hardware_id "dummy_diag", stamp = now) for each
+# required_diags entry of autoware_launch's dummy_diag_publisher.param.yaml (the map point
+# cloud topic monitor, NDT scan matching, the localization error monitor, the EKF, the
+# pose topic monitor and the obstacle point cloud topic monitor) and of the sensor kit's
+# file (dummy_diag_empty), so the diagnostic graph's map, localization and perception units
+# are fed without those nodes [AWF-VEH-024]. It has no input; a status changes only by a
+# parameter set (ros2 param set), which shares the node's thread with the timer.
+# What it means for the stack: in the planning simulator these units are always OK, so no
+# MRM can come from a localization or perception fault there; the vehicle tree gets the
+# same diagnostics from the real nodes.
+# Node key: the launch file names the node dummy_diag_publisher.
+# Register: docs/requirements/vehicle.md (VEH, simulator-only entries).
+rlm: ">=0.3.48"
+
+nodes:
+  dummy_diag_publisher:
+    pub:
+      diagnostics:
+        # [AWF-VEH-024] autoware_universe@0.53.2:simulator/autoware_dummy_diag_publisher/src/dummy_diag_publisher_core.cpp:L222 "pub_ = create_publisher<diagnostic_msgs::msg::DiagnosticArray>(\"/diagnostics\", rclcpp::QoS(1));"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+    paths:
+      publish:
+        # [AWF-VEH-024] autoware_universe@0.53.2:simulator/autoware_dummy_diag_publisher/launch/dummy_diag_publisher.launch.xml:L4 "<arg name=\"update_rate\" default=\"10.0\"/>"
+        #   (dummy_diag_publisher_node.launch.xml:L10 "<param name=\"update_rate\" value=\"$(var update_rate)\"/>";
+        #   dummy_diag_publisher_core.cpp:L217-L219 "rclcpp::Rate(update_rate_).period();" ... "rclcpp::create_timer(")
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-VEH-011] implicit deadline = period
+        max_latency: 1 / ($(param update_rate) Hz)
+
+topics:
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [dummy_diag_publisher/diagnostics]

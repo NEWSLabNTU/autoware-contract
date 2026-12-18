@@ -295,6 +295,41 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Citation:** autoware_universe@0.53.2:system/autoware_mrm_emergency_stop_operator/src/mrm_emergency_stop_operator_core.cpp:L65, L68 "\"~/input/driving_mode_info\", rclcpp::QoS(1).transient_local(),"; autoware_universe@0.53.2:system/autoware_mrm_comfortable_stop_operator/src/mrm_comfortable_stop_operator_core.cpp:L64, L67
 - **Status:** adopted
 
+### AWF-SYS-043 — the component state monitor's autonomous/* flags have no subscriber
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_component_state_monitor/launch/component_state_monitor.contract.yaml — deviations (topics component_state_monitor/component/autonomous/*)
+- **Statement:** component_state_monitor publishes a launch/* and an autonomous/* ModeChangeAvailable per module. Only the AD API's autoware_state node subscribes, and only launch/*; no node of Autoware 2.1.0 subscribes autonomous/* (the autonomous mode is decided by the diagnostic graph). The eight flags are dead outputs.
+- **Citation:**
+  - autoware_universe@0.53.2:system/autoware_component_state_monitor/src/main.cpp:L82 "pubs_[type][module] = create_publisher<ModeChangeAvailable>(name, qos);", L100 "pubs_[type][module]->publish(std::move(msg));"
+  - autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/compatibility/autoware_state.cpp:L32 "const auto name = \"/system/component_state_monitor/component/launch/\" + module_names[i];"
+  - autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L29 "type: autonomous" (the rows that feed the flags)
+- **Status:** adopted (kept as a deviation: a dead output, not a contract gap)
+
+### AWF-SYS-044 — emergency holding is disabled at both ends
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — deviations (topics./system/emergency_holding)
+- **Statement:** mrm_handler publishes /system/emergency_holding every tick. Its only consumer, hazard_status_converter, creates the subscription only when use_external_emergency_holding is true; the launch file loads the package's own parameter file, where it is false, and autoware_launch does not override it. mrm_handler's own use_emergency_holding is false, so is_holding never becomes true. The topic has no subscriber in the deployed tree.
+- **Citation:**
+  - autoware_universe@0.53.2:system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:L60-L61 "pub_emergency_holding_ = create_publisher<tier4_system_msgs::msg::EmergencyHoldingState>(" "\"~/output/emergency_holding\", rclcpp::QoS{1});", L178-L179
+  - autoware_launch@0.53.0:autoware_launch/config/system/mrm_handler/mrm_handler.param.yaml:L22 "use_emergency_holding: false"
+  - autoware_universe@0.53.2:system/autoware_hazard_status_converter/src/converter.cpp:L33-L36 "if (declare_parameter<bool>(\"use_external_emergency_holding\")) {"
+  - autoware_universe@0.53.2:system/autoware_hazard_status_converter/config/hazard_status_converter.param.yaml:L4 "use_external_emergency_holding: false"
+  - autoware_universe@0.53.2:system/autoware_hazard_status_converter/launch/hazard_status_converter.launch.xml:L6 "<param from=\"$(find-pkg-share autoware_hazard_status_converter)/config/hazard_status_converter.param.yaml\"/>"
+- **Status:** adopted (kept as a deviation; the converter's conditional subscription is not contracted because no launch argument controls it)
+
+### AWF-SYS-045 — the control component latency comes from the vehicle interface
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_pipeline_latency_monitor/launch/pipeline_latency_monitor.contract.yaml — topics./control/control_component_latency.external
+- **Statement:** /control/control_component_latency, the control step of the pipeline latency monitor, is published by raw_vehicle_cmd_converter, which belongs to the vehicle interface. sample_vehicle_launch's vehicle interface starts no node, and the planning simulator starts the converter only for an actuation-command simulator model, so in both sample launches the publisher is outside the tree: it comes with the deployment's vehicle package (docs/deployment.md). While it is missing the monitor reports OK ("Some latency inputs not yet received") and never judges the total.
+- **Citation:**
+  - autoware_universe@0.53.2:vehicle/autoware_raw_vehicle_cmd_converter/src/node.cpp:L120-L121 "create_publisher<Float64Stamped>(\"~/output/control_component_latency\", 1);"
+  - autoware_universe@0.53.2:vehicle/autoware_raw_vehicle_cmd_converter/launch/raw_vehicle_converter.launch.xml:L12 "<arg name=\"output_control_component_latency\" default=\"/control/control_component_latency\"/>"
+  - autoware_launch@0.53.0:vehicle/sample_vehicle_launch/sample_vehicle_launch/launch/vehicle_interface.launch.xml:L2-L4 (one arg, no node)
+  - autoware_launch@0.53.0:tier4_universe_launch/tier4_simulator_launch/launch/simulator.launch.xml:L137-L138 "<group if=\"$(var use_actuation_command)\">"
+  - autoware_launch@0.53.0:autoware_launch/config/system/pipeline_latency_monitor/pipeline_latency_monitor.param.yaml:L51 "/control/control_component_latency"
+  - autoware_universe@0.53.2:system/autoware_pipeline_latency_monitor/src/pipeline_latency_monitor_node.cpp:L270-L273 "stat.summary(" "diagnostic_msgs::msg::DiagnosticStatus::OK," "\"Some latency inputs not yet received: \" + uninitialized_inputs);"
+- **Status:** adopted
+
 ## Class 2 — missing from AWF
 
 ### GAP-SYS-001 — FTTI of the system hazards, derived from the operating domain
@@ -580,6 +615,13 @@ in `cli.on_timeout.enters` and `$(param)` on dropped nodes (both fixed).
 9. hazard_status_converter remaps ~/diagnostics_graph, but subscribes the absolute /diagnostics_graph/* (autoware_universe@0.53.2:system/autoware_diagnostic_graph_utils/src/lib/subscription.cpp:L38-L43): the remap is dead.
 10. pipeline_latency_monitor, processing_time_checker, system_monitor and the traffic-light topic monitor
     feed no unit of autoware-main.yaml (GAP-SYS-018).
+11. pipeline_latency_monitor reports OK while an input has never arrived
+    (pipeline_latency_monitor_node.cpp:L270-L273); with a vehicle interface that has no
+    raw_vehicle_cmd_converter (sample_vehicle, the planning simulator's default model) the control
+    step never arrives and the end-to-end budget is never judged (AWF-SYS-045).
+12. component_state_monitor's eight autonomous/* flags have no subscriber (AWF-SYS-043).
+13. Emergency holding is configured off at both ends, so /system/emergency_holding is published
+    and read by nobody (AWF-SYS-044).
 
 ### REC-SYS-008 — AEB should not read the legacy AutowareState
 - **Class:** 3 (recommended)

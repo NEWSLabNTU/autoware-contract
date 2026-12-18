@@ -184,6 +184,10 @@ services:
 
 # [GAP-SYS-015] the deviation below keeps the finding visible with its reason
 deviations:
+  # [AWF-SYS-044] /system/emergency_holding: disabled at both ends in autoware_launch
+  - rule: dangling-entity
+    at: topics./system/emergency_holding
+    reason: "AWF-SYS-044: hazard_status_converter creates its subscription only with use_external_emergency_holding, false in the package file the launch loads (hazard_status_converter.param.yaml:L4), and mrm_handler's use_emergency_holding is false (mrm_handler.param.yaml:L22), so is_holding is always false. Nothing reads it."
   - rule: call-unbounded-mrc
     at: nodes.mrm_handler.cli.emergency_stop_operate
     reason: "GAP-SYS-015: Autoware 2.1.0 has no fallback when the emergency-stop operator does not answer (MRM_FAILED, mrm_handler_core.cpp:L231-L232); the gate's 0.5 s heartbeat stop covers a dead handler, not a dead operator. Kept visible until the fallback exists."

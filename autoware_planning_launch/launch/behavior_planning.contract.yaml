@@ -23,6 +23,25 @@
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
 rlm: ">=0.3.50"
 
+# The module set: behavior_planning.launch.xml's launch_* args, set by the planning preset
+# (default_preset.yaml); they gate the planning factor topics below.
+args:
+  launch_static_obstacle_avoidance:
+  launch_avoidance_by_lane_change_module:
+  launch_lane_change_left_module:
+  launch_lane_change_right_module:
+  launch_start_planner_module:
+  launch_goal_planner_module:
+  launch_blind_spot_module:
+  launch_crosswalk_module:
+  launch_walkway_module:
+  launch_traffic_light_module:
+  launch_intersection_module:
+  launch_detection_area_module:
+  launch_virtual_traffic_light_module:
+  launch_no_stopping_area_module:
+  launch_stop_line_module:
+
 nodes:
   behavior_path_planner:
     params:
@@ -120,12 +139,23 @@ nodes:
       is_reroute_available: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
       # [AWF-PLN-003] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L341 "diagnostics_message_timeout_->update_level_and_message("
       diagnostics: {}
+      # [AWF-PLN-033] autoware_core@1.10.0:planning/autoware_planning_factor_interface/include/autoware/planning_factor_interface/planning_factor_interface.hpp:L52-L53 "pub_factors_{node->template create_publisher<PlanningFactorArray>(" "/planning/planning_factors/" + name, 1)},"
+      #   [AWF-PLN-034] one per loaded module manager plus the node's own (turn-signal factor);
+      #   all published once per tick (the factor topics carry their conditions below)
+      factors_behavior_path_planner: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_static_obstacle_avoidance: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_avoidance_by_lane_change: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_lane_change_left: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_lane_change_right: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_start_planner: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_goal_planner: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
     paths:
       plan:
         # [AWF-PLN-001] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/behavior_path_planner.param.yaml:L10 "planning_hz: 10.0"
         #   autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L142 "const auto period_ns = rclcpp::Rate(planning_hz).period();"
         trigger: { timer: { rate: $(param planning_hz) Hz } }
-        output: [path, turn_indicators_cmd, hazard_lights_cmd, modified_goal, is_reroute_available, diagnostics]
+        output: [path, turn_indicators_cmd, hazard_lights_cmd, modified_goal, is_reroute_available, diagnostics,
+                 factors_behavior_path_planner, factors_static_obstacle_avoidance, factors_avoidance_by_lane_change, factors_lane_change_left, factors_lane_change_right, factors_start_planner, factors_goal_planner]
         # [GAP-PLN-013] the tick's share of the 190 ms planning compute: 50 ms for one lane
         #   change module's candidate search + 30 ms for the rest of the tick (path, other
         #   modules, drivable area); under the 100 ms period, so GAP-PLN-001's deadline holds
@@ -194,6 +224,17 @@ nodes:
     pub:
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/src/experimental/node.cpp:L77 "path_pub_ = this->create_publisher<autoware_planning_msgs::msg::Path>("~/output/path", 1);"
       path: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-PLN-033] (the planning factor interface, see behavior_path_planner)
+      #   [AWF-PLN-035] one per loaded module, published in that module's planning pass
+      factors_blind_spot: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_crosswalk: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_walkway: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_traffic_light: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_intersection: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_detection_area: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_virtual_traffic_light: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_no_stopping_area: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_stop_line: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
     srv:
       load_plugin: {}
       unload_plugin: {}
@@ -209,7 +250,7 @@ nodes:
         #   L250 "const auto external_velocity_limit = sub_external_velocity_limit_.take_data();",
         #   L255 "const auto traffic_signals = sub_traffic_signals_.take_data();"
         reads: [accel, dynamic_objects, occupancy_grid, vehicle_odometry, no_ground_pointcloud, vector_map, external_velocity_limit_mps, traffic_signals]
-        output: [path]
+        output: [path, factors_blind_spot, factors_crosswalk, factors_walkway, factors_traffic_light, factors_intersection, factors_detection_area, factors_virtual_traffic_light, factors_no_stopping_area, factors_stop_line]
         # [GAP-PLN-013] 20 ms of the 190 ms planning compute (a module host, like the motion
         #   velocity planner); under the 10 Hz path period, so GAP-PLN-002 holds too
         max_latency: { duration: 20ms, source: requirement }
@@ -284,6 +325,77 @@ topics:
   /diagnostics:
     type: diagnostic_msgs/msg/DiagnosticArray
     pub: [behavior_path_planner/diagnostics]
+  # Planning factors (#116), read by the AD API (default_adapi.contract.yaml). A module's
+  # publisher exists only when the module is loaded: its launch_* arg (default_preset.yaml)
+  # gates the topic, since an endpoint takes no if: (#28/#85). The modules the default
+  # preset does not load (dynamic_obstacle_avoidance, roundabout, merge_from_private,
+  # occlusion_spot) are not declared: an endpoint that cannot be gated would stay unwired.
+  # [AWF-PLN-036] their API subscriptions dangle, which is the default tree's truth
+  # [AWF-PLN-034] the behavior path planner's own factor (no condition) and its modules'
+  /planning/planning_factors/behavior_path_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    pub: [behavior_path_planner/factors_behavior_path_planner]
+  /planning/planning_factors/static_obstacle_avoidance:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_static_obstacle_avoidance)
+    pub: [behavior_path_planner/factors_static_obstacle_avoidance]
+  /planning/planning_factors/avoidance_by_lane_change:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_avoidance_by_lane_change_module)
+    pub: [behavior_path_planner/factors_avoidance_by_lane_change]
+  /planning/planning_factors/lane_change_left:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_lane_change_left_module)
+    pub: [behavior_path_planner/factors_lane_change_left]
+  /planning/planning_factors/lane_change_right:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_lane_change_right_module)
+    pub: [behavior_path_planner/factors_lane_change_right]
+  /planning/planning_factors/start_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_start_planner_module)
+    pub: [behavior_path_planner/factors_start_planner]
+  /planning/planning_factors/goal_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_goal_planner_module)
+    pub: [behavior_path_planner/factors_goal_planner]
+  # [AWF-PLN-035] the behavior velocity planner's modules
+  /planning/planning_factors/blind_spot:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_blind_spot_module)
+    pub: [behavior_velocity_planner/factors_blind_spot]
+  /planning/planning_factors/crosswalk:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_crosswalk_module)
+    pub: [behavior_velocity_planner/factors_crosswalk]
+  /planning/planning_factors/walkway:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_walkway_module)
+    pub: [behavior_velocity_planner/factors_walkway]
+  /planning/planning_factors/traffic_light:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_traffic_light_module)
+    pub: [behavior_velocity_planner/factors_traffic_light]
+  /planning/planning_factors/intersection:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_intersection_module)
+    pub: [behavior_velocity_planner/factors_intersection]
+  /planning/planning_factors/detection_area:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_detection_area_module)
+    pub: [behavior_velocity_planner/factors_detection_area]
+  /planning/planning_factors/virtual_traffic_light:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_virtual_traffic_light_module)
+    pub: [behavior_velocity_planner/factors_virtual_traffic_light]
+  /planning/planning_factors/no_stopping_area:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_no_stopping_area_module)
+    pub: [behavior_velocity_planner/factors_no_stopping_area]
+  /planning/planning_factors/stop_line:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_stop_line_module)
+    pub: [behavior_velocity_planner/factors_stop_line]
 
 services:
   /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/service/load_plugin:

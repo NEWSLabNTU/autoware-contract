@@ -1,0 +1,25 @@
+# Contract: tier4_simulator_launch/launch/simulator.launch.xml
+# Scope namespace: / (included by autoware_launch tier4_simulator_component.launch.xml):
+# planning_simulator.launch.xml only.
+#
+# SIMULATOR-ONLY. Starts the simulator's stand-ins (simple planning simulator, door
+# simulator) and, in the default localization_sim_mode 'api', the pose initializer with
+# every module but the request's own pose disabled: ndt, gnss, ekf, yabloc and stop_check
+# are false (L44-L55). Its nodes have their own contracts; this file holds only what this
+# launch file decides about them.
+#
+# The pose initializer creates the GNSS and stop-check subscriptions only when those
+# modules are enabled [AWF-LOC-033], and a contract endpoint takes no condition, so
+# pose_initializer.contract.yaml declares both and wires them under if:. With both modules
+# off here the endpoints are unwired: recorded below, where the launch file turns them off,
+# so the vehicle tree (where both are wired) carries no stale entry.
+# Register: docs/requirements/localization.md (LOC).
+rlm: ">=0.3.50"
+
+deviations:
+  - rule: endpoint-unwired
+    at: nodes.autoware_pose_initializer_node.sub.gnss_pose_cov
+    reason: "AWF-LOC-033: simulator.launch.xml L49 sets gnss_enabled false, so pose_initializer_core.cpp L52-L54 creates no GnssModule and no gnss_pose_cov subscription; the declared endpoint does not exist in this tree."
+  - rule: endpoint-unwired
+    at: nodes.autoware_pose_initializer_node.sub.stop_check_twist
+    reason: "AWF-LOC-033: simulator.launch.xml L52 sets stop_check_enabled false, so pose_initializer_core.cpp L63-L67 creates no StopCheckModule and no stop_check_twist subscription; the declared endpoint does not exist in this tree."

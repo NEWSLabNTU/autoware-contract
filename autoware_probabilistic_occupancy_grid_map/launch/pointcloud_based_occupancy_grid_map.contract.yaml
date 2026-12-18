@@ -49,3 +49,9 @@ topics:
   /diagnostics:
     type: diagnostic_msgs/msg/DiagnosticArray
     pub: [occupancy_grid_map_node/diagnostics]
+
+deviations:
+  # sync-feasibility is a cross-scope diagnostic keyed by the node's FQN (#84)
+  - rule: sync-feasibility
+    at: nodes./perception/occupancy_grid_map/occupancy_grid_map_node.paths.update.sync
+    reason: "AWF-PER-005: the node computes only when the last obstacle and raw clouds have equal stamps (pointcloud_based_occupancy_grid_map_node.cpp:L160); both are cut from the same concatenated cloud and keep its stamp (AWF-PER-004), so the pair matches every LiDAR period and the window need not span it."

@@ -53,9 +53,13 @@ nodes:
         output: [pointcloud_map, pointcloud_map_metadata]
 
 topics:
+  # Read by RViz's point cloud map display in both trees and, outside the planning
+  #   simulator, by the map topic monitor (component_state_monitor.contract.yaml) [AWF-MAP-011]:
+  #   in the planning simulator RViz (no contract) is the only reader.
   /map/pointcloud_map:
     type: sensor_msgs/msg/PointCloud2
     pub: [pointcloud_map_loader/pointcloud_map]
+    external: sub
   /map/pointcloud_map_metadata:
     type: autoware_map_msgs/msg/PointCloudMapMetaData
     pub: [pointcloud_map_loader/pointcloud_map_metadata]
@@ -67,3 +71,9 @@ services:
   /map/get_differential_pointcloud_map:
     type: autoware_map_msgs/srv/GetDifferentialPointCloudMap
     server: [pointcloud_map_loader/get_differential_pcd_map]
+
+# [AWF-MAP-010] the cell metadata has no subscriber in the launch tree
+deviations:
+  - rule: dangling-entity
+    at: topics./map/pointcloud_map_metadata
+    reason: "AWF-MAP-010: the only subscriber, elevation_map_loader, subscribes input/pointcloud_map_metadata only with use_sequential_load (elevation_map_loader_node.cpp:L103-L108); the planning simulator starts it only with perception/enable_elevation_map (false) and neither sets use_sequential_load nor remaps the input (perception_simulation.launch.xml:L14, L135-L147). Nothing reads it."

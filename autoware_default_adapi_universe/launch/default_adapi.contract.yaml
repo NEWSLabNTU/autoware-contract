@@ -1080,6 +1080,17 @@ topics:
   /autoware/state:
     type: autoware_system_msgs/msg/AutowareState
     pub: [autoware_state/autoware_state]
+  # ---------------------------------------------------------------- legacy /api/autoware/get (tier4_external_api)
+  # Published outside the AD API nodes (the gate, the map hash generator); read by the
+  # application side, which is outside the launch tree [AWF-API-024].
+  # RViz's AutowareStatePanel shows the gate's external emergency.
+  /api/autoware/get/emergency:
+    type: tier4_external_api_msgs/msg/Emergency
+    external: sub
+  # Applications that identify the loaded map [AWF-MAP-008].
+  /api/autoware/get/map/info/hash:
+    type: tier4_external_api_msgs/msg/MapHash
+    external: sub
   # ---------------------------------------------------------------- manual control
   /api/manual/local/command/pedals:
     type: autoware_adapi_v1_msgs/msg/PedalsCommand

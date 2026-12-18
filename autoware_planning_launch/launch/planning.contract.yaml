@@ -53,6 +53,20 @@ event_chains:
     output: [/planning/trajectory]
     max_latency: { duration: 200ms, source: requirement }
 
+# [AWF-PLN-038] the AD API still subscribes three factor topics that no Autoware 2.1.0 node
+#   publishes, under any launch configuration (pre-motion-velocity-planner names); only a
+#   deployment's own planner could publish them, so the producer side is external (#116)
+topics:
+  /planning/planning_factors/motion_velocity_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    external: pub
+  /planning/planning_factors/obstacle_cruise_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    external: pub
+  /planning/planning_factors/obstacle_stop_planner:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    external: pub
+
 # [REC-PLN-001] the validator is the last gate before control: it must not share a process
 #   with the planners it checks (2.1.0 already runs it standalone, AWF-PLN-014)
 independence:

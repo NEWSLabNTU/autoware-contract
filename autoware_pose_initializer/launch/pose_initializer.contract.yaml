@@ -12,7 +12,10 @@
 rlm: ">=0.3.50"
 
 # The simulator includes this launch file with ndt/gnss/stop_check (and, for the
-# real-vehicle-in-simulation variant, ekf) disabled: the module wiring follows.
+# real-vehicle-in-simulation variant, ekf) disabled: the module wiring follows. The node
+# then creates no gnss_pose_cov or stop_check_twist subscription [AWF-LOC-033]; an
+# endpoint takes no condition, so both stay declared and their endpoint-unwired findings
+# are deviations in tier4_simulator_launch/launch/simulator.contract.yaml.
 # (free strings: autoware.launch.xml passes Python-evaluated 'True'/'False')
 args:
   ndt_enabled:

@@ -455,3 +455,32 @@ topics:
   component_state_monitor/component/autonomous/system:
     type: tier4_system_msgs/msg/ModeChangeAvailable
     pub: [component/autonomous_system]
+
+# [AWF-SYS-043] the eight autonomous/* flags are published (main.cpp:L78-L82, L100) but
+#   nothing in Autoware 2.1.0 subscribes them: the AD API reads only launch/* and the
+#   autonomous mode comes from the diagnostic graph. Kept visible as dead outputs.
+deviations:
+  - rule: dangling-entity
+    at: topics./system/component_state_monitor/component/autonomous/control
+    reason: "AWF-SYS-043: no node of Autoware 2.1.0 subscribes the autonomous/* availability flags; only autoware_state reads launch/* (compatibility/autoware_state.cpp:L32)."
+  - rule: dangling-entity
+    at: topics./system/component_state_monitor/component/autonomous/localization
+    reason: "AWF-SYS-043: no node of Autoware 2.1.0 subscribes the autonomous/* availability flags; only autoware_state reads launch/* (compatibility/autoware_state.cpp:L32)."
+  - rule: dangling-entity
+    at: topics./system/component_state_monitor/component/autonomous/map
+    reason: "AWF-SYS-043: no node of Autoware 2.1.0 subscribes the autonomous/* availability flags; only autoware_state reads launch/* (compatibility/autoware_state.cpp:L32)."
+  - rule: dangling-entity
+    at: topics./system/component_state_monitor/component/autonomous/perception
+    reason: "AWF-SYS-043: no node of Autoware 2.1.0 subscribes the autonomous/* availability flags; only autoware_state reads launch/* (compatibility/autoware_state.cpp:L32)."
+  - rule: dangling-entity
+    at: topics./system/component_state_monitor/component/autonomous/planning
+    reason: "AWF-SYS-043: no node of Autoware 2.1.0 subscribes the autonomous/* availability flags; only autoware_state reads launch/* (compatibility/autoware_state.cpp:L32)."
+  - rule: dangling-entity
+    at: topics./system/component_state_monitor/component/autonomous/sensing
+    reason: "AWF-SYS-043: no node of Autoware 2.1.0 subscribes the autonomous/* availability flags; only autoware_state reads launch/* (compatibility/autoware_state.cpp:L32)."
+  - rule: dangling-entity
+    at: topics./system/component_state_monitor/component/autonomous/system
+    reason: "AWF-SYS-043: no node of Autoware 2.1.0 subscribes the autonomous/* availability flags; only autoware_state reads launch/* (compatibility/autoware_state.cpp:L32)."
+  - rule: dangling-entity
+    at: topics./system/component_state_monitor/component/autonomous/vehicle
+    reason: "AWF-SYS-043: no node of Autoware 2.1.0 subscribes the autonomous/* availability flags; only autoware_state reads launch/* (compatibility/autoware_state.cpp:L32)."

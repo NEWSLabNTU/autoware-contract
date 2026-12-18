@@ -14,6 +14,15 @@
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
 rlm: ">=0.3.50"
 
+# The module set: motion_planning.launch.xml's launch_* args, set by the planning preset
+# (default_preset.yaml); they gate the planning factor topics below.
+args:
+  launch_obstacle_stop_module:
+  launch_obstacle_slow_down_module:
+  launch_obstacle_cruise_module:
+  launch_dynamic_obstacle_stop_module:
+  launch_run_out_module:
+
 nodes:
   elastic_band_smoother:
     sub:
@@ -137,6 +146,13 @@ nodes:
       velocity_limit: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
       # [AWF-PLN-009] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.cpp:L92 ""~/output/clear_velocity_limit", rclcpp::QoS{1}.transient_local());"
       clear_velocity_limit: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+      # [AWF-PLN-033] autoware_core@1.10.0:planning/autoware_planning_factor_interface/include/autoware/planning_factor_interface/planning_factor_interface.hpp:L52-L53 "pub_factors_{node->template create_publisher<PlanningFactorArray>(" "/planning/planning_factors/" + name, 1)},"
+      #   [AWF-PLN-037] one per loaded module that has factors, published after its plan()
+      factors_obstacle_stop: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_obstacle_slow_down: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_obstacle_cruise: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_dynamic_obstacle_stop: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
+      factors_run_out: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-PLN-033]
     srv:
       load_plugin: {}
       unload_plugin: {}
@@ -150,7 +166,8 @@ nodes:
         #   L199 "const auto occupancy_grid_ptr = sub_occupancy_grid_.take_data();", L222 "const auto traffic_signals_ptr = sub_traffic_signals_.take_data();",
         #   and the map on_lanelet_map stored: L316 "planner_data_->route_handler = std::make_shared<route_handler::RouteHandler>(*map_ptr_);"
         reads: [vehicle_odometry, accel, dynamic_objects, no_ground_pointcloud, occupancy_grid, traffic_signals, vector_map]
-        output: [trajectory_out, velocity_limit, clear_velocity_limit]
+        output: [trajectory_out, velocity_limit, clear_velocity_limit,
+                 factors_obstacle_stop, factors_obstacle_slow_down, factors_obstacle_cruise, factors_dynamic_obstacle_stop, factors_run_out]
         # [GAP-PLN-013] 20 ms of the 190 ms planning compute (the obstacle stop, slow down,
         #   cruise and other default modules)
         max_latency: { duration: 20ms, source: requirement }
@@ -202,6 +219,30 @@ topics:
   /perception/traffic_light_recognition/traffic_signals:
     type: autoware_perception_msgs/msg/TrafficLightGroupArray
     sub: [motion_velocity_planner/traffic_signals]
+  # Planning factors (#116), read by the AD API; each module's launch_* arg gates its topic
+  # (an endpoint takes no if:, #28/#85). out_of_lane and road_user_stop also publish factors,
+  # but nothing in the tree reads them, so they are not declared (AWF-PLN-037).
+  # [AWF-PLN-037]
+  /planning/planning_factors/obstacle_stop:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_obstacle_stop_module)
+    pub: [motion_velocity_planner/factors_obstacle_stop]
+  /planning/planning_factors/obstacle_slow_down:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_obstacle_slow_down_module)
+    pub: [motion_velocity_planner/factors_obstacle_slow_down]
+  /planning/planning_factors/obstacle_cruise:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_obstacle_cruise_module)
+    pub: [motion_velocity_planner/factors_obstacle_cruise]
+  /planning/planning_factors/dynamic_obstacle_stop:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_dynamic_obstacle_stop_module)
+    pub: [motion_velocity_planner/factors_dynamic_obstacle_stop]
+  /planning/planning_factors/run_out:
+    type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    if: $(var launch_run_out_module)
+    pub: [motion_velocity_planner/factors_run_out]
 
 services:
   /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/service/load_plugin:

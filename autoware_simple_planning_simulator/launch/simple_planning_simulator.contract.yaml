@@ -130,15 +130,27 @@ topics:
   /control/command/hazard_lights_cmd:
     type: autoware_vehicle_msgs/msg/HazardLightsCommand
     sub: [autoware_simple_planning_simulator_node/hazard_lights_command]
+  # The manual-driving and engage inputs stand for the vehicle's driver controls: no node of
+  #   either launch tree publishes them [AWF-VEH-025]. Manual commands come from tools started
+  #   by hand (simple_trajectory_follower.launch.xml remaps its output to manual_control_cmd);
+  #   /vehicle/engage from the joystick controller or the operator, and the simulator starts
+  #   engaged without it (initial_engage_state, true in planning_simulator.launch.xml).
   /vehicle/command/manual_control_cmd:
     type: autoware_control_msgs/msg/Control
     sub: [autoware_simple_planning_simulator_node/manual_ackermann_control_command]
+    external: pub
   /vehicle/command/manual_gear_command:
     type: autoware_vehicle_msgs/msg/GearCommand
     sub: [autoware_simple_planning_simulator_node/manual_gear_command]
+    external: pub
   /vehicle/engage:
     type: autoware_vehicle_msgs/msg/Engage
     sub: [autoware_simple_planning_simulator_node/engage]
+    external: pub
+  # The gate's emergency command is a vehicle-interface input (vehicle_interface.contract.yaml,
+  #   external there); the simulator that stands in for the interface does not subscribe it,
+  #   so in the planning simulator Autoware leaves /control/command/emergency_cmd unread
+  #   [AWF-VEH-026]: kept as a deviation (below), not declared here.
   # ---- other inputs -----------------------------------------------------
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
@@ -173,9 +185,12 @@ topics:
   /vehicle/status/steering_status:
     type: autoware_vehicle_msgs/msg/SteeringReport
     pub: [autoware_simple_planning_simulator_node/steering]
+  # Published only by the ACTUATION_CMD models, and read by no node of Autoware 2.1.0
+  #   [AWF-VEH-026]: for calibration and logging tools outside the tree.
   /vehicle/status/actuation_status:
     type: autoware_vehicle_msgs/msg/ActuationReportStamped
     pub: [autoware_simple_planning_simulator_node/actuation_status]
+    external: sub
   /sensing/imu/imu_data:
     type: sensor_msgs/msg/Imu
     pub: [autoware_simple_planning_simulator_node/imu]
@@ -191,10 +206,13 @@ topics:
     if: $(var motion_publish_mode) == 'full_motion'
     type: geometry_msgs/msg/AccelWithCovarianceStamped
     pub: [autoware_simple_planning_simulator_node/acceleration]
+  # debug output: in full_motion the pose is moved out of the NDT name, and nothing in the
+  #   tree reads the debug name (RViz shows the NDT one) [AWF-VEH-026]
   /simulation/debug/localization/pose_estimator/pose_with_covariance:
     if: $(var motion_publish_mode) == 'full_motion'
     type: geometry_msgs/msg/PoseWithCovarianceStamped
     pub: [autoware_simple_planning_simulator_node/pose]
+    external: sub
   # ---- pose_only: the localization modules run on the simulated pose ----
   /simulation/debug/localization/kinematic_state:
     if: $(var motion_publish_mode) == 'pose_only'
@@ -213,3 +231,8 @@ services:
   /control/control_mode_request:
     type: autoware_vehicle_msgs/srv/ControlModeCommand
     server: [autoware_simple_planning_simulator_node/control_mode_request]
+
+deviations:
+  - rule: dangling-entity
+    at: topics./control/command/emergency_cmd
+    reason: "AWF-VEH-026: the command gate publishes /control/command/emergency_cmd for the vehicle interface (vehicle_cmd_gate.cpp:L68); the planning simulator launches no vehicle interface (launch_vehicle_interface false with vehicle_simulation) and the simple planning simulator that stands in for it subscribes no emergency command (simple_planning_simulator_core.cpp L113-L160), so nothing in this tree reads it."
