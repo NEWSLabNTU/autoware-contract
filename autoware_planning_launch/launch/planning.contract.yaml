@@ -22,7 +22,9 @@ event_chains:
   # [GAP-PLN-003] two planning periods from the tick to /planning/trajectory: one for the
   #   compute of the seven stages, one of slack for the shared containers and the hops.
   #   The chain starts at the tick's output, the path the behavior path planner publishes;
-  #   its own compute is bounded by its 100 ms path budget (GAP-PLN-001).
+  #   its own compute is bounded by its 80 ms path budget (GAP-PLN-013). The checker charges
+  #   that path's 100 ms period too (the route starts at the publisher of the input), so it
+  #   reports 290 ms and the chain fails until its ends are restated (#82).
   #   [AWF-PLN-022] Autoware observes exactly this latency at the validator (its status,
   #   read by the pipeline latency monitor with a fixed 100 ms planning offset)
   tick_to_trajectory:

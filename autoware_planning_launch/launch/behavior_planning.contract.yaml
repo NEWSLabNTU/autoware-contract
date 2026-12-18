@@ -123,9 +123,11 @@ nodes:
         #   autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/src/behavior_path_planner_node.cpp:L142 "const auto period_ns = rclcpp::Rate(planning_hz).period();"
         trigger: { timer: { rate: $(param planning_hz) Hz } }
         output: [path, turn_indicators_cmd, hazard_lights_cmd, modified_goal, is_reroute_available, diagnostics]
-        # [GAP-PLN-001] implicit deadline = period: an overrun lowers the trajectory rate
-        #   below the documented 10 Hz
-        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-013] the tick's share of the 190 ms planning compute: 50 ms for one lane
+        #   change module's candidate search + 30 ms for the rest of the tick (path, other
+        #   modules, drivable area); under the 100 ms period, so GAP-PLN-001's deadline holds
+        #   [AWF-PLN-031] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/lane_change/lane_change.param.yaml:L4 "time_limit: 50.0 # [ms]"
+        max_latency: { duration: 80ms, source: requirement }
 
   behavior_velocity_planner:
     sub:
@@ -195,9 +197,9 @@ nodes:
       plan:
         trigger: { input: [path_with_lane_id] }
         output: [path]
-        # [GAP-PLN-002] a stage slower than the 10 Hz path does not queue (depth 1): the
-        #   newer path overwrites the waiting one
-        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-013] 20 ms of the 190 ms planning compute (a module host, like the motion
+        #   velocity planner); under the 10 Hz path period, so GAP-PLN-002 holds too
+        max_latency: { duration: 20ms, source: requirement }
 
 topics:
   /planning/scenario_planning/lane_driving/behavior_planning/path_with_lane_id:

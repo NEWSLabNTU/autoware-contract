@@ -38,8 +38,8 @@ nodes:
       smooth:
         trigger: { input: [path] }
         output: [path_out, traj]
-        # [GAP-PLN-002]
-        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-013] 10 ms of the 190 ms planning compute (one elastic-band QP on the path)
+        max_latency: { duration: 10ms, source: requirement }
 
   path_optimizer:
     sub:
@@ -61,8 +61,10 @@ nodes:
       optimize:
         trigger: { input: [path] }
         output: [trajectory]
-        # [GAP-PLN-002]
-        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-013] 30 ms of the 190 ms planning compute (the MPT QP); Autoware's own
+        #   example of one onPath call shows 20.7 ms, an example run, not a bound
+        #   [AWF-PLN-032] autoware_universe@0.53.2:planning/autoware_path_optimizer/docs/debug.md:L130 "onPath:= 20.737 [ms]"
+        max_latency: { duration: 30ms, source: requirement }
 
   motion_velocity_planner:
     params:
@@ -135,8 +137,9 @@ nodes:
       plan:
         trigger: { input: [trajectory] }
         output: [trajectory_out, velocity_limit, clear_velocity_limit]
-        # [GAP-PLN-002]
-        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-013] 20 ms of the 190 ms planning compute (the obstacle stop, slow down,
+        #   cruise and other default modules)
+        max_latency: { duration: 20ms, source: requirement }
 
 topics:
   /planning/scenario_planning/lane_driving/behavior_planning/path:

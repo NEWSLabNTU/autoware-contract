@@ -67,8 +67,9 @@ nodes:
       relay:
         trigger: { input: [lane_driving_trajectory] }
         output: [trajectory]
-        # [GAP-PLN-002]
-        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-013] 5 ms of the 190 ms planning compute: the relay copies the trajectory
+        #   (a select tick running when it arrives counts against it: one callback group)
+        max_latency: { duration: 5ms, source: requirement }
       # [AWF-PLN-010] the parking trajectory is relayed the same way
       relay_parking:
         trigger: { input: [parking_trajectory] }

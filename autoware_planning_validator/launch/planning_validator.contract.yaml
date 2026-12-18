@@ -104,16 +104,16 @@ nodes:
         # [GAP-PLN-009] every verdict, the eight unlinked checks and lateral jerk included,
         #   must reach /autoware/planning: the diagnostics are force-updated in this callback
         output: [trajectory_out, validation_status, diagnostics]
-        # [GAP-PLN-002]
-        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-013] 10 ms of the 190 ms planning compute (the trajectory checks)
+        max_latency: { duration: 10ms, source: requirement }
       # [AWF-PLN-015] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L234 "if (handling_type == InvalidTrajectoryHandlingType::USE_PREVIOUS_RESULT_WITH_SOFT_STOP) {"
       #   handling 2: a soft stop on the last valid trajectory; the default handling is 0,
       #   publish the invalid trajectory as it is (autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L22 "default_handling_type: 0")
       soft_stop:
         trigger: { input: [trajectory] }
         output: [trajectory_out]
-        # [GAP-PLN-002]
-        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-013] the same callback as validate
+        max_latency: { duration: 10ms, source: requirement }
         # [GAP-PLN-010] no invalid trajectory is forwarded in autonomous driving: the
         #   validator publishes the soft stop instead (default_handling_type 2)
         safe_state:
