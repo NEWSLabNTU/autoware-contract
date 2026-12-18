@@ -77,6 +77,7 @@ nodes:
       predicted_trajectory: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
       # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L351-L352 "create_polling_subscriber<PredictedObjects>(this, "~/input/objects");"
       objects: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [REC-SYS-008] should read the operation mode or MRM state instead (#117)
       # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L355-L356 "create_polling_subscriber<AutowareState>(this, "/autoware/state");"
       autoware_state: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
     pub:

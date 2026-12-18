@@ -544,6 +544,7 @@ nodes:
         max_latency: 1ms
 
   autoware_state:
+    # [GAP-SYS-020] derives ASIL_B: AEB polls the /autoware/state it publishes (#117)
     # [AWF-API-010] autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/compatibility/autoware_state.cpp:L33 "const auto qos = rclcpp::QoS(1).transient_local();"
     #   each launch-state callback stores one flag (L34-L36); the three API states are
     #   polling subscriptions read on the timer (L46-L48, L109-L111), QoS of the AD API specs (AWF-API-001)

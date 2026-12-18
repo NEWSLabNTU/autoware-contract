@@ -24,7 +24,7 @@ args:
 
 nodes:
   component:
-    # criticality derived (not written): its launch states feed /adapi/node/autoware_state,
+    # [GAP-SYS-020] criticality derived (not written): its launch states feed /adapi/node/autoware_state,
     # whose /autoware/state AEB polls (AWF-CTL-031), and AEB's /diagnostics reach
     # fault_diagnosed through the diagnostic graph
     sub:

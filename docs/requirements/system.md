@@ -342,14 +342,14 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** yes — vehicle_cmd_gate onTimer isHeartbeatTimeout (0.5 s, 10 Hz) -> publishEmergencyStopControlCommands at -2.4 m/s^2; about 0.5 s detection + 0.2 s reaction hop (one 100 ms tick + the 100 ms timer-path deadline, GAP-CTL-011) + 1.9 s = 2.6 s by parameter sum, not measured
 
-### GAP-SYS-006 — FDTI 1.2 s for diagnosed faults
+### GAP-SYS-006 — FDTI of diagnosed faults derived from the deployed monitor timeouts
 - **Class:** 2 (missing from AWF)
-- **Applies to:** tier4_system_launch/launch/system.contract.yaml — hazards.fault_diagnosed.fdti
-- **Statement:** A fault diagnosed by the graph is detected within 1.2 s.
-- **Reason:** The worst documented route inside the graph is a monitored stream going silent: topic monitor timeout 1.0 s + its 100 ms diagnostic period + the aggregator tick 100 ms = 1.2 s (the converter adds nothing, AWF-SYS-020). Faults reported directly by a node are faster. The stated number is charged before the converter's detection. With it the hazard row is 1302 + 180 + 2701 = 4183 ms > 3700 ms: Autoware 2.1.0 does not meet the derived FTTI for stream loss (REC-SYS-002).
-- **Inputs:** AWF-SYS-023, AWF-SYS-024, AWF-SYS-018
-- **Status:** proposed
-- **Autoware 2.1.0 meets it:** partly — the silent-stream route is 1.2 s by configuration (topics.yaml timeout 1.0, monitor 10 Hz, aggregator 10 Hz); faults a node reports itself have no bound
+- **Applies to:** tier4_system_launch/launch/system.contract.yaml — hazards.fault_diagnosed (objects_timeout … aggregator_period, derived fdti); rlm/autoware.monitor_fdti.rlx
+- **Statement:** A fault diagnosed by the graph is detected within the slowest topic-monitor timeout of the autonomous streams + one monitor diagnostic period + one aggregator tick, each read from the deployment's launch tree (1.0 + 0.1 + 0.1 = 1.2 s with the stock topics.yaml).
+- **Reason:** The worst documented route inside the graph is a monitored stream going silent: the topic monitor flags it after its timeout, reports on its next 100 ms diagnostic tick, and the aggregator turns it into a unit level on its next tick (the converter adds nothing, AWF-SYS-020). Faults reported directly by a node are faster. Autoware states no FDTI, and the timeouts are deployment configuration (component_state_monitor topics.yaml), so the interval is derived from the deployed values, as the FTTI is (GAP-SYS-001), and not restated. The stated interval is charged before the converter's detection. With the stock 1.0 s timeouts the hazard row is 1302 + 180 + 2701 = 4184 ms > 3774 ms: stock Autoware 2.1.0 does not meet the derived FTTI for stream loss, and the check fails until the deployment shortens the timeouts (REC-SYS-002). Only the seven autonomous streams launched in every mode are read; pose_twist_fusion_filter_pose and traffic_light_recognition_traffic_signals (online only) are not, and a deployment that raises their timeouts above the others must add them. A timeout of 0 disables a monitor and is refused by the extension's domain.
+- **Inputs:** AWF-SYS-023, AWF-SYS-024, AWF-SYS-018, GAP-SYS-001
+- **Status:** adopted (decision on #2)
+- **Autoware 2.1.0 meets it:** no with the stock configuration — 1.2 s detection leaves fault_diagnosed 410 ms over the derived FTTI; faults a node reports itself have no bound
 
 ### GAP-SYS-007 — mrm_handler decision within 40 ms of its tick, reaction hop 140 ms
 - **Class:** 2 (missing from AWF)
@@ -467,6 +467,15 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Status:** proposed (multi-threaded container, or measure)
 - **Autoware 2.1.0 meets it:** no — component_state_monitor.launch.py loads all monitors into one single-threaded component_container (without agnocast); needs a multi-threaded container or separate processes
 
+### GAP-SYS-020 — component_state_monitor and the AD API autoware_state node are safety-relevant
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_component_state_monitor/launch/component_state_monitor.contract.yaml — nodes.component (criticality derived); autoware_default_adapi_universe/launch/default_adapi.contract.yaml — nodes.autoware_state
+- **Statement:** /system/component_state_monitor/component and /adapi/node/autoware_state are scheduled and isolated at the criticality derived from fault_diagnosed (ASIL_B), not as informational nodes.
+- **Reason:** autonomous_emergency_braking polls the legacy /autoware/state (AWF-CTL-031) that autoware_state builds from component_state_monitor's launch states, and AEB's /diagnostics feed the diagnostic graph that sets /system/operation_mode/availability. A stale or wrong legacy state can therefore change whether autonomous mode is available. The checker derives the criticality along this path (#117); Autoware documents neither node as safety-relevant, and both share processes with unrated nodes (component_state_monitor's single container of 14 monitors, /adapi/container).
+- **Inputs:** AWF-CTL-031, AWF-API-010, AWF-SYS-021
+- **Status:** adopted (decision on #117)
+- **Autoware 2.1.0 meets it:** no — both nodes run in containers with unrated nodes and no priority above them
+
 ## Class 3 — recommended
 
 ### REC-SYS-001 — informational nodes run below the MRM chain
@@ -559,3 +568,12 @@ declared with absolute keys in the component_state_monitor contract meanwhile),
 9. hazard_status_converter remaps ~/diagnostics_graph, but subscribes the absolute /diagnostics_graph/* (autoware_universe@0.53.2:system/autoware_diagnostic_graph_utils/src/lib/subscription.cpp:L38-L43): the remap is dead.
 10. pipeline_latency_monitor, processing_time_checker, system_monitor and the traffic-light topic monitor
     feed no unit of autoware-main.yaml (GAP-SYS-018).
+
+### REC-SYS-008 — AEB should not read the legacy AutowareState
+- **Class:** 3 (recommended)
+- **Applies to:** autoware_control_launch/launch/control_checker.contract.yaml — nodes.autonomous_emergency_braking.sub.autoware_state
+- **Statement:** autonomous_emergency_braking should gate on the operation mode state (/api/operation_mode/state) or the MRM state (/system/fail_safe/mrm_state) instead of the legacy /autoware/state.
+- **Reason:** The legacy state comes from a compatibility node of the AD API fed by component_state_monitor, which puts both on the autonomous-mode availability chain (GAP-SYS-020). Reading the state the operation mode and MRM chain already own would take the compatibility API off the safety path and let both nodes run as informational again (REC-SYS-001).
+- **Inputs:** GAP-SYS-020, AWF-CTL-031
+- **Status:** proposed (upstream change)
+- **Autoware 2.1.0 meets it:** no — node.hpp:L355-L356 subscribes /autoware/state

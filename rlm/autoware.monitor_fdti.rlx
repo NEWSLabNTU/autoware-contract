@@ -1,0 +1,35 @@
+-- autoware.monitor_fdti: the fault detection time interval of a stream that
+-- stops in Autoware's topic-state monitoring. A topic_state_monitor flags a
+-- stream once no message arrived for its timeout, reports that on its next
+-- diagnostic tick (1 / update_rate), and the diagnostic graph aggregator turns
+-- it into a unit level on its next tick (1 / rate). The interval is the
+-- slowest of the monitored streams plus the two ticks.
+-- Requirement GAP-SYS-006 of the autoware-contract project
+-- (docs/requirements/system.md); every input is read from the deployment's
+-- own launch tree, so a deployment that shortens its timeouts (REC-SYS-002)
+-- re-derives the interval. A timeout of 0 disables a monitor: the domain
+-- refuses it, since a stream nobody times out is never detected.
+extension autoware.monitor_fdti 0.1.0
+requires rlm >= 0.2.0
+
+key hazard.objects_timeout         : Time  "timeout of /perception/object_recognition/objects"
+key hazard.trajectory_timeout      : Time  "timeout of /planning/trajectory"
+key hazard.follower_cmd_timeout    : Time  "timeout of /control/trajectory_follower/control_cmd"
+key hazard.gate_cmd_timeout        : Time  "timeout of /control/command/control_cmd"
+key hazard.velocity_status_timeout : Time  "timeout of /vehicle/status/velocity_status"
+key hazard.steering_status_timeout : Time  "timeout of /vehicle/status/steering_status"
+key hazard.tf_timeout              : Time  "timeout of the map to base_link transform"
+key hazard.monitor_period          : Time  "diagnostic period of a topic_state_monitor"
+key hazard.aggregator_period       : Time  "tick of the diagnostic graph aggregator"
+
+derive hazard.fdti : Time =
+    max(max(max(objects_timeout, trajectory_timeout), max(follower_cmd_timeout, gate_cmd_timeout)),
+        max(max(velocity_status_timeout, steering_status_timeout), tf_timeout))
+    + monitor_period + aggregator_period
+  worst_case:
+    increasing in objects_timeout, trajectory_timeout, follower_cmd_timeout, gate_cmd_timeout,
+      velocity_status_timeout, steering_status_timeout, tf_timeout, monitor_period, aggregator_period
+  domain:
+    objects_timeout > 0 s, trajectory_timeout > 0 s, follower_cmd_timeout > 0 s,
+    gate_cmd_timeout > 0 s, velocity_status_timeout > 0 s, steering_status_timeout > 0 s,
+    tf_timeout > 0 s, monitor_period > 0 s, aggregator_period > 0 s

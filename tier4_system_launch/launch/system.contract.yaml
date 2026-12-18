@@ -21,7 +21,7 @@
 # harder or keeps a larger margin re-derives them by its parameter files alone
 # (docs/odd.md). Autoware's sample configuration gives 4.17 m/s and 3.77 s.
 rlm: ">=0.3.48"
-use: { iso26262: "^1", vehicle.braking: "^1", vehicle.stop_ftti: "^0.1" }
+use: { iso26262: "^1", vehicle.braking: "^1", vehicle.stop_ftti: "^0.1", autoware.monitor_fdti: "^0.1" }
 
 # The operating domain, read from the nominal planner the deployment launches.
 let:
@@ -109,11 +109,25 @@ hazards:
     monitors: [comfortable_stop_available]
     on: reported
     when: { field: comfortable_stop, equals: false }
-    # [GAP-SYS-006] worst documented detection inside the graph: topic monitor timeout 1.0 s
-    #   (AWF-SYS-024) + its 100 ms diagnostic period + the aggregator's 100 ms tick (AWF-SYS-018);
+    # [GAP-SYS-006] detection inside the graph, derived by autoware.monitor_fdti (rlm/ beside
+    #   this file): the slowest topic-monitor timeout of the autonomous streams (AWF-SYS-024)
+    #   + one monitor diagnostic period + one aggregator tick (AWF-SYS-018), all read from the
+    #   deployment; 1.0 + 0.1 + 0.1 = 1.2 s with the stock topics.yaml. Only the streams
+    #   launched in every mode are read; pose_twist_fusion_filter_pose and
+    #   traffic_light_recognition_traffic_signals (online only) carry the same stock 1.0 s.
     #   [AWF-SYS-023] a unit whose diag stops goes STALE after its default 1.0 s timeout;
-    #   [REC-SYS-002] shortens it
-    fdti: { duration: 1200ms, source: analysed }
+    #   [REC-SYS-002] shortens the timeouts to 0.5 s, which brings this hazard inside its FTTI
+    #   at the sample configuration (#2)
+    objects_timeout: $(param /system/topic_state_monitor_object_recognition_objects timeout) s
+    trajectory_timeout: $(param /system/topic_state_monitor_scenario_planning_trajectory timeout) s
+    follower_cmd_timeout: $(param /system/topic_state_monitor_trajectory_follower_control_cmd timeout) s
+    gate_cmd_timeout: $(param /system/topic_state_monitor_control_command_control_cmd timeout) s
+    velocity_status_timeout: $(param /system/topic_state_monitor_vehicle_status_velocity_status timeout) s
+    steering_status_timeout: $(param /system/topic_state_monitor_vehicle_status_steering_status timeout) s
+    tf_timeout: $(param /system/topic_state_monitor_transform_map_to_base_link timeout) s
+    # [AWF-SYS-024] update_rate is the code default 10.0 (no launch source sets it), so a literal
+    monitor_period: 100ms
+    aggregator_period: 1 / ($(param /system/aggregator_node rate) Hz)
     # [GAP-SYS-001] derived by vehicle.stop_ftti (rlm/ beside this file) from the ODD values in let:
     odd_speed: $(let odd_speed)
     stop_margin: $(let stop_margin)
