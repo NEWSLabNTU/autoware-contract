@@ -24,8 +24,9 @@
 #
 # The chains below are the per-LiDAR share of [GAP-SEN-006] (the concatenated cloud
 # at most 150 ms old at its consumers), from the driver's publication. play_launch
-# charges them the driver's 100 ms scan period as well (150 ms, structurally infeasible):
-# the publisher of a chain's input is charged its own timer (#86), not a fault here.
+# >= 1de76c7b charges the driver's publication nothing: it is the chain's stimulus (#86).
+# The scheduler still counts the driver's 100 ms period in sched:chain-infeasible
+# (NEWSLabNTU/ros-launch-manifest#18), not a fault here.
 # Register: docs/requirements/sensing.md.
 rlm: ">=0.3.48"
 
