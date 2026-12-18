@@ -11,7 +11,7 @@
 # Consumers: the planners, the planning validator, AEB, the collision detector, the
 # evaluators and the analytics publisher.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   map_based_prediction:
@@ -38,6 +38,9 @@ nodes:
     paths:
       predict:
         trigger: { input: [tracked_objects] }
+        # [AWF-PER-012] autoware_universe@0.53.2:perception/autoware_map_based_prediction/lib/map_based_prediction_node/callbacks.cpp:L114 "const auto msg = sub_traffic_signals_->take_data();",
+        #   L118 "if (!state_.lanelet_map_ptr) return;"
+        reads: [vector_map, traffic_signals]
         output: [objects, processing_time_ms, diagnostics]
         # [GAP-PER-004] a fraction of the 100 ms period; Autoware warns only above 500 ms
         #   (autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/object_recognition/prediction/map_based_prediction.param.yaml:L80 "processing_time_tolerance: 0.5 #[s]")

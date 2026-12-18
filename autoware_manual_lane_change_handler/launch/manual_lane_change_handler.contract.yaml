@@ -2,7 +2,7 @@
 # (scope ns /planning/mission_planning): turns an operator's preferred-lane request into a
 # preferred primitive for the mission planner, a standalone informational process.
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   manual_lane_change_handler:
@@ -28,6 +28,11 @@ nodes:
     paths:
       set_preferred_lane:
         trigger: { input: [set_preferred_lane] }
+        # [AWF-PLN-030] the service callback reads what the other callbacks stored:
+        #   autoware_universe@0.53.2:planning/autoware_manual_lane_change_handler/src/manual_lane_change_handler.cpp:L151 "if (!current_route_) {",
+        #   L157 "const auto reroute_availability = sub_reroute_availability_.take_data();",
+        #   L174 "route_handler_.getClosestLaneletWithinRoute(odometry_->pose.pose, &closest_lanelet);" (the map set at L33)
+        reads: [route, reroute_availability, odometry, vector_map]
         output: [set_preferred_primitive]
 
 topics:

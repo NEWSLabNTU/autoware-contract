@@ -4,7 +4,7 @@
 # (a multi-threaded executor: the two nodes run in parallel, each node's callbacks
 # serialize), and the standalone shift decider.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 let:
   # [AWF-SYS-037] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/common.param.yaml:L16 "max_vel: 4.17           # max velocity limit [m/s]"
@@ -170,21 +170,43 @@ nodes:
       exclusive:
         - [forward_auto, forward_external, forward_emergency, cmd_watchdog_stop, heartbeat_stop, command_timer, status]
     paths:
+      # Every forward path runs publishControlCommands, which reads the gate's caches
+      #   (#31): the MRM state and its heartbeat time, the external heartbeat (isDataReady),
+      #   the engage flag, and in filterControlCommand the operation mode, kinematics,
+      #   acceleration (getActualStatusAsCommand) and steering.
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L595 "if (use_emergency_handling_ && is_system_emergency_) {"
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L354 "if (!external_emergency_stop_heartbeat_received_time_) {"
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L602 "if (!is_engaged_) {"
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L705 "const auto mode = current_operation_mode_;"
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L709 "filter_.setCurrentSpeed(current_kinematics_.twist.twist.linear.x);"
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L848 "status.longitudinal.acceleration = current_acceleration_;"
+      # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L718 "filter_.filterAll(dt, current_steer_, out, is_filter_activated);"
       # [AWF-CTL-014] autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/components/list/control-command-control-cmd.md:L72 "publishes each command that it receives on this topic immediately, so this topic has the same rate"
       forward_auto:
         trigger: { input: [auto_control_cmd] }
+        # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L370 "if (current_gate_mode_.data == GateMode::AUTO) {"
+        reads: [gate_mode, mrm_state, external_emergency_stop_heartbeat, engage, operation_mode, kinematics, acceleration, steering]
         output: [control_cmd, vehicle_cmd_emergency]
         # [GAP-CTL-002] gate share of AWF's 10ms bound (AWF-CTL-029)
         max_latency: { duration: 2ms, source: requirement }
       # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L380-L381 "if (current_gate_mode_.data == GateMode::EXTERNAL) { publishControlCommands(remote_commands_);"
       forward_external:
         trigger: { input: [external_control_cmd] }
+        # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L380 "if (current_gate_mode_.data == GateMode::EXTERNAL) {"
+        # [GAP-CTL-017] in gate mode EXTERNAL a new kinematics or acceleration sample reaches
+        #   control_cmd only with the next operator command, up to external_control_cmd's
+        #   990 ms outage: the checker charges that wait on odometry_to_command and on
+        #   lidar_to_control_cmd (via /localization/acceleration). It is real in EXTERNAL;
+        #   in AUTO this path publishes nothing, which the grammar cannot say of a path
+        reads: [gate_mode, mrm_state, external_emergency_stop_heartbeat, engage, operation_mode, kinematics, acceleration, steering]
         output: [control_cmd, vehicle_cmd_emergency]
         # [GAP-CTL-002]
         max_latency: { duration: 2ms, source: requirement }
       # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L390-L391 "if (use_emergency_handling_ && is_system_emergency_) { publishControlCommands(emergency_commands_);"
       forward_emergency:
         trigger: { input: [emergency_control_cmd] }
+        # onEmergencyCtrlCmd (L386-L393) does not look at the gate mode
+        reads: [mrm_state, external_emergency_stop_heartbeat, engage, operation_mode, kinematics, acceleration, steering]
         output: [control_cmd, vehicle_cmd_emergency]
         # [GAP-CTL-002]
         max_latency: { duration: 2ms, source: requirement }
@@ -208,6 +230,10 @@ nodes:
       heartbeat_stop:
         # [AWF-CTL-017] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/vehicle_cmd_gate/vehicle_cmd_gate.param.yaml:L16 "update_rate: 10.0"
         trigger: { timer: { rate: $(param update_rate) Hz } }
+        # [AWF-CTL-019] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L460-L461 "is_emergency_state_heartbeat_timeout_ = isHeartbeatTimeout( emergency_state_heartbeat_received_time_, system_emergency_heartbeat_timeout_);"
+        # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L473-L474 "is_external_emergency_stop_heartbeat_timeout_ = isHeartbeatTimeout( external_emergency_stop_heartbeat_received_time_, external_emergency_stop_heartbeat_timeout_);"
+        #   the external heartbeat's timeout publishes the same stop from onTimer (L476-L490)
+        reads: [mrm_state, external_emergency_stop_heartbeat]
         output: [control_cmd, vehicle_cmd_emergency, gear_cmd, turn_indicators_cmd, hazard_lights_cmd]
         # [GAP-CTL-020] implicit deadline = period (it is onTimer)
         max_latency: { duration: 100ms, source: requirement }
@@ -220,12 +246,20 @@ nodes:
       command_timer:
         # [AWF-CTL-017] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/vehicle_cmd_gate/vehicle_cmd_gate.param.yaml:L16 "update_rate: 10.0"
         trigger: { timer: { rate: $(param update_rate) Hz } }
+        # [AWF-CTL-018] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L417 "const auto msg_auto_command_turn_indicator = auto_turn_indicator_cmd_sub_.take_data();"
+        #   onTimer takes the nine turn/hazard/gear caches (L417-L448) and selects among them
+        #   by the MRM state, gate mode and engage flag (L499-L521), after isDataReady (L453)
+        # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L499 "if (use_emergency_handling_ && is_system_emergency_) {"
+        reads: [auto_turn_indicators_cmd, auto_hazard_lights_cmd, auto_gear_cmd, external_turn_indicators_cmd, external_hazard_lights_cmd, external_gear_cmd, emergency_turn_indicators_cmd, emergency_hazard_lights_cmd, emergency_gear_cmd, mrm_state, external_emergency_stop_heartbeat, gate_mode, engage]
         output: [gear_cmd, turn_indicators_cmd, hazard_lights_cmd, diagnostics]
         # [GAP-CTL-020] implicit deadline = period
         max_latency: { duration: 100ms, source: requirement }
       status:
         # [AWF-CTL-017] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L232-L233 "timer_pub_status_ = rclcpp::create_timer(this, get_clock(), period_ns, std::bind(&VehicleCmdGate::publishStatus, this));"
         trigger: { timer: { rate: $(param update_rate) Hz } }
+        # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L693-L696 "gate_mode_pub_->publish(current_gate_mode_);"
+        #   publishStatus also publishes is_engaged_ (L686) and current_operation_mode_ (L696)
+        reads: [gate_mode, engage, operation_mode]
         output: [current_gate_mode, engage_status, external_emergency, gate_operation_mode, is_paused, is_start_requested, is_stopped]
         # [GAP-CTL-020]
         max_latency: { duration: 100ms, source: requirement }

@@ -8,7 +8,7 @@
 # camera_info's stamp. Event-driven: nothing is published when no camera delivers
 # [AWF-PER-016]. A standalone process [AWF-PER-003].
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   traffic_light_multi_camera_fusion:
@@ -45,6 +45,10 @@ nodes:
         trigger: { input: [camera6_camera_info, camera6_rois, camera6_traffic_signals] }
         # [AWF-PER-016] autoware_universe@0.53.2:perception/autoware_traffic_light_multi_camera_fusion/src/traffic_light_multi_camera_fusion_node.cpp:L58 "ExactSyncPolicy(10), *(cam_info_subs_.back()), *(roi_subs_.back())," (autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_multi_camera_fusion/traffic_light_multi_camera_fusion.param.yaml:L17 "approximate_sync: false")
         sync: { policy: exact, max_interval: 0ms }
+        # [AWF-PER-016] the fusion the map callback rebuilt groups and filters by the map:
+        #   autoware_universe@0.53.2:perception/autoware_traffic_light_multi_camera_fusion/src/traffic_light_multi_camera_fusion.cpp:L177 "build_traffic_light_id_to_regulatory_ele_id(config.lanelet_map_ptr))",
+        #   L192 "if (map_based_signal_filter_) {"
+        reads: [vector_map]
         output: [traffic_signals, diagnostics]
         # [GAP-PER-010] fusion share of the 200 ms bound
         max_latency: { duration: 5ms, source: requirement }
@@ -52,6 +56,8 @@ nodes:
         trigger: { input: [camera7_camera_info, camera7_rois, camera7_traffic_signals] }
         # [AWF-PER-016] the same exact-time join (L58)
         sync: { policy: exact, max_interval: 0ms }
+        # [AWF-PER-016] the same fusion (L177, L192)
+        reads: [vector_map]
         output: [traffic_signals, diagnostics]
         # [GAP-PER-010]
         max_latency: { duration: 5ms, source: requirement }

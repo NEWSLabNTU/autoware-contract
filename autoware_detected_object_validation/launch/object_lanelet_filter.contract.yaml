@@ -6,7 +6,7 @@
 # lanes; a standalone process [AWF-PER-003], one output per input, header kept, nothing
 # until the vector map arrives (ERROR log) [AWF-PER-007].
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   object_lanelet_filter:
@@ -25,6 +25,8 @@ nodes:
     paths:
       filter:
         trigger: { input: [input_object] }
+        # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_detected_object_validation/src/lanelet_filter/lanelet_filter_base.cpp:L348 "if (!lanelet_map_ptr_) {"
+        reads: [vector_map]
         output: [output_object]
         # [GAP-PER-002] lanelet filter share of the clustering branch's 100 ms
         max_latency: { duration: 5ms, source: requirement }

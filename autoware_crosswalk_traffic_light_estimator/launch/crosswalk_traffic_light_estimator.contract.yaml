@@ -11,7 +11,7 @@
 #   perception.yaml and topics.yaml; Findings 4).
 # Consumers: the planners, the planning validator, map_based_prediction, the map visualizer.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   crosswalk_traffic_light_estimator:
@@ -33,6 +33,8 @@ nodes:
     paths:
       estimate:
         trigger: { input: [classified_traffic_signals] }
+        # [AWF-PER-018] autoware_universe@0.53.2:perception/autoware_crosswalk_traffic_light_estimator/src/node.cpp:L82 "*output_ptr = estimator_.estimate(*msg);" (the estimator holds the map, L69)
+        reads: [vector_map]
         output: [traffic_signals, processing_time_ms]
         # [GAP-PER-010] estimator share of the 200 ms bound
         max_latency: { duration: 3ms, source: requirement }

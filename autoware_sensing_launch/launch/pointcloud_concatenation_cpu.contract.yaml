@@ -15,7 +15,7 @@
 # [REC-SEN-002] the kit's 0.2 s timeout_sec makes every cloud of a degraded sensor set
 #   200 ms late; about 50 ms covers the sample kit's offsets, noise window and jitter.
 # Register: docs/requirements/sensing.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 args:
   use_concat_filter: { type: bool }
@@ -117,6 +117,9 @@ nodes:
           policy: timeout_any
           max_interval: 36ms
           timeout: $(param timeout_sec) s
+        # [AWF-SEN-014] motion compensation reads the twist queue:
+        #   autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/combine_cloud_handler.cpp:L142 "compute_transform_to_adjust_for_old_timestamp(stamp, current_cloud_stamp, status);"
+        reads: [twist]
         output: [output, output_info, synchronized_right, synchronized_top, synchronized_left, diagnostics]
         # [GAP-SEN-009] motion compensation, transform, merge and publish after the last input
         max_latency: { duration: 20ms, source: requirement }

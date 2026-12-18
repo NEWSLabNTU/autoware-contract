@@ -7,7 +7,7 @@
 # availability instead). The node subscribes the absolute graph topics
 # (autoware_universe@0.53.2:system/autoware_diagnostic_graph_utils/src/lib/subscription.cpp:L38-L43), so the launch file's
 # ~/diagnostics_graph remap has no effect.
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   hazard_status_converter:
@@ -29,6 +29,10 @@ nodes:
       # [AWF-SYS-026] autoware_universe@0.53.2:system/autoware_hazard_status_converter/src/converter.cpp:L42 "sub_graph_.register_update_callback(std::bind(&Converter::on_update, this, _1));"
       convert:
         trigger: { input: [graph_status] }
+        # [AWF-SYS-026] the structure callback builds the autonomous-mode tree each update reads:
+        #   autoware_universe@0.53.2:system/autoware_hazard_status_converter/src/converter.cpp:L71 "auto_mode_tree_ = make_auto_mode_tree(auto_mode_root_);",
+        #   L117 "const bool is_auto_tree = auto_mode_tree_.count(unit);"
+        reads: [graph_struct]
         output: [hazard_status]
         # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
         max_latency: 5ms

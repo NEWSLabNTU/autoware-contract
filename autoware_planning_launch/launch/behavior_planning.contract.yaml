@@ -21,7 +21,7 @@
 # subscription triggers or a timer path, and its age check belongs in the path_with_lane_id
 # callback (see the planning register, GAP-PLN-006).
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   behavior_path_planner:
@@ -201,6 +201,14 @@ nodes:
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/src/experimental/node.cpp:L307 "output_path_msg.header.stamp = input_path_msg->header.stamp;"
       plan:
         trigger: { input: [path_with_lane_id] }
+        # [AWF-PLN-005] onTrigger reads every cache before planning:
+        #   autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/src/experimental/node.cpp:L283 "if (!isDataReady(*get_clock())) {",
+        #   L221 "is_ready &= getData(planner_data_.current_acceleration, sub_acceleration_, "acceleration");",
+        #   L230 "is_ready &= getData(odometry, sub_vehicle_odometry_, "odometry");", L222-L227 (objects, occupancy grid),
+        #   L236-L238 (pointcloud), L244 "const auto map_data = sub_lanelet_map_.take_data();",
+        #   L250 "const auto external_velocity_limit = sub_external_velocity_limit_.take_data();",
+        #   L255 "const auto traffic_signals = sub_traffic_signals_.take_data();"
+        reads: [accel, dynamic_objects, occupancy_grid, vehicle_odometry, no_ground_pointcloud, vector_map, external_velocity_limit_mps, traffic_signals]
         output: [path]
         # [GAP-PLN-013] 20 ms of the 190 ms planning compute (a module host, like the motion
         #   velocity planner); under the 10 Hz path period, so GAP-PLN-002 holds too

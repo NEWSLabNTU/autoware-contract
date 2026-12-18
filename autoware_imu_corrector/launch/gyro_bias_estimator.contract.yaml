@@ -8,7 +8,7 @@
 # default) the bias is diagnostic only.
 # Node key: the launch file does not name the node (ROS name: gyro_bias_scale_validator).
 # Register: docs/requirements/localization.md (SEN entries).
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   gyro_bias_estimator_node:
@@ -42,6 +42,15 @@ nodes:
       on_pose:
         trigger: { input: [pose_ndt] }
         output: [gyro_scale]
+      estimate_bias:
+        # [AWF-SEN-003] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/gyro_bias_estimator.cpp:L95-L96 "timer_ = autoware::agnocast_wrapper::create_timer(" "this, this->get_clock(), period_control, std::bind(&GyroBiasEstimator::timer_callback, this));"
+        #   autoware_universe@0.53.2:sensing/autoware_imu_corrector/config/gyro_bias_estimator.param.yaml:L4 "timer_callback_interval_sec: 0.1 # [sec]"
+        trigger: { timer: { period: $(param timer_callback_interval_sec) s } }
+        # [AWF-SEN-003] the timer drains the odometry queue: L669 "const std::vector<geometry_msgs::msg::PoseStamped> pose_buf = pose_buf_;", L671 "pose_buf_.clear();"
+        reads: [odom]
+        # publishes nothing: it updates the bias that on_imu publishes with the next IMU sample
+        #   (L298 "gyro_bias_msg->vector = gyro_bias_.value();")
+        output: []
 
 topics:
   /sensing/imu/tamagawa/imu_raw:

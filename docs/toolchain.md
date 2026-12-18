@@ -2,7 +2,7 @@
 
 ## play_launch (Linux checker and realizer)
 
-Needs play_launch main ≥ 1de76c7b, which embeds rlm v0.3.49 (linear reaction walk #78, routed chains #46/#47, a chain starts at the publication of its input #86, rates derived once). `planning_simulator.launch.xml` checks in about 20 s and `autoware.launch.xml` in about 40 s. Build from source on ROS 2 Humble:
+Needs play_launch main ≥ a115600c, which embeds rlm v0.3.50 (linear reaction walk #78, routed chains #46/#47, a chain starts at the publication of its input #86, a path names the sampled inputs it reads #31/#120, rates derived once). `planning_simulator.launch.xml` checks in about 20 s and `autoware.launch.xml` in about 40 s. Build from source on ROS 2 Humble:
 
 ```bash
 git clone --recurse-submodules https://github.com/NEWSLabNTU/play_launch

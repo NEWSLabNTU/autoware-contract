@@ -9,7 +9,7 @@
 # INITIALIZED [GAP-LOC-012].
 # Node key: the launch file does not name the node (ROS name: pose_initializer).
 # Register: docs/requirements/localization.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 # The simulator includes this launch file with ndt/gnss/stop_check (and, for the
 # real-vehicle-in-simulation variant, ekf) disabled: the module wiring follows.
@@ -59,10 +59,15 @@ nodes:
     paths:
       on_initialize:
         trigger: { input: [initialize] }
+        # [AWF-LOC-025] autoware_core@1.10.0:localization/autoware_pose_initializer/src/pose_initializer_core.cpp:L166 "if (stop_check_ && !stop_check_->isVehicleStopped(stop_check_duration_)) {",
+        #   L179 "req->pose_with_covariance.empty() ? get_gnss_pose() : req->pose_with_covariance.front();"
+        reads: [gnss_pose_cov, stop_check_twist]
         output: [state, pose_reset, partial_map_load]
       align:
         if: $(var ndt_enabled)
         trigger: { input: [initialize] }
+        # [AWF-LOC-024] the GNSS pose is the alignment's initial guess: pose_initializer_core.cpp:L182 "std::tie(pose, reliable) = ndt_->align_pose(pose);"
+        reads: [gnss_pose_cov]
         output: [ndt_align, ndt_trigger_node]
       reset_ekf:
         if: $(var ekf_enabled)

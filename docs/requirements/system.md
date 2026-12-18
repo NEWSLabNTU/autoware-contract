@@ -192,7 +192,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 ### AWF-SYS-026 — diagnostic-graph subscribers
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_hazard_status_converter/launch/hazard_status_converter.contract.yaml, autoware_diagnostic_graph_utils/launch/logging.contract.yaml — sub.graph_*
+- **Applies to:** autoware_hazard_status_converter/launch/hazard_status_converter.contract.yaml, autoware_diagnostic_graph_utils/launch/logging.contract.yaml — sub.graph_*; hazard_status_converter paths.convert.reads
 - **Statement:** DiagGraphSubscription takes the struct transient_local depth 1 and the status at the given depth; hazard_status_converter publishes HazardStatusStamped depth 1 on every status.
 - **Citation:** autoware_universe@0.53.2:system/autoware_diagnostic_graph_utils/src/lib/subscription.cpp:L35 "const auto qos_struct = rclcpp::QoS(1).transient_local();"; autoware_universe@0.53.2:system/autoware_hazard_status_converter/src/converter.cpp:L40, L42-L43
 - **Status:** adopted

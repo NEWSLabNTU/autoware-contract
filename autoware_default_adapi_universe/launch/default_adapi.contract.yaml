@@ -21,7 +21,7 @@
 # clients are in their own group, so a blocking call in a service handler can take its
 # response. No relay call has a timeout (AWF-API-005, Finding 1).
 # Provenance tags: docs/provenance.md; register: docs/requirements/api.md (API).
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   # ---------------------------------------------------------------- operation mode
@@ -539,6 +539,8 @@ nodes:
         max_latency: 5ms
       on_reset:
         trigger: { input: [reset] }
+        # [AWF-API-016] diagnostics.cpp:L126 "valid_state |= mrm_state_.state == ExternalMrmState::NORMAL;"
+        reads: [api_mrm_state]
         output: [graph_reset]
         # [GAP-API-005]
         max_latency: 1ms

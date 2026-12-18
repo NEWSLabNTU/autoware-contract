@@ -20,9 +20,6 @@ nodes:
       twist:
         # [AWF-LOC-021] autoware_core@1.10.0:localization/autoware_twist2accel/src/twist2accel.cpp:L33 "\"input/twist\", 1, std::bind(&Twist2Accel::callback_twist_with_covariance, this, _1));"
         qos: { depth: 1 }
-        # [AWF-LOC-021] autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/twist2accel.param.yaml:L16 "use_odom: true"
-        #   (the callback returns at once; the input produces nothing)
-        sampled: true
     pub:
       accel:
         # [AWF-LOC-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/localization.hpp:L58-L61 "static constexpr size_t depth = 1;"
@@ -33,6 +30,12 @@ nodes:
         output: [accel]
         # [GAP-LOC-011] hop budget of the localization chains (GAP-LOC-007)
         max_latency: { duration: 1ms, source: allocated }
+      from_twist:
+        # [AWF-LOC-021] the twist releases its own callback, which publishes nothing under
+        #   autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/twist2accel.param.yaml:L16 "use_odom: true":
+        #   autoware_core@1.10.0:localization/autoware_twist2accel/src/twist2accel.cpp:L53 "if (use_odom_) return;"
+        trigger: { input: [twist] }
+        output: []
 
 topics:
   /localization/kinematic_state:

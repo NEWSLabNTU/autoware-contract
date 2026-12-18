@@ -5,7 +5,7 @@
 # projection; the INS orientation and the projector info are cached.
 # Initialization-only consumer chain in the 2.1.0 default (see gnss.contract.yaml).
 # Register: docs/requirements/localization.md (SEN entries).
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   gnss_poser:
@@ -38,6 +38,10 @@ nodes:
     paths:
       on_fix:
         trigger: { input: [fix] }
+        # [AWF-SEN-004] autoware_core@1.10.0:sensing/autoware_gnss_poser/src/gnss_poser_node.cpp:L107 "if (!received_map_projector_info_) {",
+        #   L144 "autoware::geography_utils::project_forward(gps_point, projector_info_);",
+        #   L172 "orientation = msg_gnss_ins_orientation_stamped_->orientation.orientation;" (under use_gnss_ins_orientation)
+        reads: [autoware_orientation, map_projector_info]
         output: [gnss_pose, gnss_pose_cov, gnss_fixed]
 
 topics:

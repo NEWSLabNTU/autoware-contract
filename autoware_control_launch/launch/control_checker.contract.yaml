@@ -5,7 +5,7 @@
 # (launch_obstacle_collision_checker / launch_predicted_path_checker = false) and are
 # not contracted here.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 args:
   launch_control_validator: { type: bool }
@@ -40,6 +40,10 @@ nodes:
     paths:
       validate:
         trigger: { input: [control_cmd] }
+        # on_control_cmd takes the five polling caches before it validates (L442-L466)
+        # [AWF-CTL-028] autoware_universe@0.53.2:control/autoware_control_validator/src/control_validator.cpp:L442 "Trajectory::ConstSharedPtr predicted_trajectory_msg = sub_predicted_traj_->take_data();"
+        # [AWF-CTL-028] autoware_universe@0.53.2:control/autoware_control_validator/src/control_validator.cpp:L462 "Odometry::ConstSharedPtr kinematics_msg = sub_kinematics_->take_data();"
+        reads: [predicted_trajectory, reference_trajectory, operational_mode_state, kinematics, measured_acceleration]
         output: [validation_status, diagnostics]
         # [GAP-CTL-021] an event path at the 30ms command rate must finish before the
         #   next command, or its depth-1 queue drops samples it was meant to check
@@ -59,8 +63,9 @@ nodes:
         max_outage: { duration: 290ms, source: requirement }
         # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
         max_latency: 10ms
-        # [GAP-CTL-015] the last-resort braking function must not fail silent
-        fault_reaction: { on: [omission, late], reaction: input_fault, within: 100ms }
+        # [GAP-CTL-015] the last-resort braking function must not fail silent; the hop is
+        #   one AEB tick (100 ms + jitter, 0 until measured) + input_fault's 100 ms deadline
+        fault_reaction: { on: [omission, late], reaction: input_fault, within: 200ms }
       # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L341-L342 "create_polling_subscriber<VelocityReport>(this, "~/input/velocity");"
       velocity:
         sampled: true
@@ -71,7 +76,7 @@ nodes:
         # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
         max_latency: 10ms
         # [GAP-CTL-015]
-        fault_reaction: { on: [omission, late], reaction: input_fault, within: 100ms }
+        fault_reaction: { on: [omission, late], reaction: input_fault, within: 200ms }
       # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L344 "create_polling_subscriber<Imu>(this, "~/input/imu");"
       imu: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
       # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L347-L348 "create_polling_subscriber<Trajectory>(this, "~/input/predicted_trajectory");"
@@ -88,13 +93,23 @@ nodes:
       check:
         # [AWF-CTL-030] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/autoware_autonomous_emergency_braking/autonomous_emergency_braking.param.yaml:L62 "aeb_hz: 10.0"
         trigger: { timer: { rate: $(param aeb_hz) Hz } }
+        # onTimer force_updates the updater, whose onCheckCollision -> checkCollision ->
+        #   fetchLatestData takes every polling cache (node.cpp L349-L417)
+        # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/src/node.cpp:L356 "current_velocity_ptr_ = sub_velocity_->take_data();"
+        # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/src/node.cpp:L362 "const auto pointcloud_ptr = sub_point_cloud_->take_data();"
+        reads: [velocity, pointcloud, objects, imu, predicted_trajectory, autoware_state]
         output: [diagnostics, metrics]
         # [GAP-CTL-020] implicit deadline = period
         max_latency: { duration: 100ms, source: requirement }
+      # [GAP-CTL-016] the age check belongs where AEB takes its inputs, fetchLatestData,
+      #   which runs only from the timer: a polled reaction (rlm K34), not one the
+      #   message triggers
+      # [AWF-CTL-030] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/src/node.cpp:L277-L279 "void AEB::onTimer() { updater_.force_update();"
       input_fault:
-        trigger: { input: [pointcloud, velocity] }
+        trigger: { timer: { rate: $(param aeb_hz) Hz } }
+        reads: [pointcloud, velocity]
         output: [diagnostics]
-        # [GAP-CTL-016] the ERROR goes out with the next diagnostic update, one aeb period
+        # [GAP-CTL-016] implicit deadline = period: the ERROR goes out in the tick that sees it
         max_latency: { duration: 100ms, source: derived }
 
   collision_detector:

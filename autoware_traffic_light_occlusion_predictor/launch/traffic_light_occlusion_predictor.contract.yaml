@@ -8,7 +8,7 @@
 # occlusion; it publishes once both the car and the pedestrian results are in, with the
 # signal header [AWF-PER-015]. A standalone process [AWF-PER-003].
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 deviations:
   # sync-budget is a cross-scope diagnostic keyed by the node's FQN, one per camera instance
@@ -73,6 +73,9 @@ nodes:
         trigger: { input: [car_traffic_signals, rois, camera_info, cloud] }
         # [AWF-PER-015] autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_occlusion_predictor/traffic_light_occlusion_predictor.param.yaml:L23 "max_wait_t: 0.05" (then no occlusion is assumed)
         sync: { policy: timeout_any, timeout: $(param max_wait_t) s }
+        # [AWF-PER-015] the joined set's callback projects the cached map's light positions:
+        #   autoware_universe@0.53.2:perception/autoware_traffic_light_occlusion_predictor/src/node.cpp:L164 "traffic_light_position_map_, occlusion_ratios);"
+        reads: [vector_map]
         output: [traffic_signals]
         # [GAP-PER-010] occlusion share of the 200 ms bound; the 50 ms cloud wait is a fault case
         max_latency: { duration: 20ms, source: requirement }
@@ -80,6 +83,8 @@ nodes:
         trigger: { input: [pedestrian_traffic_signals, rois, camera_info, cloud] }
         # [AWF-PER-015] autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_occlusion_predictor/traffic_light_occlusion_predictor.param.yaml:L23 "max_wait_t: 0.05"
         sync: { policy: timeout_any, timeout: $(param max_wait_t) s }
+        # [AWF-PER-015] the same syncCallback (L164)
+        reads: [vector_map]
         output: [traffic_signals]
         # [GAP-PER-010] the publication follows whichever type completes the pair
         max_latency: { duration: 20ms, source: requirement }

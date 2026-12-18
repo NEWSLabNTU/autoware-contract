@@ -6,7 +6,7 @@
 # [AWF-PLN-011] JerkFiltered optimizer, the default preset:
 #   autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/preset/default_preset.yaml:L137-L138 "name: velocity_smoother_type" "default: JerkFiltered"
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   velocity_smoother:
@@ -49,6 +49,11 @@ nodes:
     paths:
       smooth:
         trigger: { input: [trajectory] }
+        # [AWF-PLN-011] onCurrentTrajectory reads every cache before smoothing:
+        #   autoware_core@1.10.0:planning/autoware_velocity_smoother/src/node.cpp:L466-L469 "current_odometry_ptr_ = sub_current_odometry_->take_data();"
+        #   "current_acceleration_ptr_ = sub_current_acceleration_->take_data();" "external_velocity_limit_ptr_ = sub_external_velocity_limit_->take_data();"
+        #   "const auto operation_mode_ptr = sub_operation_mode_->take_data();"
+        reads: [current_odometry, acceleration, external_velocity_limit, operation_mode_state]
         output: [trajectory_out, current_velocity_limit]
         # [GAP-PLN-013] 15 ms of the 190 ms planning compute (the JerkFiltered QP)
         max_latency: { duration: 15ms, source: requirement }

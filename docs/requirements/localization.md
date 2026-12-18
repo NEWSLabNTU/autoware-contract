@@ -154,7 +154,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 
 ### AWF-LOC-021 — twist2accel: QoS 1, output from odometry only (use_odom)
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_twist2accel/launch/twist2accel.contract.yaml — sub.*.qos, sub.twist.sampled
+- **Applies to:** autoware_twist2accel/launch/twist2accel.contract.yaml — sub.*.qos, paths.from_twist (output: [])
 - **Citation:** autoware_core@1.10.0:localization/autoware_twist2accel/src/twist2accel.cpp:L31 "\"input/odom\", 1, std::bind(&Twist2Accel::callback_odometry, this, _1));"; autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/twist2accel.param.yaml:L16 "use_odom: true"
 - **Statement:** With `use_odom: true` the twist callback returns at once.
 - **Status:** adopted
@@ -175,14 +175,14 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 
 ### AWF-LOC-024 — pose initializer rejects a GNSS pose older than 3.0 s
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_pose_initializer/launch/pose_initializer.contract.yaml — sub.gnss_pose_cov.{qos,sampled,max_outage}
+- **Applies to:** autoware_pose_initializer/launch/pose_initializer.contract.yaml — sub.gnss_pose_cov.{qos,sampled,max_outage}, paths.{on_initialize,align}.reads
 - **Citation:** autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/pose_initializer.param.yaml:L20 "gnss_pose_timeout: 3.0 # [sec]"; autoware_core@1.10.0:localization/autoware_pose_initializer/src/gnss_module.cpp:L53 "if (is_pose_stale(rclcpp::Time(pose_->header.stamp), clock_->now(), timeout_)) {"
 - **Statement:** The cached GNSS pose is used for initialization only if it is at most 3.0 s old.
 - **Status:** adopted
 
 ### AWF-LOC-025 — pose initializer stop-check input and reset output, depth 1
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_pose_initializer/launch/pose_initializer.contract.yaml — sub.stop_check_twist, pub.pose_reset
+- **Applies to:** autoware_pose_initializer/launch/pose_initializer.contract.yaml — sub.stop_check_twist, paths.on_initialize.reads, pub.pose_reset
 - **Citation:** autoware_core@1.10.0:localization/autoware_pose_initializer/src/stop_check_module.cpp:L23 "\"stop_check_twist\", 1, std::bind(&StopCheckModule::on_twist, this, std::placeholders::_1));"; autoware_core@1.10.0:localization/autoware_pose_initializer/src/pose_initializer_core.cpp:L36 "pub_reset_(create_publisher<PoseWithCovarianceStamped>(\"pose_reset\", 1))"
 - **Statement:** The twist fills a stop-check buffer read by an initialize request.
 - **Status:** adopted
@@ -245,21 +245,21 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 
 ### AWF-SEN-002 — imu_corrector bias/scale inputs (cached) and output QoS
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_imu_corrector/launch/imu_corrector.contract.yaml — sub.gyro_bias_input, sub.gyro_scale_input, pub.output
+- **Applies to:** autoware_imu_corrector/launch/imu_corrector.contract.yaml — sub.gyro_bias_input, sub.gyro_scale_input, paths.correct.reads, pub.output
 - **Citation:** autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/imu_corrector_core.cpp:L84 "\"gyro_bias_input\", rclcpp::SensorDataQoS(),"; same file:L89 "imu_pub_ = create_publisher<sensor_msgs::msg::Imu>(\"output\", rclcpp::QoS{10});"
 - **Statement:** Bias and scale are best-effort and cached for the next IMU sample; the output is keep-last 10.
 - **Status:** adopted
 
 ### AWF-SEN-003 — gyro_bias_estimator QoS and buffering
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_imu_corrector/launch/gyro_bias_estimator.contract.yaml — sub.*, pub.*
+- **Applies to:** autoware_imu_corrector/launch/gyro_bias_estimator.contract.yaml — sub.*, pub.*, paths.estimate_bias
 - **Citation:** autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/gyro_bias_estimator.cpp:L73 "\"~/input/imu_raw\", rclcpp::SensorDataQoS(),"; same file:L309 "pose_buf_.push_back(pose);"; autoware_universe@0.53.2:sensing/autoware_imu_corrector/config/gyro_bias_estimator.param.yaml:L4 "timer_callback_interval_sec: 0.1 # [sec]"
-- **Statement:** All inputs and the bias/scale outputs are SensorDataQoS; odometry is buffered for a 0.1 s validation timer that publishes only diagnostics.
+- **Statement:** All inputs and the bias/scale outputs are SensorDataQoS; odometry is buffered for a 0.1 s timer that drains it and re-estimates the bias (same file:L669-L671); the timer publishes nothing, the IMU callback publishes the bias with the next sample (L298).
 - **Status:** adopted
 
 ### AWF-SEN-004 — gnss_poser QoS 1; projector info latched
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_gnss_poser/launch/gnss_poser.contract.yaml — sub.*, pub.*
+- **Applies to:** autoware_gnss_poser/launch/gnss_poser.contract.yaml — sub.*, pub.*, paths.on_fix.reads
 - **Citation:** autoware_core@1.10.0:sensing/autoware_gnss_poser/src/gnss_poser_node.cpp:L76 "\"fix\", rclcpp::QoS{1},"; same file:L64 "\"/map/map_projector_info\", rclcpp::QoS{1}.transient_local(),"
 - **Statement:** Depth 1 everywhere; one pose per fix.
 - **Status:** adopted

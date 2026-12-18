@@ -14,7 +14,7 @@
 #   topic_state_monitor_scenario_planning_trajectory (1.0 s timeout); GAP-PLN-007 asks for
 #   3 planning periods at the consumer (a max_outage once rlm v0.3.48 has it, #37).
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 use: { vehicle.braking: "^1" }
 
 nodes:
@@ -32,6 +32,10 @@ nodes:
         #   the latency check reports "trajectory_validation_latency" and requests no
         #   handling, so a late trajectory is still published (Findings 2);
         #   [REC-PLN-002] lower it to the 0.2 s chain budget and give it a handling type
+        # [GAP-PLN-004] this is also how long a polled input waits for its reader: the collision
+        #   checkers see a new obstacle cloud only at the next trajectory, so
+        #   obstacle_pointcloud_to_trajectory is charged 1000 ms + 10 ms and fails its 290 ms
+        #   (at 0.2 s it would be 210 ms)
         max_outage: { duration: 1s, param: latency_checker.threshold, source: requirement }
         # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
         max_latency: 10ms
@@ -103,6 +107,14 @@ nodes:
     paths:
       validate:
         trigger: { input: [trajectory] }
+        # [AWF-PLN-014] onTrajectory takes every polled input before the checks:
+        #   autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L134 "setData(traj_msg);",
+        #   L108-L111 "data->current_kinematics = sub_kinematics_->take_data();" ... "data->traffic_signals = sub_traffic_signals_->take_data();",
+        #   L114-L115 "data->set_route(sub_route_->take_data());" "data->set_map(sub_lanelet_map_bin_->take_data());",
+        #   L139 "const OperationModeState::ConstSharedPtr operation_mode_msg = sub_operational_state_->take_data();";
+        #   the odometry twists onOdometry buffers are read by the trajectory checks:
+        #   autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator_trajectory_checker/src/trajectory_checker.cpp:L617 "if (context_->vehicle_stop_checker_->isVehicleStopped()) {"
+        reads: [odometry, kinematics, acceleration, pointcloud, traffic_signals, route, lanelet_map_bin, operational_mode_state]
         # [GAP-PLN-009] every verdict, the eight unlinked checks and lateral jerk included,
         #   must reach /autoware/planning: the diagnostics are force-updated in this callback
         output: [trajectory_out, validation_status, diagnostics]
@@ -113,6 +125,9 @@ nodes:
       #   publish the invalid trajectory as it is (autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/planning_validator.param.yaml:L22 "default_handling_type: 0")
       soft_stop:
         trigger: { input: [trajectory] }
+        # [AWF-PLN-014] the same callback as validate: the collision checkers' verdict on the
+        #   cached pointcloud is what selects the soft stop
+        reads: [odometry, kinematics, acceleration, pointcloud, traffic_signals, route, lanelet_map_bin, operational_mode_state]
         output: [trajectory_out]
         # [GAP-PLN-013] the same callback as validate
         max_latency: { duration: 10ms, source: requirement }

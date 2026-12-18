@@ -6,7 +6,7 @@
 # /sensing/imu/imu_data for gyro_odometer.
 # Node key: the launch file does not name the node (ROS name: imu_corrector).
 # Register: docs/requirements/localization.md (SEN entries).
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 
 nodes:
   imu_corrector_node:
@@ -45,6 +45,9 @@ nodes:
     paths:
       correct:
         trigger: { input: [input] }
+        # [AWF-SEN-002] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/imu_corrector_core.cpp:L134 "imu_msg.angular_velocity.x -= gyro_bias_.vector.x;",
+        #   L140 "imu_msg.angular_velocity.x /= gyro_scale_.vector.x;" (each under its correct_for_* flag)
+        reads: [gyro_bias_input, gyro_scale_input]
         output: [output]
         # [GAP-SEN-003] hop budget of the IMU path into the EKF (GAP-LOC-007)
         max_latency: { duration: 1ms, source: allocated }

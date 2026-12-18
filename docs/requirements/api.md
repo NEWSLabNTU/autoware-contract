@@ -130,7 +130,7 @@ per-hop delivery bound is the platform's (GAP-PLT-004, 10 ms).
 
 ### AWF-API-016 — diagnostics and manual control QoS; manual commands created on select
 - **Class:** 1 (AWF)
-- **Applies to:** default_adapi.contract.yaml — nodes.diagnostics.{sub,pub}.*.qos, nodes.{local,remote}.{sub,pub}
+- **Applies to:** default_adapi.contract.yaml — nodes.diagnostics.{sub,pub}.*.qos, nodes.diagnostics.paths.on_reset.reads, nodes.{local,remote}.{sub,pub}
 - **Statement:** The diagnostics node uses transient_local for the graph struct and best_effort for the status, in and out. Each manual control node publishes the /external/<mode>/* commands with QoS(1) and its mode status transient_local; its command subscriptions (best_effort streams, transient_local gear, turn indicators, hazard lights) are created only when a select request enables the pedals mode, and its operator heartbeat diagnostic warns after 1.0 s and errors after 2.0 s.
 - **Citation:** autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/diagnostics.cpp:L29 "const auto qos_struct = rclcpp::QoS(1).transient_local();", L30 "const auto qos_status = rclcpp::QoS(1).best_effort();", L46-L48; autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/manual_control.cpp:L59-L70, L77-L81, L127-L133, L161-L224; autoware_universe@0.53.2:system/autoware_default_adapi_universe/config/default_adapi.param.yaml:L32 "diag_timeout_warn_duration: 1.0", L33 "diag_timeout_error_duration: 2.0"; autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/interfaces/ad-api/features/manual-control.md:L40
 - **Status:** adopted

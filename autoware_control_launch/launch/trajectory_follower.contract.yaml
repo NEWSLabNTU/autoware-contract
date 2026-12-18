@@ -2,7 +2,7 @@
 # (scope ns /control): the trajectory follower (MPC lateral + PID longitudinal, one
 # composable node in /control/control_container) and the lane departure checker.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.50"
 use: { vehicle.braking: "^1" }
 
 args:
@@ -34,8 +34,9 @@ nodes:
         max_outage: { duration: 90ms, source: requirement }
         # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
         max_latency: 10ms
-        # [GAP-CTL-004] stale odometry must stop the vehicle, not be tracked
-        fault_reaction: { on: [omission, late], reaction: odometry_fault_stop, within: 30ms }
+        # [GAP-CTL-004] stale odometry must stop the vehicle, not be tracked; the hop is one
+        #   control tick (30 ms + jitter, 0 until measured) + odometry_fault_stop's 7 ms
+        fault_reaction: { on: [omission, late], reaction: odometry_fault_stop, within: 37ms }
       # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L88-L89 "InterProcessPollingSubscriber<autoware_vehicle_msgs::msg::SteeringReport>"
       current_steering:
         sampled: true
@@ -85,6 +86,11 @@ nodes:
       control:
         # [AWF-CTL-001] autoware_launch@0.53.0:autoware_universe_launch/autoware_control_config/config/trajectory_follower/trajectory_follower_node.param.yaml:L20 "ctrl_period: 0.03"
         trigger: { timer: { period: $(param ctrl_period) s } }
+        # callbackTimerControl -> createInputData -> processData takes the five polling
+        #   caches (L190-L194); the steering offset is the callback's stored copy (L231)
+        # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/src/controller_node.cpp:L193 "is_ready &= getData(current_odometry_ptr_, sub_odometry_, "odometry");"
+        # [AWF-CTL-004] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/src/controller_node.cpp:L231 "input_data.steering_offset = steering_offset_;"
+        reads: [reference_trajectory, current_odometry, current_steering, current_accel, current_operation_mode, steering_offset_update]
         output: [control_cmd, predicted_trajectory, lateral_diagnostic, slope_angle, longitudinal_diagnostic, diagnostics]
         # [GAP-CTL-001] share of AWF's 10ms cycle-start-to-command bound (AWF-CTL-029)
         #   left to the controller after the gate (GAP-CTL-002) and two local hops
@@ -92,10 +98,15 @@ nodes:
         # [GAP-CTL-003] PID clamps dt to 2 x ctrl_period: two skipped cycles in a row
         #   are silently mis-integrated
         miss: { max_consecutive: 1 }
+      # [GAP-CTL-004] the age check belongs in processData, where the control timer takes
+      #   the odometry: a polled reaction of the 30 ms cycle (rlm K34), not one the
+      #   message triggers
+      # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/src/controller_node.cpp:L193 "is_ready &= getData(current_odometry_ptr_, sub_odometry_, "odometry");"
       odometry_fault_stop:
-        trigger: { input: [current_odometry] }
+        trigger: { timer: { period: $(param ctrl_period) s } }
+        reads: [current_odometry]
         output: [control_cmd]
-        # [GAP-CTL-005] the stop is computed in the next control cycle, same budget as control
+        # [GAP-CTL-005] the stop is computed in the control cycle that sees it, same budget as control
         max_latency: { duration: 7ms, source: requirement }
         # [GAP-CTL-005] derived by vehicle.braking from the hazard's entry_speed (the ODD
         #   speed, docs/odd.md) and the PID emergency profile this node runs

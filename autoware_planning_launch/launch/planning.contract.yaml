@@ -39,7 +39,9 @@ event_chains:
     trigger: { input: [/perception/object_recognition/objects] }
     output: [/planning/trajectory]
     max_latency: { duration: 290ms, source: requirement }
-  # [GAP-PLN-004]
+  # [GAP-PLN-004] fails: the validator also reads the cloud, and it runs only when a
+  #   trajectory arrives, which Autoware lets be 1.0 s late (latency_checker.threshold):
+  #   the checker charges 1000 ms + 10 ms (planning_validator.contract.yaml)
   obstacle_pointcloud_to_trajectory:
     trigger: { input: [/perception/obstacle_segmentation/pointcloud] }
     output: [/planning/trajectory]

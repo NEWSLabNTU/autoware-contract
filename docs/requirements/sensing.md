@@ -87,7 +87,7 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-013 — distortion correction needs twist and IMU within 100 ms of each point
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml — nodes.distortion_corrector_node.sub.{twist,imu}.{qos,sampled}, topics./sensing/vehicle_velocity_converter/twist_with_covariance; input to GAP-SEN-011
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_preprocessor_cpu.contract.yaml — nodes.distortion_corrector_node.sub.{twist,imu}.{qos,sampled}, paths.correct.reads, topics./sensing/vehicle_velocity_converter/twist_with_covariance; input to GAP-SEN-011
 - **Statement:** Twist (`/sensing/vehicle_velocity_converter/twist_with_covariance`) and IMU (`/sensing/imu/imu_data`) are polled once per cloud with the All policy from depth-100 queues and kept for 1 s. A point whose nearest twist or IMU sample is more than 0.1 s away counts as a mismatch and is corrected with the nearest sample anyway; a mismatch fraction above `timestamp_mismatch_fraction_threshold` = 0.01 sets the diagnostic to ERROR. With an empty twist queue the cloud is published uncorrected after a WARN log throttled to 10 s, and the diagnostic stays OK (Findings 3).
 - **Citation:**
   - autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/distortion_corrector/distortion_corrector_node.cpp:L63 "const uint16_t TWIST_QUEUE_SIZE = 100;", L67 "geometry_msgs::msg::TwistWithCovarianceStamped, autoware_utils::polling_policy::All>::", L100 "twist_sub_->take_data();"
@@ -98,7 +98,7 @@ and `camera_info` are boundary inputs.
 
 ### AWF-SEN-014 — concatenation: inputs, QoS, matching window, 0.2 s collector timeout, output stamp
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml — header; nodes.concatenate_data.{sub.*.qos, sub.twist.sampled, pub.*.qos, paths.concatenate.sync}
+- **Applies to:** autoware_sensing_launch/launch/pointcloud_concatenation_cpu.contract.yaml — header; nodes.concatenate_data.{sub.*.qos, sub.twist.sampled, pub.*.qos, paths.concatenate.{sync,reads}}
 - **Statement:** concatenate_data subscribes the `pointcloud_before_sync` of right, top and left (not rear, Findings 1) and the twist (QoS{100}); the clouds in and the concatenated cloud out are SensorDataQoS keep-last `maximum_queue_size` = 5. With the advanced matching strategy a cloud joins the collector whose reference time (its stamp minus its LiDAR's offset, 0.0 / 0.015 / 0.016 s) lies within the noise window (0.01 s). The first cloud of a collector starts a timer of `timeout_sec` = 0.2 s; the collector concatenates when all inputs are in or when the timer fires. The output is motion-compensated into `base_link` with the twist, refusing twist gaps over 0.1 s, and carries the stamp of the oldest input cloud.
 - **Citation:**
   - autoware_launch@0.53.0:sensor_kit/sample_sensor_kit_launch/sample_sensor_kit_launch/config/concatenate_and_time_sync_node.param.yaml:L5 "maximum_queue_size: 5", L6 "timeout_sec: 0.2", L14 "\"/sensing/lidar/right/pointcloud_before_sync\",", L15 "\"/sensing/lidar/top/pointcloud_before_sync\",", L16 "\"/sensing/lidar/left/pointcloud_before_sync\",", L18 "output_frame: base_link", L20 "type: advanced", L21 "lidar_timestamp_offsets: [0.0, 0.015, 0.016]", L22 "lidar_timestamp_noise_window: [0.01, 0.01, 0.01]"
