@@ -31,12 +31,13 @@ nodes:
         # [AWF-PLN-017] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/planning_validator/latency_checker.param.yaml:L18 "threshold: 1.0"
         #   the latency check reports "trajectory_validation_latency" and requests no
         #   handling, so a late trajectory is still published (Findings 2);
-        #   [REC-PLN-002] lower it to the 0.2 s chain budget and give it a handling type
+        #   [REC-PLN-002] lower it to what the chain bound leaves and give it a handling type
         # [GAP-PLN-004] this is also how long a polled input waits for its reader: the collision
-        #   checkers see a new obstacle cloud only at the next trajectory, so
-        #   obstacle_pointcloud_to_trajectory is charged 1000 ms + 10 ms and fails its 290 ms
-        #   (at 0.2 s it would be 210 ms)
-        max_outage: { duration: 1s, param: latency_checker.threshold, source: requirement }
+        #   checkers see a new obstacle cloud only at the next trajectory. The value is read
+        #   from the deployment's parameters, so obstacle_pointcloud_to_trajectory is judged
+        #   with the deployment's own gate: the stock 1.0 s gives 1000 ms + 10 ms against 290 ms
+        #   (a deviation in planning.contract.yaml)
+        max_outage: $(param latency_checker.threshold) s
         # [GAP-PLT-004] one hop, publish to take, on one host; the outage is the rest of the former age bound
         max_latency: 10ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L40 ""/localization/kinematic_state", rclcpp::QoS{1},"

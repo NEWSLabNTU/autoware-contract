@@ -18,6 +18,20 @@
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
 rlm: ">=0.3.48"
 
+deviations:
+  # The validator's collision checkers read the obstacle cloud only when the next trajectory
+  # arrives, and the only bound on that arrival is its latency_checker.threshold, read from
+  # the deployment's parameters (planning_validator.contract.yaml). Autoware's stock 1.0 s
+  # gives 1000 ms + 10 ms against the 290 ms bound. The bound is not raised; a deployment
+  # that sets the threshold to what the bound leaves (REC-PLN-002) passes and this entry
+  # turns stale.
+  - rule: chain-sampling-feasibility
+    at: event_chains.obstacle_pointcloud_to_trajectory
+    reason: "GAP-PLN-004, missed by the stock configuration: AWF-PLN-017 latency_checker.threshold 1.0 s (autoware_launch@0.53.0 latency_checker.param.yaml:L18) makes the validator's cloud read wait up to 1000 ms; REC-PLN-002 states the value that fits (#128)"
+  - rule: chain-latency
+    at: event_chains.obstacle_pointcloud_to_trajectory
+    reason: "GAP-PLN-004, missed by the stock configuration: 1010 ms (1000 ms validator wait from AWF-PLN-017's 1.0 s threshold + 10 ms) against 290 ms; see chain-sampling-feasibility above (#128)"
+
 event_chains:
   # [GAP-PLN-003] two planning periods from the tick to /planning/trajectory: one for the
   #   compute of the seven stages, one of slack for the shared containers and the hops.
@@ -39,9 +53,9 @@ event_chains:
     trigger: { input: [/perception/object_recognition/objects] }
     output: [/planning/trajectory]
     max_latency: { duration: 290ms, source: requirement }
-  # [GAP-PLN-004] fails: the validator also reads the cloud, and it runs only when a
-  #   trajectory arrives, which Autoware lets be 1.0 s late (latency_checker.threshold):
-  #   the checker charges 1000 ms + 10 ms (planning_validator.contract.yaml)
+  # [GAP-PLN-004] the validator also reads the cloud, and it runs only when a trajectory
+  #   arrives, which the deployment's latency_checker.threshold lets be late (stock 1.0 s:
+  #   1000 ms + 10 ms, recorded as a deviation above; planning_validator.contract.yaml)
   obstacle_pointcloud_to_trajectory:
     trigger: { input: [/perception/obstacle_segmentation/pointcloud] }
     output: [/planning/trajectory]
