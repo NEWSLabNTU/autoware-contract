@@ -27,16 +27,16 @@ deviations:
   # sync-feasibility compares the wait with the input period; the 0.5 s stamp window
   # (max_image_cloud_delay) that makes any recent cloud match has no key of its own
   - rule: sync-feasibility
-    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_car
+    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_car.sync
     reason: "AWF-PER-015: the 50 ms is the wall-clock wait (max_wait_t); a cloud matches when its stamp is within max_image_cloud_delay (0.5 s) of the image, five LiDAR periods, so the window spans the 10 Hz cloud"
   - rule: sync-feasibility
-    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian
+    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian.sync
     reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see predict_car)"
   - rule: sync-feasibility
-    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_car
+    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_car.sync
     reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see camera6)"
   - rule: sync-feasibility
-    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian
+    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian.sync
     reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see camera6)"
 
 args:
