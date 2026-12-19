@@ -53,10 +53,10 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-CTL-010] the converter's 1.0s timeout is a diagnostic only; a lost operator
         #   link leaves the vehicle on the last external command
-        max_outage: { duration: 990ms, source: requirement }
+        max_outage: 1000ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-CTL-010] the gate itself must stop on a stale external command
         fault_reaction: { on: [omission, late], reaction: cmd_watchdog_stop, within: 100ms }
       # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L126 ""input/emergency/control_cmd", 1, std::bind(&VehicleCmdGate::onEmergencyCtrlCmd, this, _1));"
@@ -75,7 +75,7 @@ nodes:
         max_outage: { duration: 500ms, param: system_emergency_heartbeat_timeout, source: requirement }
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [AWF-CTL-019] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L463-L466 "if (is_emergency_state_heartbeat_timeout_) {"
         #   the check runs in onTimer: a polled reaction of the timer path heartbeat_stop (rlm K34)
         fault_reaction:
@@ -104,10 +104,10 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-CTL-006] the limit filter and the stop command use the measured steer;
         #   3 x 33 ms at the 30 Hz floor (GAP-VEH-002) + one 30 ms command period = 130 ms age
-        max_outage: { duration: 120ms, source: requirement }
+        max_outage: 130ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-CTL-013] simulator status at 40 Hz is the fastest documented source; burst 2
         arrival_curve: { rate: 50Hz, burst: 2 }
       # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L111 ""input/operation_mode", rclcpp::QoS(1).transient_local(),"
@@ -284,10 +284,10 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-CTL-018] the gear is decided from the last cached command forever; a
         #   drive/reverse decision from a stale command is a direction hazard
-        max_outage: { duration: 290ms, source: requirement }
+        max_outage: 300ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-CTL-018] the controller stamps its command on its tick and publishes within its 7 ms
         #   control path (GAP-CTL-001): the publish age beside the 300 ms after publication
         max_publish_age: { duration: 7ms, source: requirement }
@@ -318,22 +318,22 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L258 "if (input_timeout_ < (now() - kinematics_ptr->header.stamp).seconds()) {"
-        max_outage: $(param input_timeout) s - 31ms
+        max_outage: $(param input_timeout) s - 11ms - 2 * $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [AWF-CTL-024] input_timeout is a header.stamp age: the kinematic state's publish age (GAP-LOC-001
-        #   10 ms tick + one same_host hop + GAP-LOC-011 1 ms: 21 ms) and the hop come out of it
-        max_publish_age: { duration: 21ms, source: requirement }
+        #   10 ms tick + GAP-LOC-011 1 ms + one same_host hop) and the hop come out of it
+        max_publish_age: 11ms + $(var hop_same_host) ms
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L59 "autoware_utils::InterProcessPollingSubscriber<Trajectory> sub_trajectory_{this, "trajectory"};"
       trajectory:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L267 "if (input_timeout_ < (now() - trajectory_ptr->header.stamp).seconds()) {"
-        max_outage: $(param input_timeout) s - 210ms
+        max_outage: $(param input_timeout) s - 200ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [AWF-CTL-024] input_timeout is a header.stamp age: the trajectory's publish age (the 200 ms
         #   planning chain from the planner's tick stamp, GAP-PLN-003) and the hop come out of it
         max_publish_age: { duration: 200ms, source: requirement }
@@ -342,10 +342,10 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L276 "if (input_timeout_ < (now() - trajectory_follower_control_cmd_ptr->stamp).seconds()) {"
-        max_outage: $(param input_timeout) s - 17ms
+        max_outage: $(param input_timeout) s - 7ms - $(var hop_same_process) ms
         link: same_process
         # [GAP-PLT-004] one same_process hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_process) ms
         # [AWF-CTL-024] input_timeout is a stamp age: the command's publish age (the controller's 7 ms
         #   control path, GAP-CTL-001) and the hop come out of it
         max_publish_age: { duration: 7ms, source: requirement }
@@ -357,7 +357,7 @@ nodes:
         max_outage: { duration: 3s, param: input_timeout, source: requirement }
         link: same_process
         # [GAP-PLT-004] one same_process hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_process) ms
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L63-L64 "autoware_utils::InterProcessPollingSubscriber<OperationModeState> sub_gate_operation_mode_{"
       gate_operation_mode: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L65-L66 "autoware_utils::InterProcessPollingSubscriber<ControlModeReport> sub_control_mode_report_{"
@@ -559,7 +559,7 @@ deviations:
   # at the class bound
   - rule: publish-age-exceeds
     at: sub_endpoints./control/autoware_operation_mode_transition_manager/trajectory.max_publish_age
-    reason: "AWF-CTL-024: the trajectory's publish age is 260 ms against GAP-PLN-003's 200 ms at the sample deployment: GAP-PLN-013's stage budgets leave 10 ms for the chain's hops, which the walk charges at the sample's unsourced 10 ms per hop (GAP-PLT-004)"
+    reason: "AWF-CTL-024: the trajectory's publish age is 260 ms against GAP-PLN-003's 200 ms at the sample deployment: GAP-PLN-013's stage budgets leave 10 ms for the chain's hops, which the walk charges at the sample's unsourced 10 ms per hop (GAP-PLT-004); a true finding: the chain bound holds no hop term while the walk charges each hop at its class bound (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: dangling-entity
     at: topics./control/vehicle_cmd_gate/is_stopped
     reason: "AWF-CTL-046: the only subscriber of is_stopped is predicted_path_checker (predicted_path_checker_node.cpp:L41), launched only with launch_predicted_path_checker, false by default (control_checker.launch.xml:L7, default_preset.yaml:L35-L36) and not contracted. Nothing reads it in the default deployment."

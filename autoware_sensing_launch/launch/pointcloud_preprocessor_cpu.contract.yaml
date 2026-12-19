@@ -42,10 +42,10 @@ nodes:
         buffer: queue
         # [GAP-SEN-011] Autoware's own 0.1 s association window (AWF-SEN-013): an older
         #   twist corrects the scan with the wrong motion
-        max_outage: { duration: 90ms, source: requirement }
+        max_outage: 100ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-SEN-011] a missing or stale twist must be a diagnostic ERROR, not a silent
         #   pass-through of the uncorrected cloud; reported with the next cloud
         fault_reaction: { on: [omission, late], reaction: motion_input_fault, within: 100ms }
@@ -56,10 +56,10 @@ nodes:
         sampled: true
         buffer: queue
         # [GAP-SEN-011] same window as the twist (used while use_imu is true, the default)
-        max_outage: { duration: 90ms, source: requirement }
+        max_outage: 100ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-SEN-011]
         fault_reaction: { on: [omission, late], reaction: motion_input_fault, within: 100ms }
     pub:

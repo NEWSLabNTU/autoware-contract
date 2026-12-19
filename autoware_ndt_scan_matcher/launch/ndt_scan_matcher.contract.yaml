@@ -31,7 +31,7 @@ nodes:
         max_outage: $(param sensor_points.timeout_sec) s
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
       ekf_pose_with_covariance:
         # [AWF-LOC-013] autoware_core@1.10.0:localization/autoware_ndt_scan_matcher/src/ndt_scan_matcher_core.cpp:L100 "\"ekf_pose_with_covariance\", 10,"
         qos: { depth: 10 }

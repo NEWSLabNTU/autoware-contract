@@ -69,9 +69,36 @@ subscriber that states `max_outage` names the link of its class, and its
   platform file, from `play_launch measure` (#24). The sample has none, so
   `play_launch check` reports each link `link-unsourced`.
 
+Every value that holds a hop is written over the same argument, so no
+contract carries the sample's 10 ms: a subscriber's `max_latency` is
+`$(var hop_<class>) ms`, an outage written as an age bound X is
+`X - $(var hop_<class>) ms`, and a publish age that crosses hops adds them
+(the kinematic state's `11ms + $(var hop_same_host) ms`).
+
 A deployment that moves nodes to another host, or runs composables isolated
 (REC-PLT-002), changes the class of the hops it moves and renames the
 subscribers' `link:` to match.
+
+## Sensor-kit facts read by nodes without the driver
+
+Some sensor-kit facts are needed by nodes that also run in trees without the
+sensor's driver, or for sensors no driver in the tree publishes. They are
+launch arguments with no default, passed with the hop bounds
+(`AUTOWARE_DEPLOYMENT_ARGS` for `just check`):
+
+| argument | unit | what it states | read by | sample |
+|---|---|---|---|---|
+| `lidar_scan_period` | ms | the period of the kit's LiDAR scans, 60 s / rotation_speed (docs/odd.md) | the planners', AEB's and the tracker's publish ages and silences of the cloud-derived inputs (GAP-PER-003, GAP-PER-005, GAP-PLN-014, GAP-CTL-015) | `100` (600 rpm) |
+| `camera_source_latency` | ms | a traffic light camera's exposure-to-publication time, the `external.source_latency` of its image and camera_info topics (rlm v0.3.56) | the decompressor's publish age (GAP-SEN-012) | `50` |
+
+The sample kit runs no camera; its `camera_source_latency:=50` is GAP-SEN-012's
+allotment, passed with no source, so the sample's decompressor meets its 50 ms
+exactly. A deployment passes its cameras' measured or datasheet latency. The
+IMU and the vehicle reports have no such argument: no register entry or AWF
+document gives their source latency (GAP-SEN-002, GAP-VEH-003), so no
+publish age is required of them.
+
+The sample passes `lidar_scan_period:=100 camera_source_latency:=50`.
 
 ## A deployment overlay
 

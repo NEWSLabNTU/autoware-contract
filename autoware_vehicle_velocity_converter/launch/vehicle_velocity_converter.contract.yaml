@@ -35,10 +35,10 @@ nodes:
         arrival_curve: { rate: 100Hz, burst: 2 }
         # [GAP-VEH-003] report age at receipt; keeps the twist/IMU stamp spread at
         #   gyro_odometer well inside its 0.2 s pairing window
-        max_outage: { duration: 90ms, source: requirement }
+        max_outage: 100ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
     pub:
       twist_with_covariance:
         # [AWF-VEH-013] autoware_core@1.10.0:sensing/autoware_vehicle_velocity_converter/src/vehicle_velocity_converter_node.cpp:L34 "\"twist_with_covariance\", rclcpp::QoS{10});"

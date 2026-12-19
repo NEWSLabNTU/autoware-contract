@@ -32,31 +32,31 @@ deviations:
   # walk charges each at the class bound, 10 ms in the sample, unsourced (GAP-PLT-004)
   - rule: publish-age-exceeds
     at: sub_endpoints./perception/object_recognition/tracking/multi_object_tracker/detection01.max_publish_age
-    reason: "GAP-PER-005: 310 ms against 250 ms at the sample deployment: the cloud's five uncounted hops (GAP-SEN-006, 50 ms) and the same_process hop into centerpoint (10 ms)"
+    reason: "GAP-PER-005: 310 ms against 250 ms at the sample deployment: the cloud's five uncounted hops (GAP-SEN-006, 50 ms) and the same_process hop into centerpoint (10 ms); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./perception/object_recognition/tracking/multi_object_tracker/detection03.max_publish_age
-    reason: "GAP-PER-005: 367 ms against 250 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and the clustering branch's seven hops, which GAP-PER-002 gives 3 ms in all (70 ms), less the 3 ms"
+    reason: "GAP-PER-005: 367 ms against 250 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and the clustering branch's seven hops, which GAP-PER-002 gives 3 ms in all (70 ms), less the 3 ms; a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./control/autonomous_emergency_braking/pointcloud.max_publish_age
-    reason: "GAP-CTL-015: 255 ms against GAP-PER-003's 185 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and the two same_process hops into the crop box and the ground filter (20 ms)"
+    reason: "GAP-CTL-015: 255 ms against GAP-PER-003's 185 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and the two same_process hops into the crop box and the ground filter (20 ms); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./planning/planning_validator/pointcloud.max_publish_age
-    reason: "GAP-PLN-014: 255 ms against GAP-PER-003's 185 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and the two same_process hops of obstacle segmentation (20 ms)"
+    reason: "GAP-PLN-014: 255 ms against GAP-PER-003's 185 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and the two same_process hops of obstacle segmentation (20 ms); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/no_ground_pointcloud.max_publish_age
-    reason: "GAP-PLN-014: 255 ms against GAP-PER-003's 185 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and the two same_process hops of obstacle segmentation (20 ms)"
+    reason: "GAP-PLN-014: 255 ms against GAP-PER-003's 185 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and the two same_process hops of obstacle segmentation (20 ms); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/no_ground_pointcloud.max_publish_age
-    reason: "GAP-PLN-014: 255 ms against GAP-PER-003's 185 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and the two same_process hops of obstacle segmentation (20 ms)"
+    reason: "GAP-PLN-014: 255 ms against GAP-PER-003's 185 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and the two same_process hops of obstacle segmentation (20 ms); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/occupancy_grid_map.max_publish_age
-    reason: "GAP-PLN-014: 315 ms against GAP-PER-003's 235 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and three same_process hops to the grid (30 ms)"
+    reason: "GAP-PLN-014: 315 ms against GAP-PER-003's 235 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and three same_process hops to the grid (30 ms); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/occupancy_grid.max_publish_age
-    reason: "GAP-PLN-014: 315 ms against GAP-PER-003's 235 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and three same_process hops to the grid (30 ms)"
+    reason: "GAP-PLN-014: 315 ms against GAP-PER-003's 235 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and three same_process hops to the grid (30 ms); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/occupancy_grid.max_publish_age
-    reason: "GAP-PLN-014: 315 ms against GAP-PER-003's 235 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and three same_process hops to the grid (30 ms)"
+    reason: "GAP-PLN-014: 315 ms against GAP-PER-003's 235 ms at the sample deployment: the cloud's five uncounted hops (50 ms) and three same_process hops to the grid (30 ms); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
 
 event_chains:
   # [GAP-PER-002] detection within one LiDAR period, on each branch: a slower branch

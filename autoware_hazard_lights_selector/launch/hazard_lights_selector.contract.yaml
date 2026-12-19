@@ -24,10 +24,10 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [REC-PLN-003] a dead behavior path planner that last requested ENABLE keeps the
         #   hazards on forever; 10 selector periods
-        max_outage: { duration: 990ms, source: requirement }
+        max_outage: 1000ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
       # [AWF-PLN-013] autoware_universe@0.53.2:planning/autoware_hazard_lights_selector/src/node.cpp:L44 ""input/system/hazard_lights_command", 1,"
       system_hazard_lights_command:
         sampled: true

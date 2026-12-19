@@ -46,7 +46,7 @@ nodes:
         max_outage: $(param gnss_pose_timeout) s
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
       stop_check_twist:
         # [AWF-LOC-025] autoware_core@1.10.0:localization/autoware_pose_initializer/src/stop_check_module.cpp:L23 "\"stop_check_twist\", 1, std::bind(&StopCheckModule::on_twist, this, std::placeholders::_1));"
         qos: { depth: 1 }

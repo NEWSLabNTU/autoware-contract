@@ -25,25 +25,25 @@ deviations:
   # GAP-SEN-009) leave no time for the hops, which the publish-age walk charges at the class bound
   - rule: publish-age-exceeds
     at: sub_endpoints./sensing/lidar/concatenate_data/right.max_publish_age
-    reason: "GAP-SEN-006: 170 ms against 130 ms at the sample deployment: the four same_process hops of the per-LiDAR chain (driver, two crop boxes, distortion corrector, ring outlier filter) are outside GAP-SEN-008's 30 ms and cost 40 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004)"
+    reason: "GAP-SEN-006: 170 ms against 130 ms at the sample deployment: the four same_process hops of the per-LiDAR chain (driver, two crop boxes, distortion corrector, ring outlier filter) are outside GAP-SEN-008's 30 ms and cost 40 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./sensing/lidar/concatenate_data/top.max_publish_age
-    reason: "GAP-SEN-006: 170 ms against 130 ms at the sample deployment: the four same_process hops of the per-LiDAR chain (driver, two crop boxes, distortion corrector, ring outlier filter) are outside GAP-SEN-008's 30 ms and cost 40 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004)"
+    reason: "GAP-SEN-006: 170 ms against 130 ms at the sample deployment: the four same_process hops of the per-LiDAR chain (driver, two crop boxes, distortion corrector, ring outlier filter) are outside GAP-SEN-008's 30 ms and cost 40 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./sensing/lidar/concatenate_data/left.max_publish_age
-    reason: "GAP-SEN-006: 170 ms against 130 ms at the sample deployment: the four same_process hops of the per-LiDAR chain (driver, two crop boxes, distortion corrector, ring outlier filter) are outside GAP-SEN-008's 30 ms and cost 40 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004)"
+    reason: "GAP-SEN-006: 170 ms against 130 ms at the sample deployment: the four same_process hops of the per-LiDAR chain (driver, two crop boxes, distortion corrector, ring outlier filter) are outside GAP-SEN-008's 30 ms and cost 40 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./perception/obstacle_segmentation/crop_box_filter/input.max_publish_age
-    reason: "GAP-SEN-006: 200 ms against 150 ms at the sample deployment: the four same_process hops of each per-LiDAR chain and the same_host hop into the concatenation are outside the 50 ms share and cost 50 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004)"
+    reason: "GAP-SEN-006: 200 ms against 150 ms at the sample deployment: the four same_process hops of each per-LiDAR chain and the same_host hop into the concatenation are outside the 50 ms share and cost 50 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./perception/object_recognition/detection/centerpoint/lidar_centerpoint/pointcloud.max_publish_age
-    reason: "GAP-SEN-006: 200 ms against 150 ms at the sample deployment: the four same_process hops of each per-LiDAR chain and the same_host hop into the concatenation are outside the 50 ms share and cost 50 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004)"
+    reason: "GAP-SEN-006: 200 ms against 150 ms at the sample deployment: the four same_process hops of each per-LiDAR chain and the same_host hop into the concatenation are outside the 50 ms share and cost 50 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./perception/occupancy_grid_map/occupancy_grid_map_node/raw_pointcloud.max_publish_age
-    reason: "GAP-SEN-006: 200 ms against 150 ms at the sample deployment: the four same_process hops of each per-LiDAR chain and the same_host hop into the concatenation are outside the 50 ms share and cost 50 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004)"
+    reason: "GAP-SEN-006: 200 ms against 150 ms at the sample deployment: the four same_process hops of each per-LiDAR chain and the same_host hop into the concatenation are outside the 50 ms share and cost 50 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: publish-age-exceeds
     at: sub_endpoints./localization/util/crop_box_filter_measurement_range/input.max_publish_age
-    reason: "GAP-SEN-006: 200 ms against 150 ms at the sample deployment: the four same_process hops of each per-LiDAR chain and the same_host hop into the concatenation are outside the 50 ms share and cost 50 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004)"
+    reason: "GAP-SEN-006: 200 ms against 150 ms at the sample deployment: the four same_process hops of each per-LiDAR chain and the same_host hop into the concatenation are outside the 50 ms share and cost 50 ms at the sample deployment's unsourced 10 ms per hop (GAP-PLT-004); a true finding: the register's shares leave the hops out while the walk charges each at its class bound, hop_<class> (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: sync-budget
     at: nodes./sensing/lidar/concatenate_data.paths.concatenate
     reason: "GAP-SEN-009: the 20 ms bound runs from the input that completes the collector; the wait for the other LiDARs (16 ms offset, 36 ms stamp spread) is part of GAP-SEN-006, and the timeout applies only to an incomplete set. Kept visible because the sample kit's 0.2 s timeout_sec makes every degraded cloud 200 ms late (REC-SEN-002)."
@@ -71,14 +71,14 @@ nodes:
         # [GAP-SEN-006] a silence of one rotation plus 20 ms of the per-LiDAR chain's jitter (its
         #   30 ms budget less this hop): no scan may be lost. The rotation and the chain, the former
         #   age split, are the publish age now (below)
-        max_outage: { duration: 120ms, source: requirement }
+        max_outage: 60 s / $(param /sensing/lidar/right/velodyne_ros_wrapper_node rotation_speed) + 30ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
         #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
         #   but links it nowhere (AWF-SEN-016), and not at all when every input stops
-        fault_reaction: { on: [omission, late], reaction: concatenate, within: 300ms }
+        fault_reaction: { on: [omission, late], reaction: concatenate, within: 3 * 60 s / $(param /sensing/lidar/right/velodyne_ros_wrapper_node rotation_speed) }
         # [GAP-SEN-006] the scan arrives one rotation old (AWF-SEN-009, read from its driver) plus
         #   the 30 ms per-LiDAR chain (GAP-SEN-008)
         max_publish_age: 60 s / $(param /sensing/lidar/right/velodyne_ros_wrapper_node rotation_speed) + 30ms
@@ -90,14 +90,14 @@ nodes:
         # [GAP-SEN-006] a silence of one rotation plus 20 ms of the per-LiDAR chain's jitter (its
         #   30 ms budget less this hop): no scan may be lost. The rotation and the chain, the former
         #   age split, are the publish age now (below)
-        max_outage: { duration: 120ms, source: requirement }
+        max_outage: 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed) + 30ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
         #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
         #   but links it nowhere (AWF-SEN-016), and not at all when every input stops
-        fault_reaction: { on: [omission, late], reaction: concatenate, within: 300ms }
+        fault_reaction: { on: [omission, late], reaction: concatenate, within: 3 * 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed) }
         # [GAP-SEN-006] the scan arrives one rotation old (AWF-SEN-009, read from its driver) plus
         #   the 30 ms per-LiDAR chain (GAP-SEN-008)
         max_publish_age: 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed) + 30ms
@@ -109,14 +109,14 @@ nodes:
         # [GAP-SEN-006] a silence of one rotation plus 20 ms of the per-LiDAR chain's jitter (its
         #   30 ms budget less this hop): no scan may be lost. The rotation and the chain, the former
         #   age split, are the publish age now (below)
-        max_outage: { duration: 120ms, source: requirement }
+        max_outage: 60 s / $(param /sensing/lidar/left/velodyne_ros_wrapper_node rotation_speed) + 30ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-SEN-010] a LiDAR missing from the cloud must reach a unit of
         #   /autoware/perception within 3 LiDAR periods; Autoware diagnoses it (AWF-SEN-015)
         #   but links it nowhere (AWF-SEN-016), and not at all when every input stops
-        fault_reaction: { on: [omission, late], reaction: concatenate, within: 300ms }
+        fault_reaction: { on: [omission, late], reaction: concatenate, within: 3 * 60 s / $(param /sensing/lidar/left/velodyne_ros_wrapper_node rotation_speed) }
         # [GAP-SEN-006] the scan arrives one rotation old (AWF-SEN-009, read from its driver) plus
         #   the 30 ms per-LiDAR chain (GAP-SEN-008)
         max_publish_age: 60 s / $(param /sensing/lidar/left/velodyne_ros_wrapper_node rotation_speed) + 30ms
@@ -129,10 +129,10 @@ nodes:
         sampled: true
         buffer: queue
         # [GAP-SEN-011] the 0.1 s motion-compensation window, as for the distortion corrector
-        max_outage: { duration: 90ms, source: requirement }
+        max_outage: 100ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
     pub:
       output:
         # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenate_and_time_sync_node.cpp:L38 "\"output\", rclcpp::SensorDataQoS().keep_last(params_.maximum_queue_size));"

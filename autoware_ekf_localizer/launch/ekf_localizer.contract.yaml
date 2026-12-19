@@ -49,10 +49,10 @@ nodes:
         buffer: queue
         # [AWF-LOC-004] autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/ekf_localizer.param.yaml:L21 "extend_state_step: 50"
         # [AWF-LOC-004] autoware_core@1.10.0:localization/autoware_ekf_localizer/src/ekf_localizer.cpp:L575 "if (delay_step >= params_.extend_state_step) {"
-        max_outage: 990ms  # extend_state_step 50 x ekf_dt 20 ms
+        max_outage: 1000ms - $(var hop_same_host) ms  # extend_state_step 50 x ekf_dt 20 ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-LOC-003] a pose source quieter than 5 Hz leaves the EKF dead-reckoning
         #   for more than 10 ticks; AWF notices only after 50 ticks (WARN)
         min_rate: 5Hz
@@ -63,10 +63,10 @@ nodes:
         sampled: true
         buffer: queue
         # [AWF-LOC-004] autoware_core@1.10.0:localization/autoware_ekf_localizer/src/ekf_localizer.cpp:L714 "if (delay_step >= params_.extend_state_step) {"
-        max_outage: 990ms  # extend_state_step 50 x ekf_dt 20 ms
+        max_outage: 1000ms - $(var hop_same_host) ms  # extend_state_step 50 x ekf_dt 20 ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-LOC-004] twist must update at least every 2 EKF ticks at the slowest
         #   allowed vehicle status rate; below it yaw rate is held across ticks
         min_rate: 25Hz

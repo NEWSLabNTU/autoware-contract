@@ -16,7 +16,8 @@ no re-derivation by hand is needed.
 | nominal stop jerk | motion_velocity_planner `normal.min_jerk` | system `let: nominal_jerk` | -1.0 m/s^3 |
 | obstacle stop margin | motion_velocity_planner `obstacle_stop.stop_planning.stop_margin` | system `let: stop_margin` | 5.0 m |
 | obstacle chain's share of the margin | launch argument `obstacle_chain_margin_share` (no default; a deployment choice) | autoware `let: obstacle_budget` | 0.5 |
-| LiDAR scan period | the sensor kit's top LiDAR driver `rotation_speed` (`/sensing/lidar/top/velodyne_ros_wrapper_node` in the sample kit) | autoware `let: scan_period` | 600 rpm, 100 ms |
+| LiDAR scan period | the sensor kit's top LiDAR driver `rotation_speed` (`/sensing/lidar/top/velodyne_ros_wrapper_node` in the sample kit) | autoware `let: scan_period`; the sensing and perception contracts that run beside the drivers | 600 rpm, 100 ms |
+| LiDAR scan period, for nodes that also run without a LiDAR driver | launch argument `lidar_scan_period` (ms, no default; a sensor-kit fact the deployment passes) | the publish ages and silences of the obstacle cloud, the grid and the detections at the planners, AEB and the tracker (GAP-PER-003, GAP-PER-005, GAP-PLN-014, GAP-CTL-015) | 100 ms |
 | emergency stop (MRM operator) | mrm_emergency_stop_operator `target_acceleration`, `target_jerk` | its settle | -2.5 m/s^2, -1.5 m/s^3 |
 | comfortable stop (MRM operator) | mrm_comfortable_stop_operator `min_acceleration`, `min_jerk` | its settle | -1.0 m/s^2, -0.3 m/s^3 |
 | gate fallback stop | vehicle_cmd_gate `emergency_acceleration` | command_gate `let: gate_decel` | -2.4 m/s^2 (step) |
@@ -26,6 +27,15 @@ The motion_velocity_planner node is
 `/planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner`;
 `max_vel` and the nominal profile come from Autoware's common planning
 parameters (AWF-SYS-037), the stop margin from obstacle_stop (AWF-SYS-038).
+
+Why a launch argument for the scan period beside the driver read: the planners,
+AEB and the tracker are also in `planning_simulator.launch.xml`'s tree, which
+runs no LiDAR driver, so they cannot read `rotation_speed`. They read
+`$(var lidar_scan_period) ms` instead, while the sensing and perception contracts
+keep reading the driver. A deployment passes the period of the LiDAR its kit
+runs (60 s / rotation_speed); where a driver runs and the argument is shorter
+than its rotation, the publish-age walk, which starts at the driver's
+`source_latency`, reports `publish-age-exceeds` at those consumers.
 
 Why the planner's own limit and not a separate ODD number: the planner is what
 holds the vehicle under that speed on the road. Reading it means a deployment

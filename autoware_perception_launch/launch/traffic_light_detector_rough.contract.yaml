@@ -15,16 +15,9 @@
 # No camera driver publishes /sensing/camera/traffic_light (#65): the camera topics come
 # from outside this tree until a kit provides them.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.55"
+rlm: ">=0.3.56"
 
 deviations:
-  # the camera's source latency cannot be stated (see topics)
-  - rule: publish-age-unbounded
-    at: nodes.traffic_light_image_decompressor.sub.compressed_image.max_publish_age
-    reason: "GAP-SEN-012: the camera is outside the tree (AWF-SEN-017) and its exposure-to-publication time is the deployment's; rlm v0.3.55 reads external.source_latency only as a literal, so no launch argument can state it"
-  - rule: publish-age-unbounded
-    at: sub_endpoints./perception/traffic_light_recognition/traffic_light/traffic_light_image_decompressor/compressed_image.max_publish_age
-    reason: "GAP-SEN-012: the camera is outside the tree (AWF-SEN-017) and its exposure-to-publication time is the deployment's; rlm v0.3.55 reads external.source_latency only as a literal, so no launch argument can state it"
   # dangling-entity is a cross-scope diagnostic keyed by the topic name
   - rule: dangling-entity
     at: topics./perception/traffic_light_recognition/traffic_light/detection/expect/rois
@@ -116,10 +109,10 @@ topics:
     if: $(var camera_namespace) == 'traffic_light'
     type: sensor_msgs/msg/CameraInfo
     sub: [traffic_light_camera_info_relay/input]
-    # [AWF-SEN-017] a boundary input: no camera driver in the tree. Its source latency (GAP-SEN-012)
-    #   is the camera's, a deployment fact; external.source_latency takes no launch argument
-    #   in rlm v0.3.55, so it is not written (the decompressor's publish age stays unbounded)
-    external: pub
+    # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
+    #   exposure to publication, is the camera's: the deployment's launch argument
+    #   camera_source_latency (ms, no default; docs/deployment.md)
+    external: { side: pub, source_latency: $(var camera_source_latency) ms }
   traffic_light/camera_info:
     if: $(var camera_namespace) == 'traffic_light'
     type: sensor_msgs/msg/CameraInfo
@@ -129,10 +122,10 @@ topics:
     if: $(var camera_namespace) == 'traffic_light'
     type: sensor_msgs/msg/CompressedImage
     sub: [traffic_light_image_decompressor/compressed_image]
-    # [AWF-SEN-017] a boundary input: no camera driver in the tree. Its source latency (GAP-SEN-012)
-    #   is the camera's, a deployment fact; external.source_latency takes no launch argument
-    #   in rlm v0.3.55, so it is not written (the decompressor's publish age stays unbounded)
-    external: pub
+    # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
+    #   exposure to publication, is the camera's: the deployment's launch argument
+    #   camera_source_latency (ms, no default; docs/deployment.md)
+    external: { side: pub, source_latency: $(var camera_source_latency) ms }
   /sensing/camera/traffic_light/image_raw:
     if: $(var camera_namespace) == 'traffic_light'
     type: sensor_msgs/msg/Image

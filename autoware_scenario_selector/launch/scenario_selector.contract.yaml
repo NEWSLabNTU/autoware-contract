@@ -30,7 +30,7 @@ nodes:
         max_outage: { duration: 1s, param: th_max_message_delay_sec, source: requirement }
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
       # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L461 ""input/parking/trajectory", rclcpp::QoS{1},"
       parking_trajectory:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
@@ -38,7 +38,7 @@ nodes:
         max_outage: { duration: 1s, param: th_max_message_delay_sec, source: requirement }
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
       # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L465 ""input/lanelet_map", rclcpp::QoS{1}.transient_local(),"
       #   (onMap and onRoute store their message; the timer reads it)
       lanelet_map:

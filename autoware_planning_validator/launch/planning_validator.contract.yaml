@@ -48,7 +48,7 @@ nodes:
         max_outage: $(param latency_checker.threshold) s
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L40 ""/localization/kinematic_state", rclcpp::QoS{1},"
       #   onOdometry only adds the twist to the vehicle stop checker's buffer
       odometry:
@@ -59,41 +59,41 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] the checks judge the trajectory against this pose and never check its age
-        max_outage: { duration: 90ms, source: requirement }
+        max_outage: 100ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-PLN-005] publish age of the kinematic state, beside the 100 ms after publication: the EKF stamps its tick
         #   (AWF-LOC-007) and publishes within 10 ms (GAP-LOC-001), then one same_host hop (GAP-PLT-004,
-        #   10 ms in the sample, unsourced) and stop_filter's 1 ms (GAP-LOC-011): 21 ms
-        max_publish_age: { duration: 21ms, source: requirement }
+        #   10 ms in the sample, unsourced) and stop_filter's 1 ms (GAP-LOC-011): 11 ms + the hop
+        max_publish_age: 11ms + $(var hop_same_host) ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L103 "this, "~/input/acceleration");"
       acceleration:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_outage: { duration: 90ms, source: requirement }
+        max_outage: 100ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-PLN-005] publish age of the acceleration, beside the 100 ms after publication: EKF
         #   tick 10 ms (GAP-LOC-001) + same_host hop + stop_filter 1 ms + same_host hop + twist2accel 1 ms
-        #   (GAP-LOC-011; hops GAP-PLT-004, 10 ms in the sample, unsourced): 32 ms
-        max_publish_age: { duration: 32ms, source: requirement }
+        #   (GAP-LOC-011; hops GAP-PLT-004): 12 ms + two hops
+        max_publish_age: 12ms + 2 * $(var hop_same_host) ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L96 "this, "~/input/pointcloud", rclcpp::SensorDataQoS(rclcpp::KeepLast(1)));"
       pointcloud:
         sampled: true
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
         # [GAP-PLN-014] the collision checkers read it; one lost cloud at perception's worst
-        #   jitter: 2 x 100 ms LiDAR period + 85 ms publication jitter (185 ms GAP-PER-003 age
-        #   less the 100 ms rotation) + 10 ms hop
-        max_outage: { duration: 295ms, source: requirement }
+        #   jitter: 2 scan periods + 85 ms publication jitter (GAP-PER-003's age less the
+        #   rotation) + the hop
+        max_outage: 2 * $(var lidar_scan_period) ms + 85ms + $(var hop_same_host) ms
         link: same_host
-        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its 10 ms spread is inside the outage
-        max_latency: 10ms
-        # [GAP-PLN-014] [GAP-PER-003] the obstacle cloud is published at most 185 ms after its stamp, the
-        #   scan's first point (at the sample kit's 600 rpm, REC-PLN-006)
-        max_publish_age: { duration: 185ms, source: requirement }
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its spread is inside the outage
+        max_latency: $(var hop_same_host) ms
+        # [GAP-PLN-014] [GAP-PER-003] the obstacle cloud is published at most one scan period + 85 ms after its
+        #   stamp, the scan's first point (lidar_scan_period, the deployment's; REC-PLN-006)
+        max_publish_age: $(var lidar_scan_period) ms + 85ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L111 "this, "~/input/traffic_signals");"
       traffic_signals:
         sampled: true
@@ -104,7 +104,7 @@ nodes:
         max_outage: { duration: 500ms, param: th_traffic_light_timeout, source: requirement }
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L88 "this, "~/input/route", rclcpp::QoS{1}.transient_local());"
       route:
         sampled: true

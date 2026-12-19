@@ -33,7 +33,7 @@ nodes:
         max_outage: $(param message_timeout_sec) s
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
       imu:
         # [AWF-LOC-017] autoware_core@1.10.0:localization/autoware_gyro_odometer/src/gyro_odometer_node.cpp:L91 "\"imu\", rclcpp::QoS{10},"
         qos: { depth: 10 }
@@ -42,7 +42,7 @@ nodes:
         max_outage: $(param message_timeout_sec) s
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
     pub:
       twist_with_covariance:
         # [AWF-LOC-017] autoware_core@1.10.0:localization/autoware_gyro_odometer/src/gyro_odometer_node.cpp:L99-L100 "\"twist_with_covariance\", rclcpp::QoS{10});"

@@ -73,32 +73,32 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] 3 EKF periods + transport and cache wait; Autoware's own check is
         #   0.9 s of publish-time age and is ignored (AWF-PLN-003)
-        max_outage: { duration: 90ms, source: requirement }
+        max_outage: 100ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-PLN-006] a stale input is a diagnosed fault: the timeout check runs in the
         #   next tick and its ERROR goes out with that tick (one period + the tick's budget)
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
         # [GAP-PLN-005] publish age of the kinematic state, beside the 100 ms after publication: the EKF stamps its tick
         #   (AWF-LOC-007) and publishes within 10 ms (GAP-LOC-001), then one same_host hop (GAP-PLT-004,
-        #   10 ms in the sample, unsourced) and stop_filter's 1 ms (GAP-LOC-011): 21 ms
-        max_publish_age: { duration: 21ms, source: requirement }
+        #   10 ms in the sample, unsourced) and stop_filter's 1 ms (GAP-LOC-011): 11 ms + the hop
+        max_publish_age: 11ms + $(var hop_same_host) ms
       # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L100 "acceleration_subscriber_{this, "~/input/accel"};"
       accel:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_outage: { duration: 90ms, source: requirement }
+        max_outage: 100ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-PLN-006]
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
         # [GAP-PLN-005] publish age of the acceleration, beside the 100 ms after publication: EKF
         #   tick 10 ms (GAP-LOC-001) + same_host hop + stop_filter 1 ms + same_host hop + twist2accel 1 ms
-        #   (GAP-LOC-011; hops GAP-PLT-004, 10 ms in the sample, unsourced): 32 ms
-        max_publish_age: { duration: 32ms, source: requirement }
+        #   (GAP-LOC-011; hops GAP-PLT-004): 12 ms + two hops
+        max_publish_age: 12ms + 2 * $(var hop_same_host) ms
       # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L101 "autoware_utils::InterProcessPollingSubscriber<Scenario> scenario_subscriber_{"
       scenario:
         sampled: true
@@ -108,27 +108,27 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] 10 Hz perception: two lost messages + the newest in transit
-        max_outage: { duration: 290ms, source: requirement }
+        max_outage: 300ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-PLN-006]
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
       # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L106 "this, "~/input/occupancy_grid_map"};"
       occupancy_grid_map:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
-        # [GAP-PLN-014] one lost grid at perception's worst jitter: 2 x 100 ms LiDAR period
-        #   + 135 ms publication jitter (235 ms GAP-PER-003 age less the 100 ms rotation) + 10 ms hop
-        max_outage: { duration: 345ms, source: requirement }
+        # [GAP-PLN-014] one lost grid at perception's worst jitter: 2 scan periods
+        #   + 135 ms publication jitter (GAP-PER-003's age less the rotation) + the hop
+        max_outage: 2 * $(var lidar_scan_period) ms + 135ms + $(var hop_same_host) ms
         link: same_host
-        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its 10 ms spread is inside the outage
-        max_latency: 10ms
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its spread is inside the outage
+        max_latency: $(var hop_same_host) ms
         # [GAP-PLN-006]
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
-        # [GAP-PLN-014] [GAP-PER-003] the grid is published at most 235 ms after its stamp, the scan's
-        #   first point (at the sample kit's 600 rpm, REC-PLN-006)
-        max_publish_age: { duration: 235ms, source: requirement }
+        # [GAP-PLN-014] [GAP-PER-003] the grid is published at most one scan period + 135 ms after its stamp, the
+        #   scan's first point (lidar_scan_period, the deployment's; REC-PLN-006)
+        max_publish_age: $(var lidar_scan_period) ms + 135ms
       # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L108 "this, "~/input/costmap"};"
       costmap:
         sampled: true
@@ -200,49 +200,49 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] any cached message is accepted regardless of age (AWF-PLN-005)
-        max_outage: { duration: 290ms, source: requirement }
+        max_outage: 300ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L66 "this, "~/input/no_ground_pointcloud", autoware_utils_rclcpp::single_depth_sensor_qos()};"
       no_ground_pointcloud:
         sampled: true
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
-        # [GAP-PLN-014] one lost cloud at perception's worst jitter: 2 x 100 ms LiDAR period
-        #   + 85 ms publication jitter (185 ms GAP-PER-003 age less the 100 ms rotation) + 10 ms hop
-        max_outage: { duration: 295ms, source: requirement }
+        # [GAP-PLN-014] one lost cloud at perception's worst jitter: 2 scan periods
+        #   + 85 ms publication jitter (GAP-PER-003's age less the rotation) + the hop
+        max_outage: 2 * $(var lidar_scan_period) ms + 85ms + $(var hop_same_host) ms
         link: same_host
-        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its 10 ms spread is inside the outage
-        max_latency: 10ms
-        # [GAP-PLN-014] [GAP-PER-003] the obstacle cloud is published at most 185 ms after its stamp, the
-        #   scan's first point (at the sample kit's 600 rpm, REC-PLN-006)
-        max_publish_age: { duration: 185ms, source: requirement }
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its spread is inside the outage
+        max_latency: $(var hop_same_host) ms
+        # [GAP-PLN-014] [GAP-PER-003] the obstacle cloud is published at most one scan period + 85 ms after its
+        #   stamp, the scan's first point (lidar_scan_period, the deployment's; REC-PLN-006)
+        max_publish_age: $(var lidar_scan_period) ms + 85ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L69 "sub_vehicle_odometry_{this, "~/input/vehicle_odometry"};"
       vehicle_odometry:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_outage: { duration: 90ms, source: requirement }
+        max_outage: 100ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-PLN-005] publish age of the kinematic state, beside the 100 ms after publication: the EKF stamps its tick
         #   (AWF-LOC-007) and publishes within 10 ms (GAP-LOC-001), then one same_host hop (GAP-PLT-004,
-        #   10 ms in the sample, unsourced) and stop_filter's 1 ms (GAP-LOC-011): 21 ms
-        max_publish_age: { duration: 21ms, source: requirement }
+        #   10 ms in the sample, unsourced) and stop_filter's 1 ms (GAP-LOC-011): 11 ms + the hop
+        max_publish_age: 11ms + $(var hop_same_host) ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L73 "sub_acceleration_{this, "~/input/accel"};"
       accel:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005]
-        max_outage: { duration: 90ms, source: requirement }
+        max_outage: 100ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-PLN-005] publish age of the acceleration, beside the 100 ms after publication: EKF
         #   tick 10 ms (GAP-LOC-001) + same_host hop + stop_filter 1 ms + same_host hop + twist2accel 1 ms
-        #   (GAP-LOC-011; hops GAP-PLT-004, 10 ms in the sample, unsourced): 32 ms
-        max_publish_age: { duration: 32ms, source: requirement }
+        #   (GAP-LOC-011; hops GAP-PLT-004): 12 ms + two hops
+        max_publish_age: 12ms + 2 * $(var hop_same_host) ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L77 "sub_traffic_signals_{this, "~/input/traffic_signals"};"
       traffic_signals:
         sampled: true
@@ -251,15 +251,15 @@ nodes:
       occupancy_grid:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
-        # [GAP-PLN-014] one lost grid at perception's worst jitter: 2 x 100 ms LiDAR period
-        #   + 135 ms publication jitter (235 ms GAP-PER-003 age less the 100 ms rotation) + 10 ms hop
-        max_outage: { duration: 345ms, source: requirement }
+        # [GAP-PLN-014] one lost grid at perception's worst jitter: 2 scan periods
+        #   + 135 ms publication jitter (GAP-PER-003's age less the rotation) + the hop
+        max_outage: 2 * $(var lidar_scan_period) ms + 135ms + $(var hop_same_host) ms
         link: same_host
-        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its 10 ms spread is inside the outage
-        max_latency: 10ms
-        # [GAP-PLN-014] [GAP-PER-003] the grid is published at most 235 ms after its stamp, the scan's
-        #   first point (at the sample kit's 600 rpm, REC-PLN-006)
-        max_publish_age: { duration: 235ms, source: requirement }
+        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its spread is inside the outage
+        max_latency: $(var hop_same_host) ms
+        # [GAP-PLN-014] [GAP-PER-003] the grid is published at most one scan period + 135 ms after its stamp, the
+        #   scan's first point (lidar_scan_period, the deployment's; REC-PLN-006)
+        max_publish_age: $(var lidar_scan_period) ms + 135ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L84 "sub_lanelet_map_{this, "~/input/vector_map", rclcpp::QoS{1}.transient_local()};"
       vector_map:
         sampled: true

@@ -468,7 +468,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 ### GAP-SYS-016 — age limits on the handler's polled inputs
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — nodes.mrm_handler.sub.{odometry,comfortable_stop_status,emergency_stop_status}.{max_outage, max_publish_age = 21 ms, 5 ms, 5 ms}
+- **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — nodes.mrm_handler.sub.{odometry,comfortable_stop_status,emergency_stop_status}.{max_outage = 100, 300, 100 ms − hop_same_host, max_publish_age = 11 ms + hop_same_host, 5 ms, 5 ms} (hop_same_host the deployment's `$(var hop_same_host)`, GAP-PLT-004; 90, 290, 90 and 21 ms in the sample)
 - **Statement:** Odometry was published at most 100 ms earlier, the operator statuses at most 3 of their periods (300 ms, 100 ms) earlier, when read (max_latency + max_outage); their publish ages are 21 ms (the kinematic state: GAP-LOC-001 10 ms tick + one same_host hop + GAP-LOC-011 1 ms) and 5 ms (each operator stamps on its timer and publishes within its 5 ms callback budget, GAP-SYS-014).
 - **Reason:** Polling returns the cached message forever (AWF-SYS-012) and no stamp is checked (mrm_handler_core.cpp:L548-L589): a dead operator reads AVAILABLE, and frozen odometry blocks or fakes MRM_SUCCEEDED.
 - **Inputs:** AWF-SYS-012, GAP-SYS-014, GAP-LOC-001, GAP-LOC-011, GAP-PLT-004

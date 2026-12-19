@@ -67,27 +67,27 @@ nodes:
         sampled: true
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
         # [GAP-CTL-015] AEB reports OK "No Collision" when a cloud is missing and
-        #   checks stale clouds otherwise; 3 LiDAR periods at 10 Hz
-        max_outage: { duration: 290ms, source: requirement }
+        #   checks stale clouds otherwise; 3 LiDAR periods (lidar_scan_period), less the hop
+        max_outage: 3 * $(var lidar_scan_period) ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-CTL-015] the last-resort braking function must not fail silent; the hop is
         #   one AEB tick (100 ms + jitter, 0 until measured) + input_fault's 100 ms deadline
         fault_reaction: { on: [omission, late], reaction: input_fault, within: 200ms }
         # [GAP-CTL-015] [GAP-PER-003] the obstacle cloud keeps the scan's first-point stamp and is published
-        #   at most 185 ms after it (at the sample kit's 600 rpm); the 300 ms run from publication
-        max_publish_age: { duration: 185ms, source: requirement }
+        #   at most one scan period (lidar_scan_period) + 85 ms after it; the 300 ms run from publication
+        max_publish_age: $(var lidar_scan_period) ms + 85ms
       # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L341-L342 "create_polling_subscriber<VelocityReport>(this, "~/input/velocity");"
       velocity:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-CTL-015] the braking distance is computed from this speed; 3 x 33 ms at the
         #   30 Hz floor (GAP-VEH-002) + one 100 ms AEB poll = 200 ms age
-        max_outage: { duration: 190ms, source: requirement }
+        max_outage: 200ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
         # [GAP-CTL-015]
         fault_reaction: { on: [omission, late], reaction: input_fault, within: 200ms }
       # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L344 "create_polling_subscriber<Imu>(this, "~/input/imu");"

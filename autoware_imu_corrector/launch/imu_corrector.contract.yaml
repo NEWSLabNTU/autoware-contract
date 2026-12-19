@@ -31,10 +31,10 @@ nodes:
         arrival_curve: { rate: 200Hz, burst: 1 }
         # [GAP-SEN-002] same bound as the vehicle report (GAP-VEH-003): both ages within
         #   100 ms keep the gyro_odometer pairing spread under its 0.2 s window
-        max_outage: { duration: 90ms, source: requirement }
+        max_outage: 100ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: 10ms
+        max_latency: $(var hop_same_host) ms
       gyro_bias_input:
         # [AWF-SEN-002] autoware_universe@0.53.2:sensing/autoware_imu_corrector/src/imu_corrector_core.cpp:L84 "\"gyro_bias_input\", rclcpp::SensorDataQoS(),"
         qos: { reliability: best_effort }
