@@ -57,13 +57,18 @@ uses one links `rlm -> ../../rlm`, where the checker looks.
 
 - **Primary:** `autoware_launch/autoware.launch.xml` with `sample_vehicle` /
   `sample_sensor_kit` (180 nodes) — the real-vehicle tree.
-- **Also checked:** `planning_simulator.launch.xml`, reusing the same leaf
-  contracts.
+- **Also checked:** the other entry files of `autoware_launch`, reusing the
+  same leaf contracts: `planning_simulator.launch.xml`,
+  `e2e_simulator.launch.xml` (AWSIM as the plant, rough traffic light path) and
+  `logging_simulator.launch.xml` (replay; its unserved control-mode request is
+  #132).
 
 ```bash
 just lint         # provenance
 just check        # autoware.launch.xml
 just check-psim   # planning_simulator.launch.xml
+just check-e2e    # e2e_simulator.launch.xml
+just check-logsim # logging_simulator.launch.xml
 just explain      # derived scheduling plan
 ```
 

@@ -240,6 +240,13 @@ stack under the vehicle's requirements; none of them applies to a vehicle.
 
 ## Class 2 — missing from AWF
 
+### AWF-VEH-028 — the simulator entries run no vehicle interface; the simulator or the log is the plant side
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_launch/launch/e2e_simulator.contract.yaml — topics (commands, status), services./control/control_mode_request; autoware_launch/launch/logging_simulator.contract.yaml — topics (status), deviations (commands, control_mode_request)
+- **Statement:** Both simulator entries default `launch_vehicle_interface` to false. In the e2e simulator AWSIM (the default `simulator_type`) needs no interface node because it publishes the Autoware messages itself, so it takes the commands, publishes the status and serves the control-mode request where the vehicle interface would. The logging simulator replays a recorded log in `system_run_mode` logging_simulation: the status comes from the log and nothing takes the commands.
+- **Citation:** autoware_launch@0.53.0:autoware_launch/launch/e2e_simulator.launch.xml:L32 "<arg name=\"launch_vehicle_interface\" default=\"false\"/>"; same file:L45 "<!-- AWSIM does not require a simulator interface since it publishes autoware_msgs directly -->"; autoware_launch@0.53.0:autoware_launch/launch/logging_simulator.launch.xml:L27 "<arg name=\"launch_vehicle_interface\" default=\"false\"/>"; same file:L65 "<arg name=\"system_run_mode\" value=\"logging_simulation\"/>"
+- **Status:** adopted
+
 ### GAP-VEH-001 — the vehicle stops by itself after 100 ms without control_cmd
 - **Class:** 2 (missing from AWF)
 - **Applies to:** sample_vehicle_launch/launch/vehicle_interface.contract.yaml — topics./control/command/control_cmd.external.on_silence.after

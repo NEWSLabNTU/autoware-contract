@@ -34,6 +34,18 @@ check-psim: lint
         autoware_launch planning_simulator.launch.xml \
         map_path:={{map_path}} {{vehicle}}
 
+# Check the e2e simulator tree (AWSIM; rough traffic light path)
+check-e2e: lint
+    {{play_launch}} check --contracts . --target posix \
+        autoware_launch e2e_simulator.launch.xml \
+        map_path:={{map_path}} {{vehicle}}
+
+# Check the logging simulator tree (replay)
+check-logsim: lint
+    {{play_launch}} check --contracts . --target posix \
+        autoware_launch logging_simulator.launch.xml \
+        map_path:={{map_path}} {{vehicle}}
+
 # Show the derived scheduling plan with provenance
 explain:
     {{play_launch}} check --contracts . --target posix --explain \

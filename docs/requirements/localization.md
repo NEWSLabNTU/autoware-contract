@@ -238,12 +238,13 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 
 ### AWF-LOC-033 — the pose initializer creates its GNSS and stop-check subscriptions only when those modules are enabled
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_pose_initializer/launch/pose_initializer.contract.yaml — header, sub.{gnss_pose_cov,stop_check_twist}; tier4_simulator_launch/launch/simulator.contract.yaml — deviations (endpoint-unwired)
-- **Statement:** The `GnssModule` (subscription `gnss_pose_cov`) exists only with `gnss_enabled`, the `StopCheckModule` (subscription `stop_check_twist`) only with `stop_check_enabled`. The planning simulator includes the pose initializer with both false (localization_sim_mode `api` and `pose_twist_estimator`), so there the node has neither subscription; in the vehicle tree both exist and are wired.
+- **Applies to:** autoware_pose_initializer/launch/pose_initializer.contract.yaml — header, sub.{gnss_pose_cov,stop_check_twist}; tier4_simulator_launch/launch/simulator.contract.yaml — deviations (endpoint-unwired); autoware_launch/launch/logging_simulator.contract.yaml — deviations (endpoint-unwired, stop_check_twist)
+- **Statement:** The `GnssModule` (subscription `gnss_pose_cov`) exists only with `gnss_enabled`, the `StopCheckModule` (subscription `stop_check_twist`) only with `stop_check_enabled`. The planning simulator includes the pose initializer with both false (localization_sim_mode `api` and `pose_twist_estimator`), so there the node has neither subscription. The logging simulator runs in `system_run_mode` logging_simulation, for which component_localization.launch.xml turns the stop check off, so there the node has no `stop_check_twist` subscription. In the vehicle tree both exist and are wired.
 - **Citation:**
   - autoware_core@1.10.0:localization/autoware_pose_initializer/src/pose_initializer_core.cpp:L52-L54 "if (declare_parameter<bool>(\"gnss_enabled\")) {" "gnss_ = std::make_unique<GnssModule>(this);", L63-L67 "if (declare_parameter<bool>(\"stop_check_enabled\")) {" ... "stop_check_ = std::make_unique<StopCheckModule>(this, stop_check_duration_ + 1.0);"
   - autoware_launch@0.53.0:tier4_universe_launch/tier4_simulator_launch/launch/simulator.launch.xml:L49 "<arg name=\"gnss_enabled\" value=\"false\"/>", L52 "<arg name=\"stop_check_enabled\" value=\"false\"/>"
-- **Status:** adopted (the unwired endpoints are kept as deviations in the planning simulator: the grammar has no condition on an endpoint)
+  - autoware_launch@0.53.0:autoware_launch/launch/components/component_localization.launch.xml:L33 "<let name=\"stop_check_enabled\" unless=\"$(eval &quot;'$(var system_run_mode)'=='online'&quot;)\" value=\"false\"/>"
+- **Status:** adopted (the unwired endpoints are kept as deviations in the planning and logging simulators: the grammar has no condition on an endpoint)
 
 ### AWF-SEN-001 — imu_corrector raw input: reliable, depth 1
 - **Class:** 1 (AWF)

@@ -1,0 +1,61 @@
+# Contract: autoware_launch/launch/logging_simulator.launch.xml
+# Scope namespace: /. Includes autoware.launch.xml, so every contract of the vehicle tree
+# applies; this file holds only what this launch file decides.
+#
+# REPLAY. The logging simulator runs Autoware against a recorded log: it starts no vehicle
+# interface (launch_vehicle_interface defaults to false) and no sensor driver
+# (launch_sensing_driver false), and sets system_run_mode to logging_simulation
+# [AWF-VEH-028]. The vehicle status comes from the log, so it is external below; the rates
+# and ages it carries are whatever was recorded, judged by the same Autoware subscribers
+# as on a vehicle (GAP-VEH-002/003/006).
+#
+# Nothing takes the commands and nothing serves the control-mode request: the replayed
+# vehicle is not driven. The commands that only the vehicle would read are recorded under
+# deviations: rather than declared external, which would claim a consumer that does not
+# exist (control_cmd and gear_cmd have in-tree readers, so they are not dangling). The
+# control-mode request is left unserved and reported as the error it is: a client with no
+# server cannot be acknowledged, and declaring a server would be false for a replayed log
+# (#132).
+#
+# logging_simulation also turns the pose initializer's stop check off
+# (component_localization.launch.xml L33), so its stop_check_twist subscription is not
+# created [AWF-LOC-033]; recorded here, where the run mode is set, as
+# tier4_simulator_launch/launch/simulator.contract.yaml does for the planning simulator.
+# Register: docs/requirements/vehicle.md (VEH), localization.md (LOC).
+rlm: ">=0.3.53"
+
+deviations:
+  - rule: dangling-entity
+    at: topics./control/command/turn_indicators_cmd
+    reason: "AWF-VEH-028: logging_simulator.launch.xml L27 runs no vehicle interface; the replayed vehicle takes no command"
+  - rule: dangling-entity
+    at: topics./control/command/hazard_lights_cmd
+    reason: "AWF-VEH-028: no vehicle interface in replay; the replayed vehicle takes no command"
+  - rule: dangling-entity
+    at: topics./control/command/emergency_cmd
+    reason: "AWF-VEH-028: no vehicle interface in replay; the replayed vehicle takes no command"
+  - rule: endpoint-unwired
+    at: nodes.autoware_pose_initializer_node.sub.stop_check_twist
+    reason: "AWF-LOC-033: logging_simulator.launch.xml L65 sets system_run_mode logging_simulation, so component_localization.launch.xml L33 sets stop_check_enabled false and pose_initializer_core.cpp L63-L67 creates no stop_check_twist subscription; the declared endpoint does not exist in this tree."
+
+topics:
+  # ---- status: replayed log -> Autoware ----------------------------------
+  # [AWF-VEH-028]
+  /vehicle/status/velocity_status:
+    type: autoware_vehicle_msgs/msg/VelocityReport
+    external: pub
+  /vehicle/status/steering_status:
+    type: autoware_vehicle_msgs/msg/SteeringReport
+    external: pub
+  /vehicle/status/gear_status:
+    type: autoware_vehicle_msgs/msg/GearReport
+    external: pub
+  /vehicle/status/turn_indicators_status:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsReport
+    external: pub
+  /vehicle/status/hazard_lights_status:
+    type: autoware_vehicle_msgs/msg/HazardLightsReport
+    external: pub
+  /vehicle/status/control_mode:
+    type: autoware_vehicle_msgs/msg/ControlModeReport
+    external: pub

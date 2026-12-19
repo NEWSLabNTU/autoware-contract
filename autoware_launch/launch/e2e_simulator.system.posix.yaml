@@ -1,0 +1,68 @@
+# Platform file for autoware_launch/launch/e2e_simulator.launch.xml on Linux (posix).
+# Platform files are found per launch-file stem, so this tree needs its own copy;
+# it includes autoware.launch.xml and launches the same nodes, so keep it
+# identical to autoware.system.posix.yaml.
+# Contract-independent realization: how this target schedules the contracts and
+# which mechanism detects each fault reaction the contracts declare.
+# Provenance tags: docs/provenance.md; register: docs/requirements/platform.md.
+target: posix
+
+# [GAP-PLT-001] derive priorities from the declared event chains, not by hand
+priority_assignment: chain_aware
+
+reservations: off
+
+resources:
+  # [GAP-PLT-002] below PREEMPT_RT's threaded-IRQ default (50) so the NIC/CAN
+  #   interrupt threads that deliver every input are never starved
+  rt_priority_band: { min: 10, max: 45 }
+  # [GAP-PLT-003] Linux default /proc/sys/kernel/sched_rr_timeslice_ms, stated so the
+  #   checker can judge it: at 100 ms no tie group qualifies for SCHED_RR and equal-rank
+  #   peers stay SCHED_FIFO; a deployment lowers it below a group's shortest period
+  rr_timeslice: 100ms
+  # [REC-PLT-001] isolated_cpus deliberately unset: the core layout belongs to the
+  #   vehicle computer; a deployment adds it (and pins the control/MRM chain) in its
+  #   own platform file
+  # [REC-PLT-002] launch with --container-mode isolated so composables in
+  #   /control/control_container can be scheduled per node
+
+# [GAP-PLT-004] per-hop transport, one link per hop class (the contracts' `links:`):
+#   same_process, same_host and cross_host. Each class's bound is the deployment's. This
+#   sample has measured none, so no `measured.links` entry is written and the checker
+#   reports every link `link-unsourced` (unverified) on this target. A run measured with
+#   `play_launch measure` (#24) fills them in, raw observations without margin:
+# measured:
+#   links:
+#     same_process: { max: <observed>, n: <samples>, run: <play_log dir> }
+#     same_host:    { max: <observed>, n: <samples>, run: <play_log dir> }
+#   (cross_host: no subscriber of this one-host sample crosses hosts)
+
+realization:
+  nodes:
+    /system/mrm_handler:
+      fault_reaction:
+        # [AWF-SYS-002] the handler's own timer compares the last availability stamp
+        operation_mode_availability: { mechanism: application }
+    /control/vehicle_cmd_gate:
+      fault_reaction:
+        # [AWF-CTL-019] heartbeat check in the gate's 10 Hz timer
+        mrm_state: { mechanism: application }
+        # [GAP-CTL-007] DDS deadline / liveliness on the controller command
+        #   (ENABLE_AGNOCAST off: Agnocast has no deadline QoS)
+        auto_control_cmd: { mechanism: qos }
+        # [GAP-CTL-010] age check the gate must add for the external command
+        external_control_cmd: { mechanism: application }
+    /control/trajectory_follower/controller_node_exe:
+      fault_reaction:
+        # [GAP-CTL-004] odometry age check the controller must add
+        current_odometry: { mechanism: application }
+    /control/autonomous_emergency_braking:
+      fault_reaction:
+        # [GAP-CTL-015] input freshness check AEB must add
+        pointcloud: { mechanism: application }
+        # [GAP-CTL-015]
+        velocity: { mechanism: application }
+    /control/control_validator:
+      fault_reaction:
+        # [AWF-CTL-029] the validator's latency check reports through diagnostics
+        control_cmd: { mechanism: diagnostics }

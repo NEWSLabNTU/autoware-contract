@@ -1,0 +1,65 @@
+# Contract: autoware_launch/launch/e2e_simulator.launch.xml
+# Scope namespace: /. Includes autoware.launch.xml, so every contract of the vehicle tree
+# applies; this file holds only what this launch file decides.
+#
+# THE PLANT BOUNDARY IN SIMULATION. The e2e simulator starts no vehicle interface
+# (launch_vehicle_interface defaults to false) and, for the default simulator_type 'awsim',
+# no simulator interface either: AWSIM publishes the Autoware messages itself
+# [AWF-VEH-028]. The simulator therefore stands where the vehicle interface stands in the
+# vehicle tree (sample_vehicle_launch/launch/vehicle_interface.contract.yaml), and the
+# boundary below is the same one: commands are subscribed by the simulator, status is
+# published by it, and the control-mode request is served by it. The rates and ages the
+# simulator must deliver are those the Autoware subscribers state (GAP-VEH-002/003/006),
+# as for a vehicle. The vehicle's own silence reaction (GAP-VEH-001) is not asked of a
+# simulator.
+#
+# With simulator_type 'carla' the launch adds autoware_carla_interface, which has no
+# contract yet; only the default 'awsim' is covered.
+# Register: docs/requirements/vehicle.md (VEH).
+rlm: ">=0.3.53"
+
+topics:
+  # ---- commands: Autoware -> simulator -----------------------------------
+  # [AWF-VEH-028]
+  /control/command/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    external: sub
+  /control/command/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    external: sub
+  /control/command/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    external: sub
+  /control/command/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    external: sub
+  /control/command/emergency_cmd:
+    type: tier4_vehicle_msgs/msg/VehicleEmergencyStamped
+    external: sub
+
+  # ---- status: simulator -> Autoware -------------------------------------
+  # [AWF-VEH-028]
+  /vehicle/status/velocity_status:
+    type: autoware_vehicle_msgs/msg/VelocityReport
+    external: pub
+  /vehicle/status/steering_status:
+    type: autoware_vehicle_msgs/msg/SteeringReport
+    external: pub
+  /vehicle/status/gear_status:
+    type: autoware_vehicle_msgs/msg/GearReport
+    external: pub
+  /vehicle/status/turn_indicators_status:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsReport
+    external: pub
+  /vehicle/status/hazard_lights_status:
+    type: autoware_vehicle_msgs/msg/HazardLightsReport
+    external: pub
+  /vehicle/status/control_mode:
+    type: autoware_vehicle_msgs/msg/ControlModeReport
+    external: pub
+
+services:
+  # [AWF-VEH-028]
+  /control/control_mode_request:
+    type: autoware_vehicle_msgs/srv/ControlModeCommand
+    external: server
