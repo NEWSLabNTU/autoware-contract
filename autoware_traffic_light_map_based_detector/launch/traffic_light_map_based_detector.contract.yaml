@@ -7,11 +7,16 @@
 # WARN when it is missing (Findings 7); the rough and expected ROIs carry the camera_info
 # header [AWF-PER-013]. A standalone process [AWF-PER-003]. camera6 reads the base
 # parameters (pose window -0.3..0.0 s), camera7 the extra ones (-0.04..0.0 s).
+# On the fine path (camera6, camera7) the ROIs go to detection/rough/rois for the fine
+# detector; on the rough path (camera 'traffic_light', base parameters) output/rois is the
+# camera's detection/rois, read by the classifiers directly, and the expected ROIs have no
+# consumer [AWF-PER-021].
 # Register: docs/requirements/perception.md (PER).
 rlm: ">=0.3.50"
 
 args:
   camera_namespace: {}
+  output/rois: {}
 
 nodes:
   traffic_light_map_based_detector:
@@ -67,7 +72,20 @@ topics:
     type: sensor_msgs/msg/CameraInfo
     sub: [traffic_light_map_based_detector/camera_info]
     external: pub
+  # No camera driver for the 'traffic_light' camera (#65, #15).
+  /sensing/camera/traffic_light/camera_info:
+    if: $(var camera_namespace) == 'traffic_light'
+    type: sensor_msgs/msg/CameraInfo
+    sub: [traffic_light_map_based_detector/camera_info]
+    external: pub
+  # fine path: the fine detector reads the rough ROIs
   rough/rois:
+    if: $(var output/rois) == 'rough/rois'
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    pub: [traffic_light_map_based_detector/rois]
+  # rough path: the camera's ROIs, read by the classifiers (traffic_light_detector_rough)
+  /perception/traffic_light_recognition/traffic_light/detection/rois:
+    if: $(var output/rois) == '/perception/traffic_light_recognition/traffic_light/detection/rois'
     type: tier4_perception_msgs/msg/TrafficLightRoiArray
     pub: [traffic_light_map_based_detector/rois]
   expect/rois:

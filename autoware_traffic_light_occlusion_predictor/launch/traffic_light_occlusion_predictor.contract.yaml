@@ -2,7 +2,8 @@
 # Scope namespace: /perception/traffic_light_recognition/<camera>/classification; included
 # once per camera, so the per-camera topics are declared once per camera under if:.
 #
-# Per traffic light type, joins the classifier result with the fine ROIs, the camera_info
+# Per traffic light type, joins the classifier result with the camera's ROIs (the fine
+# detector's on the fine path, the map-based detector's on the rough path), the camera_info
 # and the top LiDAR's raw cloud (all sensor-data QoS), waiting at most max_wait_t (0.05 s)
 # for a cloud within max_image_cloud_delay (0.5 s) of the image and otherwise reporting no
 # occlusion; it publishes once both the car and the pedestrian results are in, with the
@@ -10,35 +11,11 @@
 # Register: docs/requirements/perception.md (PER).
 rlm: ">=0.3.50"
 
-deviations:
-  # sync-budget is a cross-scope diagnostic keyed by the node's FQN, one per camera instance
-  - rule: sync-budget
-    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_car
-    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal: the top LiDAR delivers a cloud within the 0.5 s window every 100 ms, so the join completes without waiting; the 20 ms budget is the prediction's own"
-  - rule: sync-budget
-    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian
-    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal (see predict_car)"
-  - rule: sync-budget
-    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_car
-    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal (see camera6)"
-  - rule: sync-budget
-    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian
-    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal (see camera6)"
-  # sync-feasibility compares the wait with the input period; the 0.5 s stamp window
-  # (max_image_cloud_delay) that makes any recent cloud match has no key of its own
-  - rule: sync-feasibility
-    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_car.sync
-    reason: "AWF-PER-015: the 50 ms is the wall-clock wait (max_wait_t); a cloud matches when its stamp is within max_image_cloud_delay (0.5 s) of the image, five LiDAR periods, so the window spans the 10 Hz cloud"
-  - rule: sync-feasibility
-    at: nodes./perception/traffic_light_recognition/camera6/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian.sync
-    reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see predict_car)"
-  - rule: sync-feasibility
-    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_car.sync
-    reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see camera6)"
-  - rule: sync-feasibility
-    at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian.sync
-    reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see camera6)"
-
+# The sync-budget and sync-feasibility deviations (GAP-PER-010, AWF-PER-015) are per
+# camera instance, so they live beside the include that names the camera:
+# traffic_light_recognition_fine.contract.yaml (camera6, camera7) and
+# traffic_light_recognition_rough.contract.yaml (traffic_light), where neither goes stale
+# on the other path.
 args:
   camera_namespace: {}
 
@@ -129,5 +106,19 @@ topics:
     sub: [traffic_light_occlusion_predictor/rois]
   /perception/traffic_light_recognition/camera7/classification/traffic_signals:
     if: $(var camera_namespace) == 'camera7'
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    pub: [traffic_light_occlusion_predictor/traffic_signals]
+  # No camera driver for the 'traffic_light' camera (#65, #15).
+  /sensing/camera/traffic_light/camera_info:
+    if: $(var camera_namespace) == 'traffic_light'
+    type: sensor_msgs/msg/CameraInfo
+    sub: [traffic_light_occlusion_predictor/camera_info]
+    external: pub
+  /perception/traffic_light_recognition/traffic_light/detection/rois:
+    if: $(var camera_namespace) == 'traffic_light'
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    sub: [traffic_light_occlusion_predictor/rois]
+  /perception/traffic_light_recognition/traffic_light/classification/traffic_signals:
+    if: $(var camera_namespace) == 'traffic_light'
     type: tier4_perception_msgs/msg/TrafficLightArray
     pub: [traffic_light_occlusion_predictor/traffic_signals]

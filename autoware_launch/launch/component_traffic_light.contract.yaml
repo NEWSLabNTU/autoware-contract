@@ -1,14 +1,18 @@
 # Contract: autoware_launch/launch/components/component_traffic_light.launch.xml
-# Scope: fine traffic light recognition on camera6 and camera7 (the 2.1.0 default). Its
-# nodes are contracted beside their own launch files; this file states the end-to-end
-# bound per camera.
+# Scope: traffic light recognition, fine on camera6 and camera7 (use_high_accuracy_detection
+# true with fine_detection, the 2.1.0 default) or rough on the one camera 'traffic_light'
+# (use_high_accuracy_detection false, as e2e_simulator.launch.xml passes) [AWF-PER-021]. Its
+# nodes are contracted beside their own launch files; this file states the end-to-end bound
+# per camera, chosen by if: on the same arguments as the launch file's groups. The
+# whole_image_detection path has no contract yet: none of its chains is declared.
 #
-# Traffic light path, per camera: compressed image -> decompressor -> fine detector (joined
+# Fine path, per camera: compressed image -> decompressor -> fine detector (joined
 # by exact time with the map-based detector's ROIs from camera_info) -> car and pedestrian
 # classifiers -> occlusion predictor -> multi-camera fusion -> arbiter -> crosswalk
 # estimator -> /perception/traffic_light_recognition/traffic_signals, which keeps the
-# camera stamp [AWF-PER-016]. Autoware documents 10 Hz and no response time (APER-001,
-# APER-002) [AWF-PER-002].
+# camera stamp [AWF-PER-016]. The rough path is the same without the fine detector: the
+# map-based detector's ROIs go straight to the classifiers. Autoware documents 10 Hz and
+# no response time (APER-001, APER-002) [AWF-PER-002].
 # [GAP-PER-009] the output at no less than 8 Hz while the cameras deliver (on the
 #   estimator's publisher).
 # [GAP-PER-011] a traffic-signal outage of 500 ms must reach /autoware/perception; today the
@@ -17,17 +21,30 @@
 # Register: docs/requirements/perception.md (PER).
 rlm: ">=0.3.48"
 
+args:
+  traffic_light_recognition/use_high_accuracy_detection: {}
+  traffic_light_recognition/high_accuracy_detection_type: {}
+
 event_chains:
-  # [GAP-PER-010] decompress 10 + fine detector 40 + classifiers 25 (parallel) + occlusion
-  #   20 + fusion, arbiter, estimator 10 + five inter-process hops at 4 = 125 ms after the
-  #   image arrives; with 50 ms exposure-to-arrival 175 ms of the camera-stamp bound
-  #   (200 ms), the rest being the map-based detector's parallel 20 ms and margin
+  # [GAP-PER-010] 50 ms exposure to arrival + max(decompress 10, map-based detector 20,
+  #   parallel) + fine detector 40 + classifiers 25 (parallel) + occlusion 20 + fusion,
+  #   arbiter, estimator 10 + five inter-process hops at 4 = 185 ms, rounded to 200 ms
   camera6_to_traffic_signals:
+    if: $(var traffic_light_recognition/use_high_accuracy_detection) and $(var traffic_light_recognition/high_accuracy_detection_type) == 'fine_detection'
     trigger: { input: [/sensing/camera/camera6/image_raw/compressed] }
     output: [/perception/traffic_light_recognition/traffic_signals]
     max_latency: { duration: 200ms, source: requirement }
   # [GAP-PER-010]
   camera7_to_traffic_signals:
+    if: $(var traffic_light_recognition/use_high_accuracy_detection) and $(var traffic_light_recognition/high_accuracy_detection_type) == 'fine_detection'
     trigger: { input: [/sensing/camera/camera7/image_raw/compressed] }
     output: [/perception/traffic_light_recognition/traffic_signals]
     max_latency: { duration: 200ms, source: requirement }
+  # [GAP-PER-012] the fine arithmetic without the fine detector: 50 + max(10, 20) + classifiers
+  #   25 + occlusion 20 + fusion, arbiter, estimator 10 + five hops at 4 = 145 ms, rounded
+  #   to 160 ms (the fine chain's 200 ms less the detector's 40 ms)
+  traffic_light_to_traffic_signals:
+    unless: $(var traffic_light_recognition/use_high_accuracy_detection)
+    trigger: { input: [/sensing/camera/traffic_light/image_raw/compressed] }
+    output: [/perception/traffic_light_recognition/traffic_signals]
+    max_latency: { duration: 160ms, source: requirement }

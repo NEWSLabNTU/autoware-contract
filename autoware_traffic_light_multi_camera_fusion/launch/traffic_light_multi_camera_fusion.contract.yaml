@@ -2,13 +2,18 @@
 # Scope namespace: /perception/traffic_light_recognition.
 #
 # Fuses the per-camera results. For each camera of camera_namespaces ([camera6, camera7]
-# here; the node builds the topic names from the parameter, not from remaps) camera_info,
+# on the fine path, [traffic_light] on the rough path; the node builds the topic names from
+# the parameter, not from remaps, so endpoints are declared per camera and the paths and
+# topics are chosen by if: on the list) camera_info,
 # ROIs and signals are joined by exact time (queue 10); each joined set is fused with the
 # other cameras' records no older than message_lifespan (0.12 s) and published with that
 # camera_info's stamp. Event-driven: nothing is published when no camera delivers
 # [AWF-PER-016]. A standalone process [AWF-PER-003].
 # Register: docs/requirements/perception.md (PER).
 rlm: ">=0.3.50"
+
+args:
+  camera_namespaces: {}
 
 nodes:
   traffic_light_multi_camera_fusion:
@@ -31,6 +36,15 @@ nodes:
       camera7_traffic_signals:
         # [AWF-PER-016] L52-L53
         qos: { reliability: reliable, durability: volatile, depth: 1 }
+      traffic_light_camera_info:
+        # [AWF-PER-016] same subscriptions for the rough path's one camera (L51-L55)
+        qos: { reliability: best_effort, durability: volatile, depth: 5 }
+      traffic_light_rois:
+        # [AWF-PER-016] L51
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+      traffic_light_traffic_signals:
+        # [AWF-PER-016] L52-L53
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
       vector_map:
         # [AWF-PER-016] autoware_universe@0.53.2:perception/autoware_traffic_light_multi_camera_fusion/src/traffic_light_multi_camera_fusion_node.cpp:L72 "\"~/input/vector_map\", rclcpp::QoS{1}.transient_local(),"
         qos: { reliability: reliable, durability: transient_local, depth: 1 }
@@ -42,6 +56,7 @@ nodes:
       diagnostics: {}
     paths:
       fuse_camera6:
+        if: "'$(var camera_namespaces)' == '[camera6, camera7]'"
         trigger: { input: [camera6_camera_info, camera6_rois, camera6_traffic_signals] }
         # [AWF-PER-016] autoware_universe@0.53.2:perception/autoware_traffic_light_multi_camera_fusion/src/traffic_light_multi_camera_fusion_node.cpp:L58 "ExactSyncPolicy(10), *(cam_info_subs_.back()), *(roi_subs_.back())," (autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_multi_camera_fusion/traffic_light_multi_camera_fusion.param.yaml:L17 "approximate_sync: false")
         sync: { policy: exact, max_interval: 0ms }
@@ -53,6 +68,7 @@ nodes:
         # [GAP-PER-010] fusion share of the 200 ms bound
         max_latency: { duration: 5ms, source: requirement }
       fuse_camera7:
+        if: "'$(var camera_namespaces)' == '[camera6, camera7]'"
         trigger: { input: [camera7_camera_info, camera7_rois, camera7_traffic_signals] }
         # [AWF-PER-016] the same exact-time join (L58)
         sync: { policy: exact, max_interval: 0ms }
@@ -61,26 +77,54 @@ nodes:
         output: [traffic_signals, diagnostics]
         # [GAP-PER-010]
         max_latency: { duration: 5ms, source: requirement }
+      fuse_traffic_light:
+        if: "'$(var camera_namespaces)' == '[traffic_light]'"
+        trigger: { input: [traffic_light_camera_info, traffic_light_rois, traffic_light_traffic_signals] }
+        # [AWF-PER-016] the same exact-time join (L58)
+        sync: { policy: exact, max_interval: 0ms }
+        # [AWF-PER-016] the same fusion (L177, L192)
+        reads: [vector_map]
+        output: [traffic_signals, diagnostics]
+        # [GAP-PER-010] fusion share, as on the fine path (rough-path bound GAP-PER-012)
+        max_latency: { duration: 5ms, source: requirement }
 
 topics:
   camera6/camera_info:
+    if: "'$(var camera_namespaces)' == '[camera6, camera7]'"
     type: sensor_msgs/msg/CameraInfo
     sub: [traffic_light_multi_camera_fusion/camera6_camera_info]
   camera6/detection/rois:
+    if: "'$(var camera_namespaces)' == '[camera6, camera7]'"
     type: tier4_perception_msgs/msg/TrafficLightRoiArray
     sub: [traffic_light_multi_camera_fusion/camera6_rois]
   camera6/classification/traffic_signals:
+    if: "'$(var camera_namespaces)' == '[camera6, camera7]'"
     type: tier4_perception_msgs/msg/TrafficLightArray
     sub: [traffic_light_multi_camera_fusion/camera6_traffic_signals]
   camera7/camera_info:
+    if: "'$(var camera_namespaces)' == '[camera6, camera7]'"
     type: sensor_msgs/msg/CameraInfo
     sub: [traffic_light_multi_camera_fusion/camera7_camera_info]
   camera7/detection/rois:
+    if: "'$(var camera_namespaces)' == '[camera6, camera7]'"
     type: tier4_perception_msgs/msg/TrafficLightRoiArray
     sub: [traffic_light_multi_camera_fusion/camera7_rois]
   camera7/classification/traffic_signals:
+    if: "'$(var camera_namespaces)' == '[camera6, camera7]'"
     type: tier4_perception_msgs/msg/TrafficLightArray
     sub: [traffic_light_multi_camera_fusion/camera7_traffic_signals]
+  traffic_light/camera_info:
+    if: "'$(var camera_namespaces)' == '[traffic_light]'"
+    type: sensor_msgs/msg/CameraInfo
+    sub: [traffic_light_multi_camera_fusion/traffic_light_camera_info]
+  traffic_light/detection/rois:
+    if: "'$(var camera_namespaces)' == '[traffic_light]'"
+    type: tier4_perception_msgs/msg/TrafficLightRoiArray
+    sub: [traffic_light_multi_camera_fusion/traffic_light_rois]
+  traffic_light/classification/traffic_signals:
+    if: "'$(var camera_namespaces)' == '[traffic_light]'"
+    type: tier4_perception_msgs/msg/TrafficLightArray
+    sub: [traffic_light_multi_camera_fusion/traffic_light_traffic_signals]
   /map/vector_map:
     type: autoware_map_msgs/msg/LaneletMapBin
     sub: [traffic_light_multi_camera_fusion/vector_map]

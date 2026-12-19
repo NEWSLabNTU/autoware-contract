@@ -1,0 +1,49 @@
+# Contract: autoware_perception_launch/launch/traffic_light_recognition/traffic_light_recognition_rough.launch.xml
+# Scope namespace: /perception/traffic_light_recognition. Rough traffic light recognition
+# (component_traffic_light.launch.xml with use_high_accuracy_detection false, as
+# e2e_simulator.launch.xml passes): it includes the rough detector and the occlusion
+# predictor for the one camera 'traffic_light' and the fusion with camera_namespaces
+# [traffic_light] [AWF-PER-021]. Its nodes are contracted beside their own launch files;
+# this file holds the deviations that are per camera instance of the occlusion predictor,
+# the same findings as on the fine path (traffic_light_recognition_fine.contract.yaml).
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.50"
+
+deviations:
+  # sync-budget is a cross-scope diagnostic keyed by the occlusion predictor's FQN
+  - rule: sync-budget
+    at: nodes./perception/traffic_light_recognition/traffic_light/classification/traffic_light_occlusion_predictor.paths.predict_car
+    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal: the top LiDAR delivers a cloud within the 0.5 s window every 100 ms, so the join completes without waiting; the 20 ms budget is the prediction's own (as on the fine path)"
+  - rule: sync-budget
+    at: nodes./perception/traffic_light_recognition/traffic_light/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian
+    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal (see predict_car)"
+  # sync-feasibility compares the wait with the input period; the 0.5 s stamp window
+  # (max_image_cloud_delay) that makes any recent cloud match has no key of its own
+  - rule: sync-feasibility
+    at: nodes./perception/traffic_light_recognition/traffic_light/classification/traffic_light_occlusion_predictor.paths.predict_car.sync
+    reason: "AWF-PER-015: the 50 ms is the wall-clock wait (max_wait_t); a cloud matches when its stamp is within max_image_cloud_delay (0.5 s) of the image, five LiDAR periods, so the window spans the 10 Hz cloud"
+  - rule: sync-feasibility
+    at: nodes./perception/traffic_light_recognition/traffic_light/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian.sync
+    reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see predict_car)"
+  # The fusion builds one subscription set per camera of camera_namespaces; a contract
+  # endpoint takes no condition, so traffic_light_multi_camera_fusion.contract.yaml declares
+  # every camera's endpoints and wires them under if:. The fine path's cameras are unwired
+  # here, recorded where this launch file chooses the list.
+  - rule: endpoint-unwired
+    at: nodes.traffic_light_multi_camera_fusion.sub.camera6_camera_info
+    reason: "AWF-PER-016: traffic_light_recognition_rough.launch.xml L55 passes camera_namespaces [traffic_light], and the fusion node subscribes only per listed camera (traffic_light_multi_camera_fusion_node.cpp L46-L55), so the declared camera6 endpoint does not exist in this tree."
+  - rule: endpoint-unwired
+    at: nodes.traffic_light_multi_camera_fusion.sub.camera6_rois
+    reason: "AWF-PER-016: traffic_light_recognition_rough.launch.xml L55 passes camera_namespaces [traffic_light], and the fusion node subscribes only per listed camera (traffic_light_multi_camera_fusion_node.cpp L46-L55), so the declared camera6 endpoint does not exist in this tree."
+  - rule: endpoint-unwired
+    at: nodes.traffic_light_multi_camera_fusion.sub.camera6_traffic_signals
+    reason: "AWF-PER-016: traffic_light_recognition_rough.launch.xml L55 passes camera_namespaces [traffic_light], and the fusion node subscribes only per listed camera (traffic_light_multi_camera_fusion_node.cpp L46-L55), so the declared camera6 endpoint does not exist in this tree."
+  - rule: endpoint-unwired
+    at: nodes.traffic_light_multi_camera_fusion.sub.camera7_camera_info
+    reason: "AWF-PER-016: traffic_light_recognition_rough.launch.xml L55 passes camera_namespaces [traffic_light], and the fusion node subscribes only per listed camera (traffic_light_multi_camera_fusion_node.cpp L46-L55), so the declared camera7 endpoint does not exist in this tree."
+  - rule: endpoint-unwired
+    at: nodes.traffic_light_multi_camera_fusion.sub.camera7_rois
+    reason: "AWF-PER-016: traffic_light_recognition_rough.launch.xml L55 passes camera_namespaces [traffic_light], and the fusion node subscribes only per listed camera (traffic_light_multi_camera_fusion_node.cpp L46-L55), so the declared camera7 endpoint does not exist in this tree."
+  - rule: endpoint-unwired
+    at: nodes.traffic_light_multi_camera_fusion.sub.camera7_traffic_signals
+    reason: "AWF-PER-016: traffic_light_recognition_rough.launch.xml L55 passes camera_namespaces [traffic_light], and the fusion node subscribes only per listed camera (traffic_light_multi_camera_fusion_node.cpp L46-L55), so the declared camera7 endpoint does not exist in this tree."

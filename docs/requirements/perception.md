@@ -5,7 +5,8 @@ starts through `component_perception.launch.xml` and `component_traffic_light.la
 with their defaults: LiDAR-only object recognition (`lidar_detection_model:=centerpoint`,
 rule-based clustering in parallel, no object validator), rule-based ground segmentation,
 the pointcloud-based occupancy grid, and fine traffic light recognition on `camera6` and
-`camera7`. The sensor side up to `/sensing/lidar/concatenated/pointcloud` is in
+`camera7`; `e2e_simulator.launch.xml` runs rough recognition on the one camera
+`traffic_light` instead (AWF-PER-021, GAP-PER-012). The sensor side up to `/sensing/lidar/concatenated/pointcloud` is in
 [sensing.md](sensing.md). Citations use the names and versions of [../sources.md](../sources.md);
 tagging rules are in [../provenance.md](../provenance.md). Every line number was re-read at
 the pinned version. Class-2 and class-3 numbers are ours with their arithmetic;
@@ -192,7 +193,7 @@ are not on either path.
 
 ### AWF-PER-016 — multi-camera fusion: exact-time per camera, 0.12 s lifespan, camera stamp out
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_traffic_light_multi_camera_fusion/launch/traffic_light_multi_camera_fusion.contract.yaml — nodes.traffic_light_multi_camera_fusion; autoware_launch/launch/component_traffic_light.contract.yaml — header
+- **Applies to:** autoware_traffic_light_multi_camera_fusion/launch/traffic_light_multi_camera_fusion.contract.yaml — nodes.traffic_light_multi_camera_fusion; autoware_launch/launch/component_traffic_light.contract.yaml — header; autoware_perception_launch/launch/traffic_light_recognition_{fine,rough}.contract.yaml — deviations (the other path's cameras' endpoints are unwired, as the node subscribes only per listed camera)
 - **Statement:** For each camera, camera_info (sensor-data QoS), ROIs and signals (QoS 1) are joined by exact time (queue 10). Each joined set is fused with the other cameras' records no older than `message_lifespan` = 0.12 s relative to the newest record, and the result is published (QoS{1}) with that camera_info's stamp. The node is event-driven: it publishes nothing when no camera delivers.
 - **Citation:**
   - autoware_universe@0.53.2:perception/autoware_traffic_light_multi_camera_fusion/src/traffic_light_multi_camera_fusion_node.cpp:L55 "this, cam_info_topic, rclcpp::SensorDataQoS().get_rmw_qos_profile()));", L58 "ExactSyncPolicy(10), *(cam_info_subs_.back()), *(roi_subs_.back()),", L76 "signal_pub_ = create_publisher<NewSignalArrayType>(\"~/output/traffic_signals\", rclcpp::QoS{1});"
@@ -240,6 +241,18 @@ are not on either path.
   - autoware_launch@0.53.0:autoware_launch/launch/planning_simulator/perception_simulation.launch.xml:L94-L96 "<include file=\"$(find-pkg-share autoware_multi_object_tracker)/launch/multi_object_tracker.launch.xml\">" ... "<arg name=\"input/detection01/channel\" value=\"detected_objects\"/>"
 - **Status:** adopted (the unwired endpoint is kept as a deviation in the planning simulator: the grammar has no condition on an endpoint)
 
+
+### AWF-PER-021 — rough traffic light recognition: map-based ROIs straight to the classifiers, one camera
+- **Class:** 1 (AWF)
+- **Applies to:** autoware_perception_launch/launch/traffic_light_detector_rough.contract.yaml — header, deviations (expected ROIs unread); autoware_perception_launch/launch/traffic_light_recognition_rough.contract.yaml, autoware_launch/launch/component_traffic_light.contract.yaml, autoware_traffic_light_map_based_detector/launch/traffic_light_map_based_detector.contract.yaml — header; input to GAP-PER-012
+- **Statement:** `e2e_simulator.launch.xml` sets `traffic_light_recognition/use_high_accuracy_detection` false, so `component_traffic_light.launch.xml` launches `traffic_light_recognition_rough.launch.xml` instead of the fine path: one camera, namespace `traffic_light`, whose map-based detector publishes its ROIs to `/perception/traffic_light_recognition/traffic_light/detection/rois`, read directly by the car and pedestrian classifiers (exact-time join with the image, AWF-PER-014), the ROI visualizer and the occlusion predictor; the fusion runs with `camera_namespaces` `[traffic_light]`. No fine detector is launched, so the detector's expected ROIs, which it always publishes, have no subscriber.
+- **Citation:**
+  - autoware_launch@0.53.0:autoware_launch/launch/e2e_simulator.launch.xml:L84 "<arg name=\"traffic_light_recognition/use_high_accuracy_detection\" value=\"false\"/>"
+  - autoware_launch@0.53.0:autoware_launch/launch/components/component_traffic_light.launch.xml:L97 "<group unless=\"$(var traffic_light_recognition/use_high_accuracy_detection)\">"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_launch/launch/traffic_light_recognition/traffic_light_recognition_rough.launch.xml:L30 "<arg name=\"camera_namespace\" value=\"traffic_light\"/>", L55 "<arg name=\"camera_namespaces\" value=\"[traffic_light]\"/>"
+  - autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_launch/launch/traffic_light_recognition/traffic_light_detector_rough.launch.xml:L28 "<let name=\"camera/rois\" value=\"/perception/traffic_light_recognition/$(var camera_namespace)/detection/rois\"/>", L43 "<arg name=\"expect/rois\" value=\"expect/rois\"/>", L44 "<arg name=\"output/rois\" value=\"$(var camera/rois)\"/>", L58 "<remap from=\"~/input/rois\" to=\"$(var camera/rois)\"/>", L76 "<param name=\"use_high_accuracy_detection\" value=\"false\"/>"
+  - autoware_universe@0.53.2:perception/autoware_traffic_light_map_based_detector/src/traffic_light_map_based_detector_node.cpp:L57-L58 "expect_roi_pub_ =" "this->create_publisher<tier4_perception_msgs::msg::TrafficLightRoiArray>(\"~/expect/rois\", 1);", L88 "expect_roi_pub_->publish(result.expect_rois);"
+- **Status:** adopted
 ## Class 2 — missing from AWF
 
 ### GAP-PER-001 — the 250 ms of GAP-E2E-002, allocated: 100 + 20 + 100 + 25 + 5
@@ -325,7 +338,7 @@ are not on either path.
 
 ### GAP-PER-010 — camera stamp to traffic signals within 200 ms
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_launch/launch/component_traffic_light.contract.yaml — event_chains.{camera6_to_traffic_signals,camera7_to_traffic_signals}.max_latency = 200 ms; paths.*.max_latency of autoware_perception_launch/launch/traffic_light_detector_fine.contract.yaml (decompressor 10, fine detector 40, each classifier 25), autoware_traffic_light_map_based_detector/launch/traffic_light_map_based_detector.contract.yaml (20), autoware_traffic_light_occlusion_predictor/launch/traffic_light_occlusion_predictor.contract.yaml (20 per traffic light type; deviations record that the 50 ms cloud wait is not budgeted), autoware_traffic_light_multi_camera_fusion/launch/traffic_light_multi_camera_fusion.contract.yaml (5 per camera), autoware_traffic_light_arbiter/launch/traffic_light_arbiter.contract.yaml (2), autoware_crosswalk_traffic_light_estimator/launch/crosswalk_traffic_light_estimator.contract.yaml (3 ms)
+- **Applies to:** autoware_launch/launch/component_traffic_light.contract.yaml — event_chains.{camera6_to_traffic_signals,camera7_to_traffic_signals}.max_latency = 200 ms; paths.*.max_latency of autoware_perception_launch/launch/traffic_light_detector_fine.contract.yaml (decompressor 10, fine detector 40, each classifier 25), autoware_traffic_light_map_based_detector/launch/traffic_light_map_based_detector.contract.yaml (20), autoware_traffic_light_occlusion_predictor/launch/traffic_light_occlusion_predictor.contract.yaml (20 per traffic light type; deviations record that the 50 ms cloud wait is not budgeted), autoware_traffic_light_multi_camera_fusion/launch/traffic_light_multi_camera_fusion.contract.yaml (5 per camera), autoware_traffic_light_arbiter/launch/traffic_light_arbiter.contract.yaml (2), autoware_crosswalk_traffic_light_estimator/launch/crosswalk_traffic_light_estimator.contract.yaml (3 ms); the same shares on the rough path (autoware_perception_launch/launch/traffic_light_detector_rough.contract.yaml, fusion's fuse_traffic_light), whose bound is GAP-PER-012; the occlusion predictor's deviations are per camera in autoware_perception_launch/launch/traffic_light_recognition_{fine,rough}.contract.yaml
 - **Statement:** From the camera stamp to the publication of `/perception/traffic_light_recognition/traffic_signals` carrying it: at most 200 ms.
 - **Reason:** APER-002 has no reference value (AWF-PER-002). The output keeps the camera stamp (AWF-PER-016, -017), and the planning validator drops signals older than 0.5 s (AWF-PLN-018); the planners poll them on their 10 Hz tick. 200 ms of recognition + up to 100 ms of polling wait + transport keeps the signal well inside 0.5 s at use. Arithmetic: 50 ms exposure to arrival (GAP-SEN-012) + max(decompression 10, map-based detector 20, which runs in parallel on camera_info and finds the TF within one 20 ms EKF period, AWF-LOC-003) + fine detector 40 + classifiers 25 (in parallel) + occlusion predictor 20 + fusion, arbiter, estimator 10 + five inter-process hops at 4 ms = 185 ms, rounded to 200 ms. The occlusion predictor's 50 ms cloud wait (AWF-PER-015) is not budgeted: the top LiDAR delivers a cloud within its 0.5 s window every 100 ms, so the wait is a fault case.
 - **Inputs:** AWF-PER-002, AWF-PER-013, AWF-PER-015, AWF-PER-016, AWF-PER-017, AWF-PLN-018, AWF-LOC-003, GAP-SEN-012
@@ -341,6 +354,15 @@ are not on either path.
 - **Status:** proposed (a deployment that drives without traffic lights may exclude it, with the exclusion stated in its safety case)
 - **Autoware 2.1.0 meets it:** no — a graph and parameter change
 
+
+### GAP-PER-012 — rough path: camera stamp to traffic signals within 160 ms
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_launch/launch/component_traffic_light.contract.yaml — event_chains.traffic_light_to_traffic_signals.max_latency = 160 ms (when use_high_accuracy_detection is false); the per-node shares are GAP-PER-010's (traffic_light_detector_rough.contract.yaml: decompressor 10, each classifier 25; map-based detector 20, occlusion predictor 20, fusion 5, arbiter 2, estimator 3)
+- **Statement:** On the rough path (AWF-PER-021), from the camera stamp to the publication of `/perception/traffic_light_recognition/traffic_signals` carrying it: at most 160 ms.
+- **Reason:** GAP-PER-010's arithmetic without the fine detector, which the rough path does not launch: 50 ms exposure to arrival (GAP-SEN-012) + max(decompression 10, map-based detector 20, in parallel on camera_info; its ROIs now go straight to the classifiers' exact-time join) + classifiers 25 (in parallel) + occlusion predictor 20 + fusion, arbiter, estimator 10 + five inter-process hops at 4 ms (the fine detector shared the classifiers' container, so no hop goes with it) = 145 ms, rounded to 160 ms, which is the fine bound (200 ms) less the fine detector's 40 ms. Keeping 200 ms would let the rough path spend the 40 ms the detector no longer needs and hide a slow classifier or occlusion stage; the signal stays inside the planning validator's 0.5 s either way (AWF-PLN-018). The occlusion predictor's 50 ms cloud wait is a fault case, as on the fine path.
+- **Inputs:** GAP-PER-010, AWF-PER-021, AWF-PER-013, AWF-PER-014, AWF-PER-015, AWF-PER-016, AWF-PLN-018, GAP-SEN-012
+- **Status:** proposed (confirm with `play_launch measure`)
+- **Autoware 2.1.0 meets it:** unknown — measure
 ## Class 3 — recommended
 
 ### REC-PER-001 — tracker diagnostic thresholds set to the measurement-age bound
