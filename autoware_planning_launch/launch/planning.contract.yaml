@@ -16,7 +16,7 @@
 # [REC-PLN-005] measure the stage budgets below from each node's ~/debug/processing_time_ms
 #   and the validator status latency before tightening them.
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.54"
 
 deviations:
   # The validator's collision checkers read the obstacle cloud only when the next trajectory
@@ -31,6 +31,16 @@ deviations:
   - rule: chain-latency
     at: event_chains.obstacle_pointcloud_to_trajectory
     reason: "GAP-PLN-004, missed by the stock configuration: 1010 ms (1000 ms validator wait from AWF-PLN-017's 1.0 s threshold + 10 ms) against 290 ms; see chain-sampling-feasibility above (#128)"
+  # The first trajectory that obeys a new velocity limit waits one planning period for the
+  # next trajectory to reach the velocity smoother (100 ms at planning_hz 10), then the
+  # smoother, a hop and the validator: 135 ms. Autoware's own planning offset is 100 ms
+  # (AWF-SYS-039), so its model of the comfortable stop understates the planning wait.
+  - rule: chain-sampling-feasibility
+    at: event_chains.velocity_limit_to_trajectory
+    reason: "GAP-PLN-011, missed by stock Autoware: the 100 ms wait for the next trajectory (planning_hz 10, AWF-E2E-004) alone equals AWF-SYS-039's 100 ms planning offset (#119)"
+  - rule: chain-latency
+    at: event_chains.velocity_limit_to_trajectory
+    reason: "GAP-PLN-011, missed by stock Autoware: earliest route 135 ms (100 ms wait + smoother 15 + hop 10 + validator 10) against AWF-SYS-039's 100 ms planning offset (#119)"
 
 event_chains:
   # [GAP-PLN-003] two planning periods from the tick to /planning/trajectory: one for the
@@ -60,12 +70,16 @@ event_chains:
     trigger: { input: [/perception/obstacle_segmentation/pointcloud] }
     output: [/planning/trajectory]
     max_latency: { duration: 290ms, source: requirement }
-  # [GAP-PLN-011] the MRM comfortable stop acts only through this limit: up to one period
-  #   until the next trajectory reaches the velocity smoother + smoother and validator
+  # [GAP-PLN-011] the MRM comfortable stop acts only through this limit, and the first
+  #   trajectory that obeys it is the velocity smoother's (route: earliest); the behavior
+  #   path planner's fully replanned route is reported as info (chain-latest-route).
+  #   [AWF-SYS-039] the bound is Autoware's own planning offset, the one GAP-SYS-009's
+  #   comfortable-stop settle charges; stock Autoware misses it (deviations above, #119)
   velocity_limit_to_trajectory:
     trigger: { input: [/planning/scenario_planning/max_velocity] }
     output: [/planning/trajectory]
-    max_latency: { duration: 200ms, source: requirement }
+    route: earliest
+    max_latency: { duration: 100ms, source: requirement }
 
 # [AWF-PLN-038] the AD API still subscribes three factor topics that no Autoware 2.1.0 node
 #   publishes, under any launch configuration (pre-motion-velocity-planner names); only a
