@@ -10,7 +10,7 @@
 # The concatenated LiDAR cloud is produced by the sensing launch, out of
 # this contract's scope; only its type is stated here.
 # Register: docs/requirements/localization.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.55"
 
 nodes:
   crop_box_filter_measurement_range:
@@ -18,6 +18,11 @@ nodes:
       input:
         # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);"
         qos: { reliability: best_effort }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
+        # [GAP-SEN-006] the concatenated cloud is published at most one rotation (read from the
+        #   top LiDAR's driver, AWF-SEN-008) + 50 ms after its stamp, the first point of the oldest scan
+        max_publish_age: 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed) + 50ms
     pub:
       output:
         # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
@@ -33,6 +38,8 @@ nodes:
       input:
         # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);"
         qos: { reliability: best_effort }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
     pub:
       output:
         # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
@@ -48,6 +55,8 @@ nodes:
       input:
         # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);"
         qos: { reliability: best_effort }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
     pub:
       output:
         # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
@@ -63,7 +72,6 @@ topics:
   /sensing/lidar/concatenated/pointcloud:
     type: sensor_msgs/msg/PointCloud2
     sub: [crop_box_filter_measurement_range/input]
-    external: pub
   /localization/util/measurement_range/pointcloud:
     type: sensor_msgs/msg/PointCloud2
     pub: [crop_box_filter_measurement_range/output]

@@ -2,7 +2,7 @@
 
 ## play_launch (Linux checker and realizer)
 
-Needs play_launch main ≥ 121ddc07, which embeds rlm v0.3.54 (a chain judged on its earliest route, lazy lets and no stale deviation under an item `if:` drops, a link bound read from the launch tree, linear reaction walk #78, routed chains #46/#47, a chain starts at the publication of its input #86, a path names the sampled inputs it reads #31/#120, a storing callback is a triggered hop, rates derived once). `planning_simulator.launch.xml` checks in about 20 s and `autoware.launch.xml` in about 40 s. Build from source on ROS 2 Humble:
+Needs play_launch main ≥ 3dea6e44, which embeds rlm v0.3.55 (a subscriber's publish age `max_publish_age` judged by walking upstream to the stamp's origin, `source_latency` at an origin, `outages`, a chain judged on its earliest route, lazy lets and no stale deviation under an item `if:` drops, a link bound read from the launch tree, linear reaction walk #78, routed chains #46/#47, a chain starts at the publication of its input #86, a path names the sampled inputs it reads #31/#120, a storing callback is a triggered hop, rates derived once). `planning_simulator.launch.xml` checks in about 20 s and `autoware.launch.xml` in about 40 s. Build from source on ROS 2 Humble:
 
 ```bash
 git clone --recurse-submodules https://github.com/NEWSLabNTU/play_launch

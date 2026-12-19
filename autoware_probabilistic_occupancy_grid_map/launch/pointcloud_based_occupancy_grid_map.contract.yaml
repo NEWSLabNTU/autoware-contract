@@ -10,7 +10,7 @@
 # [REC-PER-004] add a topic monitor on /perception/occupancy_grid_map/map (10 Hz nominal,
 #   0.3 s timeout) linked into /autoware/perception.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.48"
+rlm: ">=0.3.55"
 
 nodes:
   occupancy_grid_map_node:
@@ -18,9 +18,18 @@ nodes:
       obstacle_pointcloud:
         # [AWF-PER-005] autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/pointcloud_based_occupancy_grid_map/pointcloud_based_occupancy_grid_map_node.cpp:L70 "\"~/input/obstacle_pointcloud\", rclcpp::SensorDataQoS{}.keep_last(1),"
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
       raw_pointcloud:
         # [AWF-PER-005] autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/pointcloud_based_occupancy_grid_map/pointcloud_based_occupancy_grid_map_node.cpp:L73 "\"~/input/raw_pointcloud\", rclcpp::SensorDataQoS{}.keep_last(1),"
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
+        # [GAP-SEN-006] the concatenated cloud is published at most one rotation (read from the
+        #   top LiDAR's driver, AWF-SEN-008) + 50 ms after its stamp, the first point of the oldest scan
+        max_publish_age: 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed) + 50ms
+        # [GAP-SEN-005] at least 9 Hz of the 10 Hz cloud: one late collector per second
+        min_rate: 9Hz
     pub:
       occupancy_grid_map:
         # [AWF-PER-001] autoware_universe@0.53.2:perception/autoware_probabilistic_occupancy_grid_map/src/pointcloud_based_occupancy_grid_map/pointcloud_based_occupancy_grid_map_node.cpp:L76 "occupancy_grid_map_pub_ = create_publisher<OccupancyGrid>(\"~/output/occupancy_grid_map\", 1);"

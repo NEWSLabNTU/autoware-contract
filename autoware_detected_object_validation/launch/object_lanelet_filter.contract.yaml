@@ -14,6 +14,8 @@ nodes:
       input_object:
         # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_detected_object_validation/src/lanelet_filter/lanelet_filter_base.cpp:L109 "\"input/object\", rclcpp::QoS{1},"
         qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLT-004] one same_host hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_host) ms
       vector_map:
         # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_detected_object_validation/src/lanelet_filter/lanelet_filter_base.cpp:L104 "\"input/vector_map\", rclcpp::QoS{1}.transient_local(),"
         qos: { reliability: reliable, durability: transient_local, depth: 1 }

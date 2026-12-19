@@ -13,7 +13,7 @@
 # Consumers: the occupancy grid and the clustering branch (this subsystem), the planners,
 # the planning validator, AEB and the collision detector.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.48"
+rlm: ">=0.3.55"
 
 nodes:
   crop_box_filter:
@@ -21,6 +21,13 @@ nodes:
       input:
         # [AWF-PER-004] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);", L77 "declare_parameter(\"max_queue_size\", 5)"
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
+        # [GAP-SEN-006] the concatenated cloud is published at most one rotation (read from the
+        #   top LiDAR's driver, AWF-SEN-008) + 50 ms after its stamp, the first point of the oldest scan
+        max_publish_age: 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed) + 50ms
+        # [GAP-SEN-005] at least 9 Hz of the 10 Hz cloud: one late collector per second
+        min_rate: 9Hz
     pub:
       output:
         # [AWF-PER-004] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
@@ -37,6 +44,8 @@ nodes:
       input:
         # [AWF-PER-004] autoware_universe@0.53.2:perception/autoware_ground_segmentation/src/scan_ground_filter/node.cpp:L40 ": autoware::pointcloud_preprocessor::AgnocastFilter(\"ScanGroundFilter\", options)" (Filter base, filter.cpp L181)
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
     pub:
       output:
         # [AWF-PER-004] Filter base output, autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"

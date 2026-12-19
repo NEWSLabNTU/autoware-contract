@@ -64,14 +64,14 @@ let:
   #   (the sample kit: 600 rpm, 100 ms); the cloud's stamp is the scan's first point
   #   (AWF-SEN-009), so a cloud is one rotation old when its driver publishes it
   scan_period: 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed)
-  # [GAP-SEN-006] the concatenated cloud's age at its consumers: the rotation plus the
-  #   per-LiDAR chains' 50 ms share (the {top,left,right}_scan_to_cloud bound)
+  # [GAP-SEN-006] the concatenated cloud's publish age (its consumers' max_publish_age): the
+  #   rotation plus the per-LiDAR chains' 50 ms share (the {top,left,right}_scan_to_cloud bound)
   cloud_age: $(let scan_period) + 50ms
   # [GAP-E2E-001] from the scan's first point to the command, the chain may spend the
   #   deployment's share of the obstacle stop margin at the ODD speed; the rest is kept
   #   for the actuation delay (AWF-SYS-039: 200 ms = 0.83 m at 4.17 m/s), localization
   #   error and the brake's deviation from the planned stop profile. The chain starts at
-  #   the concatenated cloud, so the cloud's age at arrival is taken off its bound (#76)
+  #   the concatenated cloud's publication, so the cloud's publish age is taken off its bound (#76)
   obstacle_budget: $(let stop_margin) * $(var obstacle_chain_margin_share) / $(let odd_speed) - $(let cloud_age)
 
 event_chains:

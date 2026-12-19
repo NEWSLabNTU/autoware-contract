@@ -12,7 +12,7 @@
 #   completed in 300 ms.
 # [REC-PER-002] cuda_blackboard's fixed SensorDataQoS (keep-last 5) should be keep-last 1.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.48"
+rlm: ">=0.3.55"
 
 nodes:
   lidar_centerpoint:
@@ -20,6 +20,13 @@ nodes:
       pointcloud:
         # [AWF-PER-006] cuda_blackboard@0.5.0:src/cuda_blackboard_subscriber.cpp:L64 "topic_name, rclcpp::SensorDataQoS()," (keep-last 5); autoware_universe@0.53.2:perception/autoware_lidar_centerpoint/src/node.cpp:L215 "std::make_unique<cuda_blackboard::CudaBlackboardSubscriber<cuda_blackboard::CudaPointCloud2>>("
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
+        # [GAP-SEN-006] the concatenated cloud is published at most one rotation (read from the
+        #   top LiDAR's driver, AWF-SEN-008) + 50 ms after its stamp, the first point of the oldest scan
+        max_publish_age: 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed) + 50ms
+        # [GAP-SEN-005] at least 9 Hz of the 10 Hz cloud: one late collector per second
+        min_rate: 9Hz
     pub:
       objects:
         # [AWF-PER-006] autoware_universe@0.53.2:perception/autoware_lidar_centerpoint/src/node.cpp:L219 "\"~/output/objects\", rclcpp::QoS{1});"

@@ -16,7 +16,7 @@
 # ever [AWF-VEH-019], so the simulator never shows a vehicle-side stop on command silence
 # (GAP-VEH-001). [REC-VEH-003] give it the vehicle's command watchdog.
 # Register: docs/requirements/vehicle.md (VEH, simulator-only entries).
-rlm: ">=0.3.48"
+rlm: ">=0.3.55"
 
 args:
   # simulator.launch.xml L125-L126: pose_only with the pose_twist_estimator localization
@@ -89,10 +89,12 @@ nodes:
       twist: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
       # [AWF-VEH-016] autoware_simple_planning_simulator@1.1.0:autoware_simple_planning_simulator/src/simple_planning_simulator/simple_planning_simulator_core.cpp:L179 "pub_steer_ = create_publisher<SteeringReport>(\"output/steering\", QoS{1});"
       steering: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
-      # [AWF-VEH-016]
-      odometry: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
-      # [AWF-VEH-016]
-      acceleration: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-016] [AWF-VEH-017] stamped with the publish time (L831/L867 "msg.header.stamp = get_clock()->now();"),
+      #   so no age has passed at publication
+      odometry: { qos: { reliability: reliable, durability: volatile, depth: 1 }, source_latency: 0ms }
+      # [AWF-VEH-016] [AWF-VEH-017] stamped with the publish time (L831/L867 "msg.header.stamp = get_clock()->now();"),
+      #   so no age has passed at publication
+      acceleration: { qos: { reliability: reliable, durability: volatile, depth: 1 }, source_latency: 0ms }
       # [AWF-VEH-016]
       pose: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
       # [AWF-VEH-016]

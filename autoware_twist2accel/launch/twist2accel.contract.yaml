@@ -17,6 +17,8 @@ nodes:
         # [AWF-LOC-001] autoware-documentation@e4a457b:docs/design/autoware-architecture-v1/components/localization/index.md:L207 "50 Hz or more"
         #   (acceleration output; one output per odometry input, so the input must keep 50 Hz)
         min_rate: 50Hz
+        # [GAP-PLT-004] one same_host hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_host) ms
       twist:
         # [AWF-LOC-021] autoware_core@1.10.0:localization/autoware_twist2accel/src/twist2accel.cpp:L33 "\"input/twist\", 1, std::bind(&Twist2Accel::callback_twist_with_covariance, this, _1));"
         qos: { depth: 1 }

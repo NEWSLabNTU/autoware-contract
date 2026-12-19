@@ -14,6 +14,8 @@ nodes:
       odom_in:
         # [AWF-LOC-020] autoware_core@1.10.0:localization/autoware_stop_filter/src/stop_filter_node.cpp:L27 "\"input/odom\", 1,"
         qos: { depth: 1 }
+        # [GAP-PLT-004] one same_host hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_host) ms
     pub:
       odom_out:
         # [AWF-LOC-002] autoware_core@1.10.0:common/autoware_component_interface_specs/include/autoware/component_interface_specs/localization.hpp:L49-L52 "static constexpr size_t depth = 1;"

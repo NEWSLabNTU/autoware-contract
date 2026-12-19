@@ -4,7 +4,7 @@
 # (a multi-threaded executor: the two nodes run in parallel, each node's callbacks
 # serialize), and the standalone shift decider.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.50"
+rlm: ">=0.3.55"
 
 let:
   # [AWF-SYS-037] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/common.param.yaml:L16 "max_vel: 4.17           # max velocity limit [m/s]"
@@ -288,6 +288,9 @@ nodes:
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
+        # [GAP-CTL-018] the controller stamps its command on its tick and publishes within its 7 ms
+        #   control path (GAP-CTL-001): the publish age beside the 300 ms after publication
+        max_publish_age: { duration: 7ms, source: requirement }
       # [AWF-CTL-012] autoware_universe@0.53.2:control/autoware_shift_decider/include/autoware/shift_decider/autoware_shift_decider.hpp:L51-L52 "autoware_system_msgs::msg::AutowareState>(this, "input/state");"
       state: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
       # [AWF-CTL-012] autoware_universe@0.53.2:control/autoware_shift_decider/include/autoware/shift_decider/autoware_shift_decider.hpp:L55-L56 "autoware_vehicle_msgs::msg::GearReport>(this, "input/current_gear");"
@@ -315,28 +318,37 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L258 "if (input_timeout_ < (now() - kinematics_ptr->header.stamp).seconds()) {"
-        max_outage: { duration: 3s, param: input_timeout, source: requirement }
+        max_outage: $(param input_timeout) s - 31ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
+        # [AWF-CTL-024] input_timeout is a header.stamp age: the kinematic state's publish age (GAP-LOC-001
+        #   10 ms tick + one same_host hop + GAP-LOC-011 1 ms: 21 ms) and the hop come out of it
+        max_publish_age: { duration: 21ms, source: requirement }
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L59 "autoware_utils::InterProcessPollingSubscriber<Trajectory> sub_trajectory_{this, "trajectory"};"
       trajectory:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L267 "if (input_timeout_ < (now() - trajectory_ptr->header.stamp).seconds()) {"
-        max_outage: { duration: 3s, param: input_timeout, source: requirement }
+        max_outage: $(param input_timeout) s - 210ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
+        # [AWF-CTL-024] input_timeout is a header.stamp age: the trajectory's publish age (the 200 ms
+        #   planning chain from the planner's tick stamp, GAP-PLN-003) and the hop come out of it
+        max_publish_age: { duration: 200ms, source: requirement }
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L60-L61 "autoware_utils::InterProcessPollingSubscriber<Control> sub_trajectory_follower_control_cmd_{"
       trajectory_follower_control_cmd:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L276 "if (input_timeout_ < (now() - trajectory_follower_control_cmd_ptr->stamp).seconds()) {"
-        max_outage: { duration: 3s, param: input_timeout, source: requirement }
+        max_outage: $(param input_timeout) s - 17ms
         link: same_process
         # [GAP-PLT-004] one same_process hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
+        # [AWF-CTL-024] input_timeout is a stamp age: the command's publish age (the controller's 7 ms
+        #   control path, GAP-CTL-001) and the hop come out of it
+        max_publish_age: { duration: 7ms, source: requirement }
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L62 "autoware_utils::InterProcessPollingSubscriber<Control> sub_control_cmd_{this, "control_cmd"};"
       control_cmd:
         sampled: true
@@ -543,6 +555,11 @@ services:
 
 # [AWF-CTL-046] is_stopped's only subscriber, predicted_path_checker, is off by default
 deviations:
+  # GAP-PLN-003's 200 ms planning chain leaves its hops 10 ms; the publish-age walk charges each
+  # at the class bound
+  - rule: publish-age-exceeds
+    at: sub_endpoints./control/autoware_operation_mode_transition_manager/trajectory.max_publish_age
+    reason: "AWF-CTL-024: the trajectory's publish age is 260 ms against GAP-PLN-003's 200 ms at the sample deployment: GAP-PLN-013's stage budgets leave 10 ms for the chain's hops, which the walk charges at the sample's unsourced 10 ms per hop (GAP-PLT-004)"
   - rule: dangling-entity
     at: topics./control/vehicle_cmd_gate/is_stopped
     reason: "AWF-CTL-046: the only subscriber of is_stopped is predicted_path_checker (predicted_path_checker_node.cpp:L41), launched only with launch_predicted_path_checker, false by default (control_checker.launch.xml:L7, default_preset.yaml:L35-L36) and not contracted. Nothing reads it in the default deployment."

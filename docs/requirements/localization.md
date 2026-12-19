@@ -177,7 +177,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 - **Class:** 1 (AWF)
 - **Applies to:** autoware_pose_initializer/launch/pose_initializer.contract.yaml — sub.gnss_pose_cov.{qos,sampled,max_outage}, paths.{on_initialize,align}.reads
 - **Citation:** autoware_launch@0.53.0:autoware_universe_launch/autoware_localization_config/config/pose_initializer.param.yaml:L20 "gnss_pose_timeout: 3.0 # [sec]"; autoware_core@1.10.0:localization/autoware_pose_initializer/src/gnss_module.cpp:L53 "if (is_pose_stale(rclcpp::Time(pose_->header.stamp), clock_->now(), timeout_)) {"
-- **Statement:** The cached GNSS pose is used for initialization only if it is at most 3.0 s old.
+- **Statement:** The cached GNSS pose is used for initialization only if it is at most 3.0 s old (header.stamp). No publish age is written: it would start at the u-blox driver, whose source latency no AWF document or register entry gives, and gnss_poser's on_fix path has no budget.
 - **Status:** adopted
 
 ### AWF-LOC-025 — pose initializer stop-check input and reset output, depth 1
@@ -328,7 +328,7 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_gyro_odometer/launch/gyro_odometer.contract.yaml — sub.*.max_outage; autoware_ekf_localizer/launch/ekf_localizer.contract.yaml — sub.in_twist_with_covariance.min_rate
 - **Statement:** The vehicle twist and the IMU are each at most 0.2 s old (absolute, now - stamp) at gyro_odometer, and the fused twist reaches the EKF at 25 Hz or more.
-- **Reason:** gyro_odometer's timeout is relative (AWF-LOC-018): a common stall of both inputs (one CAN gateway, one driver host) produces no timeout; only the EKF notices, after 1 s. The 0.2 s reuses AWF's own window. 25 Hz = one twist update at least every second EKF tick, below the 30 Hz floor of the vehicle status (GAP-VEH-002) to allow one lost pairing in six.
+- **Reason:** gyro_odometer's timeout is relative (AWF-LOC-018): a common stall of both inputs (one CAN gateway, one driver host) produces no timeout; only the EKF notices, after 1 s. The 0.2 s reuses AWF's own window. 25 Hz = one twist update at least every second EKF tick, below the 30 Hz floor of the vehicle status (GAP-VEH-002) to allow one lost pairing in six.  Spans (rlm v0.3.55): the 0.2 s is written as the hop + silence after publication; the inputs' publish ages (vehicle interface, IMU driver) have no number (GAP-VEH-003, GAP-SEN-002), so no max_publish_age is written.
 - **Inputs:** AWF-LOC-018, GAP-VEH-002
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** no — gyro_odometer ages each input against the newer of the two stamps, never now(); the EKF has no twist-rate check below 50 ticks; add an absolute age check
@@ -417,8 +417,8 @@ ours, with their arithmetic; `proposed` means a HARA or a measurement
 ### GAP-SEN-002 — raw IMU at most 100 ms old at the corrector
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_imu_corrector/launch/imu_corrector.contract.yaml — sub.input.max_outage
-- **Statement:** The raw IMU sample is at most 100 ms old when the corrector receives it.
-- **Reason:** As GAP-VEH-003: both gyro_odometer inputs within 100 ms keep their spread under the 0.2 s pairing window (AWF-LOC-018).
+- **Statement:** The raw IMU sample is received at most 100 ms after its publication (max_latency + max_outage). Its age at publication (the driver's capture to publish) adds to that and is not bounded: no register entry or AWF document gives the IMU driver's source latency, so no max_publish_age is written.
+- **Reason:** As GAP-VEH-003: both gyro_odometer inputs within 100 ms keep their spread under the 0.2 s pairing window (AWF-LOC-018). Spans (rlm v0.3.55): the 100 ms were the time from publication to receipt (hop + silence); the publish age is the sensor kit's driver's, the topic's `external.source_latency` (the sample kit runs no IMU driver, AWF-SEN-006). rlm v0.3.55 takes that key only as a literal on the topic, so a deployment cannot pass it as a launch argument; it stays unwritten until rlm reads it from the launch tree.
 - **Inputs:** AWF-LOC-018, GAP-VEH-003
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** unknown — measure (imu_corrector_core.cpp callback_imu makes no age check; freshness depends on driver and transport)

@@ -21,6 +21,8 @@ nodes:
         # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);", L77 "declare_parameter(\"max_queue_size\", 5)"
         #   [REC-SEN-004] depth 1 would drop a scan instead of queueing five stale ones
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
     pub:
       output:
         # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
@@ -39,6 +41,8 @@ nodes:
         # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);", L77 "declare_parameter(\"max_queue_size\", 5)"
         #   [REC-SEN-004] depth 1 would drop a scan instead of queueing five stale ones
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
     pub:
       output:
         # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"

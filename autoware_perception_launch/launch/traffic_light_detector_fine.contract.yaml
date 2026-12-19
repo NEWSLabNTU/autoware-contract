@@ -14,7 +14,13 @@
 # The sample sensor kit publishes no camera image or camera_info (#65): the camera
 # topics come from outside this tree until a kit provides them.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.48"
+rlm: ">=0.3.55"
+
+deviations:
+  # the camera's source latency cannot be stated (see topics)
+  - rule: publish-age-unbounded
+    at: nodes.traffic_light_image_decompressor.sub.compressed_image.max_publish_age
+    reason: "GAP-SEN-012: the camera is outside the tree (AWF-SEN-017) and its exposure-to-publication time is the deployment's; rlm v0.3.55 reads external.source_latency only as a literal, so no launch argument can state it"
 
 args:
   camera_namespace: {}
@@ -34,6 +40,9 @@ nodes:
       compressed_image:
         # [AWF-PER-014] autoware_universe@0.53.2:sensing/autoware_image_transport_decompressor/src/image_transport_decompressor_node.cpp:L31 "\"~/input/compressed_image\", rclcpp::SensorDataQoS(),"
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
+        # [GAP-SEN-012] the image is published at most 50 ms after exposure; the camera is
+        #   outside the tree (AWF-SEN-017), so its source latency is the deployment's
+        max_publish_age: { duration: 50ms, source: requirement }
     pub:
       raw_image:
         # [AWF-PER-014] autoware_universe@0.53.2:sensing/autoware_image_transport_decompressor/src/image_transport_decompressor_node.cpp:L34 "create_publisher<sensor_msgs::msg::Image>(\"~/output/raw_image\", rclcpp::SensorDataQoS());"
@@ -123,6 +132,9 @@ topics:
     if: $(var camera_namespace) == 'camera6'
     type: sensor_msgs/msg/CameraInfo
     sub: [traffic_light_camera_info_relay/input]
+    # [AWF-SEN-017] a boundary input: no camera driver in the tree. Its source latency (GAP-SEN-012)
+    #   is the camera's, a deployment fact; external.source_latency takes no launch argument
+    #   in rlm v0.3.55, so it is not written (the decompressor's publish age stays unbounded)
     external: pub
   camera6/camera_info:
     if: $(var camera_namespace) == 'camera6'
@@ -133,6 +145,9 @@ topics:
     if: $(var camera_namespace) == 'camera6'
     type: sensor_msgs/msg/CompressedImage
     sub: [traffic_light_image_decompressor/compressed_image]
+    # [AWF-SEN-017] a boundary input: no camera driver in the tree. Its source latency (GAP-SEN-012)
+    #   is the camera's, a deployment fact; external.source_latency takes no launch argument
+    #   in rlm v0.3.55, so it is not written (the decompressor's publish age stays unbounded)
     external: pub
   /sensing/camera/camera6/image_raw:
     if: $(var camera_namespace) == 'camera6'
@@ -174,6 +189,9 @@ topics:
     if: $(var camera_namespace) == 'camera7'
     type: sensor_msgs/msg/CameraInfo
     sub: [traffic_light_camera_info_relay/input]
+    # [AWF-SEN-017] a boundary input: no camera driver in the tree. Its source latency (GAP-SEN-012)
+    #   is the camera's, a deployment fact; external.source_latency takes no launch argument
+    #   in rlm v0.3.55, so it is not written (the decompressor's publish age stays unbounded)
     external: pub
   camera7/camera_info:
     if: $(var camera_namespace) == 'camera7'
@@ -184,6 +202,9 @@ topics:
     if: $(var camera_namespace) == 'camera7'
     type: sensor_msgs/msg/CompressedImage
     sub: [traffic_light_image_decompressor/compressed_image]
+    # [AWF-SEN-017] a boundary input: no camera driver in the tree. Its source latency (GAP-SEN-012)
+    #   is the camera's, a deployment fact; external.source_latency takes no launch argument
+    #   in rlm v0.3.55, so it is not written (the decompressor's publish age stays unbounded)
     external: pub
   /sensing/camera/camera7/image_raw:
     if: $(var camera_namespace) == 'camera7'

@@ -60,6 +60,6 @@ A citation's `<path>` is relative to the repository root, not the workspace.
 
 | tool | role | version |
 |---|---|---|
-| ros-launch-manifest (rlm) | grammar, single-file checker, scheduling mappers | `v0.3.49` |
-| play_launch | Linux realizer: `check`, `launch`, runtime monitors, `measure` | main ≥ `121ddc07` (rlm v0.3.54) |
+| ros-launch-manifest (rlm) | grammar, single-file checker, scheduling mappers | `v0.3.55` |
+| play_launch | Linux realizer: `check`, `launch`, runtime monitors, `measure` | main ≥ `3dea6e44` (rlm v0.3.55) |
 | nano-ros | RTOS realizer, real-time compiler (RFC-0151) | `origin/main` (reads rlm v0.3.43; the v0.3.44 timer-reaction rule K34 is not yet consumed) |

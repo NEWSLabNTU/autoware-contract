@@ -12,6 +12,8 @@ nodes:
       input:
         # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_detected_object_feature_remover/src/detected_object_feature_remover_node.cpp:L29 "\"~/input\", rclcpp::QoS{1},"
         qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLT-004] one same_host hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_host) ms
     pub:
       output:
         # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_detected_object_feature_remover/src/detected_object_feature_remover_node.cpp:L27 "pub_ = this->create_publisher<DetectedObjects>(\"~/output\", rclcpp::QoS(1));"

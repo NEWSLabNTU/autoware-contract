@@ -5,7 +5,7 @@
 # (launch_obstacle_collision_checker / launch_predicted_path_checker = false) and are
 # not contracted here.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.50"
+rlm: ">=0.3.55"
 
 args:
   launch_control_validator: { type: bool }
@@ -75,6 +75,9 @@ nodes:
         # [GAP-CTL-015] the last-resort braking function must not fail silent; the hop is
         #   one AEB tick (100 ms + jitter, 0 until measured) + input_fault's 100 ms deadline
         fault_reaction: { on: [omission, late], reaction: input_fault, within: 200ms }
+        # [GAP-CTL-015] [GAP-PER-003] the obstacle cloud keeps the scan's first-point stamp and is published
+        #   at most 185 ms after it (at the sample kit's 600 rpm); the 300 ms run from publication
+        max_publish_age: { duration: 185ms, source: requirement }
       # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L341-L342 "create_polling_subscriber<VelocityReport>(this, "~/input/velocity");"
       velocity:
         sampled: true

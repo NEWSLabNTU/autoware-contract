@@ -16,6 +16,8 @@ nodes:
       input:
         # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_euclidean_cluster/src/voxel_grid_based_euclidean_cluster_node.cpp:L45 "\"input\", rclcpp::SensorDataQoS().keep_last(1),"
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
     pub:
       output:
         # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_euclidean_cluster/src/voxel_grid_based_euclidean_cluster_node.cpp:L49 "tier4_perception_msgs::msg::DetectedObjectsWithFeature, \"output\", rclcpp::QoS{1});"

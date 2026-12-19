@@ -61,6 +61,7 @@ Rules:
 Every line (or an ancestor of it) that writes one of:
 
 - requirement keys: `min_rate` / `max_rate` (on subscribers), `max_outage`,
+  `max_publish_age`, `outages`,
   `max_latency`, `max_jitter`, `drop`, `miss`, `arrival_curve`,
   `max_response`, `fault_reaction`, `within`, `max_transport`,
   `integrity`, `ftti`, `settle`, `fallback`, `overrides`, `commands`,
@@ -68,7 +69,7 @@ Every line (or an ancestor of it) that writes one of:
 - design and fact keys with a value: timer `rate` / `period`, QoS
   `reliability` / `durability` / `depth` / `history` / `deadline` /
   `lease_duration`, client `timeout`, publisher `min_rate` / `max_rate`,
-  `sampled`, `sync`.
+  `sampled`, `sync`, `source_latency` (publisher or `external:` topic).
 
 Structure (nodes, endpoints, topic names and types, wiring) is not tagged:
 the launch tree is its source and `play_launch check` verifies it.

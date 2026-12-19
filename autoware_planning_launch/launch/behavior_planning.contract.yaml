@@ -12,8 +12,11 @@
 # [REC-PLN-006] a run-time age check measures from header.stamp; the polling helper's
 #   own age (behavior_path_planner's 0.9 s timeout) reads the DDS source timestamp, so a
 #   re-published old message looks fresh to it. max_latency + max_outage below bound the
-#   publish-time age; a header.stamp check adds the producer's age at publication
-#   (GAP-PLN-014 for the cloud-derived inputs).
+#   time since publication; max_publish_age states the producer's age at publication, so a
+#   header.stamp check judges their sum (rlm v0.3.55): 21 ms odometry and 32 ms acceleration
+#   (the localization budgets), 185 ms obstacle cloud and 235 ms grid (GAP-PER-003). The
+#   objects carry the tracker's publish time (AWF-PER-009), so their stamp says nothing of
+#   the measurement's age and no publish age is stated on them (GAP-PER-005 judges it).
 # Inputs polled with the Latest policy return the last message forever; only the behavior
 # path planner checks an age, and it keeps planning on the stale data (Findings 1, 8 of
 # docs/requirements/planning.md). The input-triggered behavior velocity planner states its
@@ -21,7 +24,7 @@
 # subscription triggers or a timer path, and its age check belongs in the path_with_lane_id
 # callback (see the planning register, GAP-PLN-006).
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.50"
+rlm: ">=0.3.55"
 
 # The module set: behavior_planning.launch.xml's launch_* args, set by the planning preset
 # (default_preset.yaml); they gate the planning factor topics below.
@@ -77,6 +80,10 @@ nodes:
         # [GAP-PLN-006] a stale input is a diagnosed fault: the timeout check runs in the
         #   next tick and its ERROR goes out with that tick (one period + the tick's budget)
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
+        # [GAP-PLN-005] publish age of the kinematic state, beside the 100 ms after publication: the EKF stamps its tick
+        #   (AWF-LOC-007) and publishes within 10 ms (GAP-LOC-001), then one same_host hop (GAP-PLT-004,
+        #   10 ms in the sample, unsourced) and stop_filter's 1 ms (GAP-LOC-011): 21 ms
+        max_publish_age: { duration: 21ms, source: requirement }
       # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L100 "acceleration_subscriber_{this, "~/input/accel"};"
       accel:
         sampled: true
@@ -88,6 +95,10 @@ nodes:
         max_latency: 10ms
         # [GAP-PLN-006]
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
+        # [GAP-PLN-005] publish age of the acceleration, beside the 100 ms after publication: EKF
+        #   tick 10 ms (GAP-LOC-001) + same_host hop + stop_filter 1 ms + same_host hop + twist2accel 1 ms
+        #   (GAP-LOC-011; hops GAP-PLT-004, 10 ms in the sample, unsourced): 32 ms
+        max_publish_age: { duration: 32ms, source: requirement }
       # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L101 "autoware_utils::InterProcessPollingSubscriber<Scenario> scenario_subscriber_{"
       scenario:
         sampled: true
@@ -115,6 +126,9 @@ nodes:
         max_latency: 10ms
         # [GAP-PLN-006]
         fault_reaction: { on: [omission, late], reaction: plan, within: 200ms }
+        # [GAP-PLN-014] [GAP-PER-003] the grid is published at most 235 ms after its stamp, the scan's
+        #   first point (at the sample kit's 600 rpm, REC-PLN-006)
+        max_publish_age: { duration: 235ms, source: requirement }
       # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L108 "this, "~/input/costmap"};"
       costmap:
         sampled: true
@@ -179,6 +193,8 @@ nodes:
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/src/experimental/node.cpp:L65 ""~/input/path_with_lane_id", 1, std::bind(&BehaviorVelocityPlannerNode::onTrigger, this, _1));"
       path_with_lane_id:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L62 "sub_predicted_objects_{this, "~/input/dynamic_objects"};"
       dynamic_objects:
         sampled: true
@@ -198,6 +214,9 @@ nodes:
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its 10 ms spread is inside the outage
         max_latency: 10ms
+        # [GAP-PLN-014] [GAP-PER-003] the obstacle cloud is published at most 185 ms after its stamp, the
+        #   scan's first point (at the sample kit's 600 rpm, REC-PLN-006)
+        max_publish_age: { duration: 185ms, source: requirement }
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L69 "sub_vehicle_odometry_{this, "~/input/vehicle_odometry"};"
       vehicle_odometry:
         sampled: true
@@ -207,6 +226,10 @@ nodes:
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
+        # [GAP-PLN-005] publish age of the kinematic state, beside the 100 ms after publication: the EKF stamps its tick
+        #   (AWF-LOC-007) and publishes within 10 ms (GAP-LOC-001), then one same_host hop (GAP-PLT-004,
+        #   10 ms in the sample, unsourced) and stop_filter's 1 ms (GAP-LOC-011): 21 ms
+        max_publish_age: { duration: 21ms, source: requirement }
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L73 "sub_acceleration_{this, "~/input/accel"};"
       accel:
         sampled: true
@@ -216,6 +239,10 @@ nodes:
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
+        # [GAP-PLN-005] publish age of the acceleration, beside the 100 ms after publication: EKF
+        #   tick 10 ms (GAP-LOC-001) + same_host hop + stop_filter 1 ms + same_host hop + twist2accel 1 ms
+        #   (GAP-LOC-011; hops GAP-PLT-004, 10 ms in the sample, unsourced): 32 ms
+        max_publish_age: { duration: 32ms, source: requirement }
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L77 "sub_traffic_signals_{this, "~/input/traffic_signals"};"
       traffic_signals:
         sampled: true
@@ -230,6 +257,9 @@ nodes:
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its 10 ms spread is inside the outage
         max_latency: 10ms
+        # [GAP-PLN-014] [GAP-PER-003] the grid is published at most 235 ms after its stamp, the scan's
+        #   first point (at the sample kit's 600 rpm, REC-PLN-006)
+        max_publish_age: { duration: 235ms, source: requirement }
       # [AWF-PLN-005] autoware_core@1.10.0:planning/behavior_velocity_planner/autoware_behavior_velocity_planner/include/autoware/behavior_velocity_planner/experimental/node.hpp:L84 "sub_lanelet_map_{this, "~/input/vector_map", rclcpp::QoS{1}.transient_local()};"
       vector_map:
         sampled: true

@@ -27,10 +27,10 @@ KEYS = {
     "min_rate", "max_rate", "max_age", "max_outage", "availability", "max_latency", "max_jitter", "drop",
     "miss", "arrival_curve", "max_response", "fault_reaction", "within",
     "max_transport", "integrity", "ftti", "settle", "fallback", "overrides",
-    "commands", "independence", "deadline_by",
+    "commands", "independence", "deadline_by", "max_publish_age", "outages",
     # design / facts with a value
     "rate", "period", "reliability", "durability", "depth", "history",
-    "deadline", "lease_duration", "timeout", "sampled", "sync",
+    "deadline", "lease_duration", "timeout", "sampled", "sync", "source_latency",
 }
 KEY_RE = re.compile(r"(?:^|[{,\s])(" + "|".join(sorted(KEYS)) + r")\s*:")
 

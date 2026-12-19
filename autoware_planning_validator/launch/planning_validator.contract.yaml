@@ -14,7 +14,7 @@
 #   topic_state_monitor_scenario_planning_trajectory (1.0 s timeout); GAP-PLN-007 asks for
 #   3 planning periods at the consumer (a max_outage once rlm v0.3.48 has it, #37).
 # Provenance tags: docs/provenance.md; register: docs/requirements/planning.md.
-rlm: ">=0.3.50"
+rlm: ">=0.3.55"
 use: { vehicle.braking: "^1" }
 
 # [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
@@ -63,6 +63,10 @@ nodes:
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
+        # [GAP-PLN-005] publish age of the kinematic state, beside the 100 ms after publication: the EKF stamps its tick
+        #   (AWF-LOC-007) and publishes within 10 ms (GAP-LOC-001), then one same_host hop (GAP-PLT-004,
+        #   10 ms in the sample, unsourced) and stop_filter's 1 ms (GAP-LOC-011): 21 ms
+        max_publish_age: { duration: 21ms, source: requirement }
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L103 "this, "~/input/acceleration");"
       acceleration:
         sampled: true
@@ -72,6 +76,10 @@ nodes:
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: 10ms
+        # [GAP-PLN-005] publish age of the acceleration, beside the 100 ms after publication: EKF
+        #   tick 10 ms (GAP-LOC-001) + same_host hop + stop_filter 1 ms + same_host hop + twist2accel 1 ms
+        #   (GAP-LOC-011; hops GAP-PLT-004, 10 ms in the sample, unsourced): 32 ms
+        max_publish_age: { duration: 32ms, source: requirement }
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L96 "this, "~/input/pointcloud", rclcpp::SensorDataQoS(rclcpp::KeepLast(1)));"
       pointcloud:
         sampled: true
@@ -83,6 +91,9 @@ nodes:
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its 10 ms spread is inside the outage
         max_latency: 10ms
+        # [GAP-PLN-014] [GAP-PER-003] the obstacle cloud is published at most 185 ms after its stamp, the
+        #   scan's first point (at the sample kit's 600 rpm, REC-PLN-006)
+        max_publish_age: { duration: 185ms, source: requirement }
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L111 "this, "~/input/traffic_signals");"
       traffic_signals:
         sampled: true

@@ -1,6 +1,6 @@
 # Autoware 2.1.0 contracts — validation recipes
 #
-# play_launch main >= 121ddc07 (rlm v0.3.54). Build it from NEWSLabNTU/play_launch
+# play_launch main >= 3dea6e44 (rlm v0.3.55). Build it from NEWSLabNTU/play_launch
 # (colcon + `just build-pyexec`, see docs/toolchain.md) and point PLAY_LAUNCH
 # at the binary, or install the wheel.
 

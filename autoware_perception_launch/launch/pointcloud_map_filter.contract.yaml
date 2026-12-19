@@ -20,6 +20,8 @@ nodes:
       input:
         # [AWF-PER-007] Filter base, autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L181 "\"input\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), cb);", L77 "declare_parameter(\"max_queue_size\", 5)"
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
     pub:
       output:
         # [AWF-PER-007] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
@@ -35,6 +37,8 @@ nodes:
       input:
         # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_compare_map_segmentation/src/voxel_based_compare_map_filter/node.cpp:L37 ": Filter(\"VoxelBasedCompareMapFilter\", options)," (filter.cpp L181)
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
+        # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
+        max_latency: $(var hop_same_process) ms
       kinematic_state:
         # [AWF-PER-007] autoware_universe@0.53.2:perception/autoware_compare_map_segmentation/lib/voxel_grid_map_loader.cpp:L386 "\"kinematic_state\", rclcpp::QoS{1}," (the callback stores the position for the map timer)
         qos: { reliability: reliable, durability: volatile, depth: 1 }
