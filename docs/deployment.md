@@ -60,11 +60,11 @@ A hop's transport is the deployment's, stated per hop class (GAP-PLT-004):
 subscriber that states `max_outage` names the link of its class, and its
 `max_latency` is at least that link's bound. Two places carry the numbers:
 
-- the design bound, `links.<class>.max_transport`, in each contract that
-  uses the class. rlm reads it only as a literal in the contract that
-  declares it, not from a launch argument or parameter, so a deployment
-  that changes a class bound edits every `links:` block in its overlay. The
-  sample writes 10 ms for each class, with no source;
+- the design bound, the launch argument `hop_<class>` in ms (no default),
+  which every contract's `links.<class>.max_transport` reads as
+  `$(var hop_<class>) ms`. A deployment passes its own values on the
+  command line (`AUTOWARE_DEPLOYMENT_ARGS` for `just check`); the sample
+  passes `hop_same_process:=10 hop_same_host:=10`, with no source;
 - the measurement, `measured.links.<class>: { max, n, run }`, in the
   platform file, from `play_launch measure` (#24). The sample has none, so
   `play_launch check` reports each link `link-unsourced`.

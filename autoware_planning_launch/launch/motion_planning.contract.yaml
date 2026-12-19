@@ -25,10 +25,11 @@ args:
 
 # [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
 #   (same_process, same_host, cross_host) and measured on each target (measured.links in
-#   its platform file). rlm takes a link's bound only as a literal, so 10 ms is the sample
-#   deployment's design value: no source, not measured; a deployment states its own.
+#   its platform file). the class bound is the deployment's launch
+#   argument hop_<class> in ms, with no default; the sample deployment passes 10, which
+#   has no source and is not measured.
 links:
-  same_host: { max_transport: 10ms }
+  same_host: { max_transport: $(var hop_same_host) ms }
 
 nodes:
   elastic_band_smoother:
