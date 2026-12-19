@@ -15,6 +15,8 @@ no re-derivation by hand is needed.
 | nominal stop deceleration | motion_velocity_planner `normal.min_acc` | system `let: nominal_decel` | -1.0 m/s^2 |
 | nominal stop jerk | motion_velocity_planner `normal.min_jerk` | system `let: nominal_jerk` | -1.0 m/s^3 |
 | obstacle stop margin | motion_velocity_planner `obstacle_stop.stop_planning.stop_margin` | system `let: stop_margin` | 5.0 m |
+| obstacle chain's share of the margin | launch argument `obstacle_chain_margin_share` (no default; a deployment choice) | autoware `let: obstacle_budget` | 0.5 |
+| LiDAR scan period | the sensor kit's top LiDAR driver `rotation_speed` (`/sensing/lidar/top/velodyne_ros_wrapper_node` in the sample kit) | autoware `let: scan_period` | 600 rpm, 100 ms |
 | emergency stop (MRM operator) | mrm_emergency_stop_operator `target_acceleration`, `target_jerk` | its settle | -2.5 m/s^2, -1.5 m/s^3 |
 | comfortable stop (MRM operator) | mrm_comfortable_stop_operator `min_acceleration`, `min_jerk` | its settle | -1.0 m/s^2, -0.3 m/s^3 |
 | gate fallback stop | vehicle_cmd_gate `emergency_acceleration` | command_gate `let: gate_decel` | -2.4 m/s^2 (step) |
@@ -39,6 +41,7 @@ whose ODD is slower than its planner limit lowers `max_vel`.
 | GAP-SYS-009 comfortable-stop settle | vehicle.braking | 5.837 s + 330 ms |
 | GAP-CTL-005 controller emergency settle | vehicle.braking | 1.67 s + 100 ms (AWF-CTL-045) |
 | GAP-CTL-012 gate fallback settle | `odd_speed / gate_decel` in the contract | 1.74 s + 100 ms (AWF-CTL-045) |
+| GAP-E2E-001 obstacle cloud to command | `stop_margin × share / odd_speed − (scan_period + 50 ms)` in the contract | 449.5 ms |
 
 `play_launch check --explain` prints each derivation's trace (`ftti-derived`,
 `settle-derived`) with the values it read, so a review of a deployment sees

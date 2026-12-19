@@ -11,8 +11,9 @@
 # obstacle-to-command bound is not written as a number: it is derived from the
 # deployment's own obstacle stop margin and ODD speed (let: below, docs/odd.md), so a
 # faster vehicle or a smaller margin tightens it by its parameter files alone. The
-# segment bounds are fixed allocations of it at Autoware's sample configuration
-# (4.17 m/s, 5.0 m -> 599.5 ms; segments 250 + 290 + 50 = 590 ms).
+# segment bounds are fixed allocations at Autoware's sample configuration (segments
+# 250 + 290 + 50 = 590 ms), which the sample deployment's bound (449.5 ms) does not
+# hold: the deficit is the sample's, recorded under deviations: below (#76).
 #
 # Chain ends: the concatenated cloud is the start, as in component_localization (the
 # driver -> concatenation hop belongs to the sensing contracts); the planning output in
@@ -28,11 +29,29 @@
 # Kinematic state -> control_cmd is control.contract.yaml's odometry_to_command
 # (GAP-CTL-017) and LiDAR -> kinematic state is component_localization's
 # lidar_to_kinematic_state (GAP-LOC-006); neither is repeated here.
-rlm: ">=0.3.48"
+rlm: ">=0.3.53"
+
+deviations:
+  # lidar_to_control_cmd at the sample deployment (share 0.5, 4.17 m/s, 5.0 m, 600 rpm):
+  # 449.5 ms. Two causes, neither hidden by re-allocating the segments: the checker routes
+  # through the gate's forward_external path, which runs only in EXTERNAL gate mode (a
+  # tool limit, #122), and in AUTO the segments need 590 ms, 140.5 ms more than the sample
+  # leaves (#76). A deployment with a slower ODD, a larger margin or share, or a faster
+  # LiDAR may meet it, and the entries turn stale.
+  - rule: chain-sampling-feasibility
+    at: event_chains.lidar_to_control_cmd
+    reason: "GAP-E2E-001 at the sample deployment: the 1010 ms sampling cost is the gate's EXTERNAL-mode forward_external read (#122); in AUTO the segments (590 ms) exceed the sample's 449.5 ms by 140.5 ms (#76)"
+  - rule: chain-latency
+    at: event_chains.lidar_to_control_cmd
+    reason: "GAP-E2E-001 at the sample deployment: 1179 ms via forward_external (#122); in AUTO 590 ms against 449.5 ms, a deficit of the sample sensor kit and ODD (#76)"
 
 args:
   launch_sensing: { type: bool }
   launch_perception: { type: bool }
+  # [GAP-E2E-001] the share of the obstacle stop margin the obstacle-to-command chain may
+  #   spend: a deployment choice (Autoware states none and no standard gives one), so it
+  #   has no default; the sample deployment passes obstacle_chain_margin_share:=0.5
+  obstacle_chain_margin_share: { type: double }
 
 # The operating domain, read from the nominal planner the deployment launches (the
 # same reads as tier4_system_launch/launch/system.contract.yaml).
@@ -41,15 +60,23 @@ let:
   odd_speed: $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner max_vel) m/s
   # [AWF-SYS-038] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/obstacle_stop.param.yaml:L9 "stop_margin : 5.0 # longitudinal margin to obstacle [m]"
   stop_margin: $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner obstacle_stop.stop_planning.stop_margin) m
-  # [GAP-E2E-001] the obstacle-to-command chain may spend half the obstacle stop margin
-  #   at the ODD speed; the other half is kept for the actuation delay (AWF-SYS-039:
-  #   200 ms = 0.83 m at 4.17 m/s), localization error and the brake's deviation from
-  #   the planned stop profile
-  obstacle_budget: $(let stop_margin) * 0.5 / $(let odd_speed)
+  # [AWF-SEN-008] the sensor kit's scan period, from its top LiDAR driver's rotation speed
+  #   (the sample kit: 600 rpm, 100 ms); the cloud's stamp is the scan's first point
+  #   (AWF-SEN-009), so a cloud is one rotation old when its driver publishes it
+  scan_period: 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed)
+  # [GAP-SEN-006] the concatenated cloud's age at its consumers: the rotation plus the
+  #   per-LiDAR chains' 50 ms share (the {top,left,right}_scan_to_cloud bound)
+  cloud_age: $(let scan_period) + 50ms
+  # [GAP-E2E-001] from the scan's first point to the command, the chain may spend the
+  #   deployment's share of the obstacle stop margin at the ODD speed; the rest is kept
+  #   for the actuation delay (AWF-SYS-039: 200 ms = 0.83 m at 4.17 m/s), localization
+  #   error and the brake's deviation from the planned stop profile. The chain starts at
+  #   the concatenated cloud, so the cloud's age at arrival is taken off its bound (#76)
+  obstacle_budget: $(let stop_margin) * $(var obstacle_chain_margin_share) / $(let odd_speed) - $(let cloud_age)
 
 event_chains:
-  # [GAP-E2E-001] (stop_margin x 0.5) / odd_speed: 5.0 m x 0.5 / 4.17 m/s = 599.5 ms at
-  #   the sample ODD. The obstacle stop plans its stop point from what it sees; every
+  # [GAP-E2E-001] stop_margin x share / odd_speed - cloud_age: 5.0 m x 0.5 / 4.17 m/s
+  #   - 150 ms = 449.5 ms at the sample deployment. The obstacle stop plans its stop point from what it sees; every
   #   ms between the cloud and the command is driven at odd_speed out of the margin.
   #   [REC-E2E-001] Autoware's own monitor (AWF-SYS-030, 1000 ms) does not see a
   #   violation of this bound; lower latency_threshold_ms to it

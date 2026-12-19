@@ -1,6 +1,6 @@
 # Autoware 2.1.0 contracts — validation recipes
 #
-# play_launch main >= 954192be (rlm v0.3.51). Build it from NEWSLabNTU/play_launch
+# play_launch main >= b1fc6614 (rlm v0.3.53). Build it from NEWSLabNTU/play_launch
 # (colcon + `just build-pyexec`, see docs/toolchain.md) and point PLAY_LAUNCH
 # at the binary, or install the wheel.
 
@@ -10,7 +10,9 @@ map_path := env("AUTOWARE_MAP_PATH", "/opt/autoware/2.1.0/share/autoware_maps/sa
 # AUTOWARE_DATA_PATH at downloaded models, or run `just stub-data` and set
 # AUTOWARE_DATA_PATH=.stub_data (never stub into a real model directory).
 data_path := env("AUTOWARE_DATA_PATH", env("HOME") / "autoware_data")
-vehicle := "vehicle_model:=sample_vehicle sensor_model:=sample_sensor_kit data_path:=" + data_path
+# The sample deployment's own choices (docs/odd.md); a deployment passes its own.
+deployment := env("AUTOWARE_DEPLOYMENT_ARGS", "obstacle_chain_margin_share:=0.5")
+vehicle := "vehicle_model:=sample_vehicle sensor_model:=sample_sensor_kit data_path:=" + data_path + " " + deployment
 
 # Provenance lint: every value tagged, every tag registered
 lint:

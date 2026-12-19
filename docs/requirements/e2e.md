@@ -52,12 +52,12 @@ a HARA or a measurement (`play_launch measure`) on the target must confirm them.
 
 ## Class 2 — missing from AWF
 
-### GAP-E2E-001 — obstacle to command within half the stop margin at the ODD speed
+### GAP-E2E-001 — obstacle to command within the deployment's share of the stop margin at the ODD speed
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_launch/launch/autoware.contract.yaml — let.obstacle_budget, event_chains.lidar_to_control_cmd.max_latency
-- **Statement:** From the concatenated LiDAR cloud to `/control/command/control_cmd`: at most (stop_margin × 0.5) / odd_speed, with stop_margin and odd_speed read from motion_velocity_planner (`obstacle_stop.stop_planning.stop_margin`, `max_vel`). Sample configuration: 5.0 m × 0.5 / 4.17 m/s = 599.5 ms.
-- **Reason:** The obstacle stop plans its stop point stop_margin before the obstacle it sees and assumes braking starts now. Every millisecond between the cloud and the command that applies the stop is driven at up to odd_speed and comes out of that margin; with no bound the chain may consume all of it, and the vehicle stops at the obstacle. Half of the margin is allotted to the chain; the other half is kept for what follows the command and is also not modelled by the planner: the actuation delay (Autoware's own 200 ms vehicle-interface offset, AWF-SYS-039: 0.83 m at 4.17 m/s), the localization error of the ego pose, and the brake's deviation from the planned profile. Autoware's own monitor allows 1000 ms from the tracker to the vehicle, its offsets included (AWF-SYS-030), which at 4.17 m/s is 4.17 m of the 5.0 m margin. Written as an expression of values read from the launch tree, so a faster ODD or a smaller margin tightens the bound by its parameter files (docs/odd.md). The segments GAP-E2E-002..004 allocate it (250 + 290 + 50 = 590 ms, 9.5 ms left for transports at the sample ODD); a deployment whose derived bound falls below 590 ms must re-allocate them.
-- **Inputs:** AWF-SYS-037 (max_vel), AWF-SYS-038 (stop_margin), AWF-SYS-039 (actuation offset), AWF-SYS-030 (Autoware's 1000 ms threshold), GAP-E2E-002, GAP-E2E-003, GAP-E2E-004
+- **Applies to:** autoware_launch/launch/autoware.contract.yaml — args.obstacle_chain_margin_share, let.{scan_period,cloud_age,obstacle_budget}, event_chains.lidar_to_control_cmd.max_latency
+- **Statement:** From the first point of a LiDAR scan to `/control/command/control_cmd`: at most stop_margin × share / odd_speed. stop_margin and odd_speed are read from motion_velocity_planner (`obstacle_stop.stop_planning.stop_margin`, `max_vel`); share is the deployment's launch argument `obstacle_chain_margin_share`, with no default. The chain is stated from the concatenated cloud, so its bound is that less the cloud's age at arrival (GAP-SEN-006: the scan period read from the sensor kit's top LiDAR driver, `rotation_speed`, plus the per-LiDAR chains' 50 ms). Sample deployment (share 0.5, 5.0 m, 4.17 m/s, 600 rpm): 599.5 − 150 = 449.5 ms.
+- **Reason:** The obstacle stop plans its stop point stop_margin before the obstacle it sees and assumes braking starts now. Every millisecond between the cloud and the command that applies the stop is driven at up to odd_speed and comes out of that margin; with no bound the chain may consume all of it, and the vehicle stops at the obstacle. The deployment allots a share of the margin to the chain (ruling of 2026-12-19, #76: it depends on the vehicle, so it is a deployment parameter; Autoware states none and no standard gives one; the sample deployment uses 0.5); the rest is kept for what follows the command and is also not modelled by the planner: the actuation delay (Autoware's own 200 ms vehicle-interface offset, AWF-SYS-039: 0.83 m at 4.17 m/s), the localization error of the ego pose, and the brake's deviation from the planned profile. Autoware's own monitor allows 1000 ms from the tracker to the vehicle, its offsets included (AWF-SYS-030), which at 4.17 m/s is 4.17 m of the 5.0 m margin. Written as an expression of values read from the launch tree, so a faster ODD or a smaller margin tightens the bound by its parameter files (docs/odd.md). The scan's first point is where the obstacle is seen (the cloud's stamp, AWF-SEN-009), so the time from it to the concatenated cloud is driven toward the obstacle too and is charged here (#76). The segments GAP-E2E-002..004 allocate 250 + 290 + 50 = 590 ms from the cloud; the sample deployment leaves 449.5 ms, so it misses by 140.5 ms. That is a finding about the sample sensor kit and ODD, recorded as a deviation on the chain, not hidden by re-allocating the segments: perception and planning have no 140 ms to give without changing Autoware's 10 Hz cadences.
+- **Inputs:** AWF-SYS-037 (max_vel), AWF-SYS-038 (stop_margin), AWF-SYS-039 (actuation offset), AWF-SYS-030 (Autoware's 1000 ms threshold), AWF-SEN-008 (scan period), AWF-SEN-009 (stamp at the first point), GAP-SEN-006, GAP-E2E-002, GAP-E2E-003, GAP-E2E-004
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** unknown — measure (no end-to-end deadline in code; the pipeline latency monitor reports only above 1000 ms and does not start an MRM, GAP-SYS-018)
 
@@ -93,7 +93,7 @@ a HARA or a measurement (`play_launch measure`) on the target must confirm them.
 ### REC-E2E-001 — set the pipeline latency monitor's threshold from the derived bound
 - **Class:** 3 (recommended)
 - **Applies to:** autoware_launch/launch/autoware.contract.yaml — event_chains.lidar_to_control_cmd (comment)
-- **Statement:** Set pipeline_latency_monitor `latency_threshold_ms` to GAP-E2E-001 plus the vehicle-interface offset the monitor adds itself (200 ms, AWF-SYS-039): 599.5 + 200 ≈ 800 ms at the sample ODD, instead of 1000 ms.
+- **Statement:** Set pipeline_latency_monitor `latency_threshold_ms` to GAP-E2E-001's margin share at the ODD speed (stop_margin × share / odd_speed) plus the vehicle-interface offset the monitor adds itself (200 ms, AWF-SYS-039): 599.5 + 200 ≈ 800 ms at the sample deployment, instead of 1000 ms.
 - **Reason:** The monitor is Autoware's only run-time view of the perception-to-control latency. At 1000 ms (AWF-SYS-030) it stays silent over a pipeline that already violates GAP-E2E-001, so the violation is visible only to an external measurement. Its span (tracker to control, plus fixed offsets) is not the contract's (cloud to command), so it is an early warning, not the check; the contract's runtime monitor (`max-latency-runtime`) is.
 - **Inputs:** AWF-SYS-030, AWF-SYS-039, GAP-E2E-001
 - **Status:** proposed
@@ -109,6 +109,7 @@ a HARA or a measurement (`play_launch measure`) on the target must confirm them.
   ends lie in the AD API and the system's MRM handler; from the API scope its output was
   invisible. It stays `chain-unrouted`: its stimulus is a service request, and rlm chains
   start at topics (see GAP-API-003).
-- GAP-E2E-001 starts at the concatenated cloud, so GAP-SEN-006's 150 ms from the scan's
-  first point to the cloud is charged nowhere (#76). Charging it inside the 599.5 ms leaves
-  449.5 ms for the 590 ms of GAP-E2E-002..004; the re-allocation is open there.
+- GAP-E2E-001 starts at the concatenated cloud and takes the cloud's age (GAP-SEN-006, from
+  the sensor kit's scan period) off its bound (#76): 449.5 ms at the sample deployment against
+  the 590 ms of GAP-E2E-002..004. The chain's two findings are recorded as deviations on the
+  sample deployment (the 140.5 ms deficit in AUTO; the EXTERNAL-mode route, #122).
