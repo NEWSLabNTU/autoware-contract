@@ -9,13 +9,20 @@
 # and ages it carries are whatever was recorded, judged by the same Autoware subscribers
 # as on a vehicle (GAP-VEH-002/003/006).
 #
-# Nothing takes the commands and nothing serves the control-mode request: the replayed
-# vehicle is not driven. The commands that only the vehicle would read are recorded under
-# deviations: rather than declared external, which would claim a consumer that does not
-# exist (control_cmd and gear_cmd have in-tree readers, so they are not dangling). The
-# control-mode request is left unserved and reported as the error it is: a client with no
-# server cannot be acknowledged, and declaring a server would be false for a replayed log
-# (#132).
+# Nothing takes the commands: the replayed vehicle is not driven. The commands that only the
+# vehicle would read are recorded under deviations: rather than declared external, which
+# would claim a consumer that does not exist (control_cmd and gear_cmd have in-tree
+# readers, so they are not dangling).
+#
+# The control-mode request is different (#132). Its client is internal (the operation mode
+# transition manager), but Autoware places the server outside itself in every tree: the
+# component interface spec defines /control/control_mode_request as a control/system ->
+# vehicle request [AWF-VEH-028], served by the vehicle interface (AWF-VEH-001). So it is
+# declared external: server here as in the vehicle and e2e trees, and the guarantee comes
+# from whatever runs beside the replay: it must answer within 1 s (GAP-VEH-008). If nothing
+# answers, a mode change hangs until the transition manager's transition_timeout (10 s,
+# AWF-CTL-026) cancels it and the operation mode stays as it was; the checker cannot see
+# that, because an external server has no endpoint to judge.
 #
 # logging_simulation also turns the pose initializer's stop check off
 # (component_localization.launch.xml L33), so its stop_check_twist subscription is not
@@ -59,3 +66,9 @@ topics:
   /vehicle/status/control_mode:
     type: autoware_vehicle_msgs/msg/ControlModeReport
     external: pub
+
+services:
+  # [AWF-VEH-028] the server is outside Autoware by design; [GAP-VEH-008] it answers within 1 s
+  /control/control_mode_request:
+    type: autoware_vehicle_msgs/srv/ControlModeCommand
+    external: server

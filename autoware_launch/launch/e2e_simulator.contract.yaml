@@ -59,7 +59,9 @@ topics:
     external: pub
 
 services:
-  # [AWF-VEH-028]
+  # [AWF-VEH-028] the server is outside Autoware by design (here AWSIM); [GAP-VEH-008] it
+  #   answers within 1 s, else the transition manager's 10 s transition_timeout cancels the
+  #   mode change (AWF-CTL-026)
   /control/control_mode_request:
     type: autoware_vehicle_msgs/srv/ControlModeCommand
     external: server

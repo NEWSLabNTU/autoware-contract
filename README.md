@@ -60,8 +60,8 @@ uses one links `rlm -> ../../rlm`, where the checker looks.
 - **Also checked:** the other entry files of `autoware_launch`, reusing the
   same leaf contracts: `planning_simulator.launch.xml`,
   `e2e_simulator.launch.xml` (AWSIM as the plant, rough traffic light path) and
-  `logging_simulator.launch.xml` (replay; its unserved control-mode request is
-  #132).
+  `logging_simulator.launch.xml` (replay; the control-mode request is served
+  outside Autoware, #132).
 
 ```bash
 just lint         # provenance
