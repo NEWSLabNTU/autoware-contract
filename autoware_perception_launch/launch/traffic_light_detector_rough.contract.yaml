@@ -15,7 +15,7 @@
 # No camera driver publishes /sensing/camera/traffic_light (#65): the camera topics come
 # from outside this tree until a kit provides them.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.56"
+rlm: ">=0.3.57"
 
 deviations:
   # dangling-entity is a cross-scope diagnostic keyed by the topic name
@@ -111,7 +111,8 @@ topics:
     sub: [traffic_light_camera_info_relay/input]
     # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
     #   exposure to publication, is the camera's: the deployment's launch argument
-    #   camera_source_latency (ms, no default; docs/deployment.md)
+    #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
+    #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
     external: { side: pub, source_latency: $(var camera_source_latency) ms }
   traffic_light/camera_info:
     if: $(var camera_namespace) == 'traffic_light'
@@ -124,7 +125,8 @@ topics:
     sub: [traffic_light_image_decompressor/compressed_image]
     # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
     #   exposure to publication, is the camera's: the deployment's launch argument
-    #   camera_source_latency (ms, no default; docs/deployment.md)
+    #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
+    #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
     external: { side: pub, source_latency: $(var camera_source_latency) ms }
   /sensing/camera/traffic_light/image_raw:
     if: $(var camera_namespace) == 'traffic_light'

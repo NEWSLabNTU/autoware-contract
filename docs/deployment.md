@@ -88,17 +88,29 @@ launch arguments with no default, passed with the hop bounds
 
 | argument | unit | what it states | read by | sample |
 |---|---|---|---|---|
-| `lidar_scan_period` | ms | the period of the kit's LiDAR scans, 60 s / rotation_speed (docs/odd.md) | the planners', AEB's and the tracker's publish ages and silences of the cloud-derived inputs (GAP-PER-003, GAP-PER-005, GAP-PLN-014, GAP-CTL-015) | `100` (600 rpm) |
-| `camera_source_latency` | ms | a traffic light camera's exposure-to-publication time, the `external.source_latency` of its image and camera_info topics (rlm v0.3.56) | the decompressor's publish age (GAP-SEN-012) | `50` |
+| `lidar_scan_period` | ms | the period of the kit's LiDAR scans, 60 s / rotation_speed (docs/odd.md) | the planners', AEB's and the tracker's publish ages and silences of the cloud-derived inputs (GAP-PER-003, GAP-PER-005, GAP-PLN-014, GAP-CTL-015); checked against each LiDAR driver's rotation where a driver runs (GAP-SEN-005) | `100` (600 rpm) |
+| `camera_source_latency` | ms | a traffic light camera's exposure-to-publication time, the `external.source_latency` of its image and camera_info topics (rlm v0.3.56) | the decompressor's publish age (GAP-SEN-012) | unset (no camera) |
 
-The sample kit runs no camera; its `camera_source_latency:=50` is GAP-SEN-012's
-allotment, passed with no source, so the sample's decompressor meets its 50 ms
-exactly. A deployment passes its cameras' measured or datasheet latency. The
+Set `camera_source_latency` when the deployment has traffic-light cameras: it
+is the cameras' measured or datasheet exposure-to-publication time. Unset, the
+check reports `publish-age-unbounded` at the decompressor (rlm v0.3.57: an
+unset configuration in an `external.source_latency` makes the value unknown,
+not `var-unset`). The sample kit runs no camera (AWF-SEN-017) and leaves it
+unset, so the sample's traffic light decompressors report it.
+
+`lidar_scan_period` must equal the period of the LiDARs the kit runs. Where a
+driver runs (the real-vehicle tree), the first subscriber of each Velodyne
+driver's cloud (the self crop box) states `min_rate` and `max_rate` both as
+`1 / lidar_scan_period`, and the driver's scan timer derives the cloud's rate
+from its `rotation_speed` (AWF-SEN-008): a period longer than the rotation is
+`rate-hierarchy` (the cloud is faster than the subscriber's `max_rate`), a
+shorter one `derived-rate-hierarchy` (slower than its `min_rate`), each
+naming the LiDAR's `pointcloud_raw_ex` (GAP-SEN-005). The
 IMU and the vehicle reports have no such argument: no register entry or AWF
 document gives their source latency (GAP-SEN-002, GAP-VEH-003), so no
 publish age is required of them.
 
-The sample passes `lidar_scan_period:=100 camera_source_latency:=50`.
+The sample passes `lidar_scan_period:=100`.
 
 ## A deployment overlay
 

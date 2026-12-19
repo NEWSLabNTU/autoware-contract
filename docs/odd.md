@@ -33,9 +33,14 @@ AEB and the tracker are also in `planning_simulator.launch.xml`'s tree, which
 runs no LiDAR driver, so they cannot read `rotation_speed`. They read
 `$(var lidar_scan_period) ms` instead, while the sensing and perception contracts
 keep reading the driver. A deployment passes the period of the LiDAR its kit
-runs (60 s / rotation_speed); where a driver runs and the argument is shorter
-than its rotation, the publish-age walk, which starts at the driver's
-`source_latency`, reports `publish-age-exceeds` at those consumers.
+runs (60 s / rotation_speed). Where a driver runs, the argument is checked
+against each driver's rotation: the self crop box, the first subscriber of each
+LiDAR's cloud, states `min_rate` and `max_rate` as `1 / lidar_scan_period`,
+and the cloud's rate is derived from the driver's `rotation_speed`, so a period
+off the rotation is a rate finding naming the LiDAR's `pointcloud_raw_ex`
+(GAP-SEN-005, docs/deployment.md). A shorter one also shows in the publish-age
+walk, which starts at the driver's `source_latency`, as `publish-age-exceeds`
+at those consumers.
 
 Why the planner's own limit and not a separate ODD number: the planner is what
 holds the vehicle under that speed on the road. Reading it means a deployment

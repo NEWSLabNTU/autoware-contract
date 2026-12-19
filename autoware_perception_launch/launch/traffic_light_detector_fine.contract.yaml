@@ -14,7 +14,7 @@
 # The sample sensor kit publishes no camera image or camera_info (#65): the camera
 # topics come from outside this tree until a kit provides them.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.56"
+rlm: ">=0.3.57"
 
 args:
   camera_namespace: {}
@@ -128,7 +128,8 @@ topics:
     sub: [traffic_light_camera_info_relay/input]
     # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
     #   exposure to publication, is the camera's: the deployment's launch argument
-    #   camera_source_latency (ms, no default; docs/deployment.md)
+    #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
+    #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
     external: { side: pub, source_latency: $(var camera_source_latency) ms }
   camera6/camera_info:
     if: $(var camera_namespace) == 'camera6'
@@ -141,7 +142,8 @@ topics:
     sub: [traffic_light_image_decompressor/compressed_image]
     # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
     #   exposure to publication, is the camera's: the deployment's launch argument
-    #   camera_source_latency (ms, no default; docs/deployment.md)
+    #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
+    #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
     external: { side: pub, source_latency: $(var camera_source_latency) ms }
   /sensing/camera/camera6/image_raw:
     if: $(var camera_namespace) == 'camera6'
@@ -185,7 +187,8 @@ topics:
     sub: [traffic_light_camera_info_relay/input]
     # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
     #   exposure to publication, is the camera's: the deployment's launch argument
-    #   camera_source_latency (ms, no default; docs/deployment.md)
+    #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
+    #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
     external: { side: pub, source_latency: $(var camera_source_latency) ms }
   camera7/camera_info:
     if: $(var camera_namespace) == 'camera7'
@@ -198,7 +201,8 @@ topics:
     sub: [traffic_light_image_decompressor/compressed_image]
     # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
     #   exposure to publication, is the camera's: the deployment's launch argument
-    #   camera_source_latency (ms, no default; docs/deployment.md)
+    #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
+    #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
     external: { side: pub, source_latency: $(var camera_source_latency) ms }
   /sensing/camera/camera7/image_raw:
     if: $(var camera_namespace) == 'camera7'

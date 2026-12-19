@@ -11,6 +11,10 @@
 # reads [AWF-SEN-012]. Their ~/crop_box_polygon debug publishers are left out.
 # Node and topic names: the launch defaults (secondary_crop_box "mirror",
 # input pointcloud_raw_ex), which every sample-kit LiDAR uses.
+# The self crop box is the first subscriber of the driver's cloud, so it carries
+# the consistency check of the deployment's lidar_scan_period against the
+# driver's rotation (GAP-SEN-005): judged only where a driver runs (the
+# real-vehicle tree), whose scan timer gives the topic its rate.
 # Register: docs/requirements/sensing.md.
 rlm: ">=0.3.48"
 
@@ -23,6 +27,11 @@ nodes:
         qos: { reliability: best_effort, durability: volatile, depth: 5 }
         # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
         max_latency: $(var hop_same_process) ms
+        # [GAP-SEN-005] the deployment's lidar_scan_period is this LiDAR's rotation: the driver's
+        #   scan timer, 60 s / rotation_speed (AWF-SEN-008), is the topic's rate, so a period
+        #   passed off the rotation breaks one of the two (10 Hz at the sample's 600 rpm)
+        min_rate: 1 / ($(var lidar_scan_period) ms)
+        max_rate: 1 / ($(var lidar_scan_period) ms)  # [GAP-SEN-005] the same rotation, from above
     pub:
       output:
         # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
