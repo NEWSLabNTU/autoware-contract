@@ -55,3 +55,9 @@ event_chains:
     #   the 16 ms offset wait (GAP-SEN-009), + the same_host hop into the concatenation, the
     #   one hop of the route that names a link (GAP-PLT-004)
     max_latency: 50ms + $(var hop_same_host) ms
+
+# [AWF-SEN-014] the rear LiDAR's cloud has no reader: the kit's concatenation lists right, top and left only (Findings 1, #61)
+deviations:
+  - rule: dangling-entity
+    at: topics./sensing/lidar/rear/pointcloud_before_sync
+    reason: "AWF-SEN-014: the sample kit launches and preprocesses the rear VLP-16 (lidar.launch.xml:L108) but the concatenation's input_topics list only right, top and left (concatenate_and_time_sync_node.param.yaml:L13), so nothing reads the rear cloud. An Autoware finding (#61): the kit should either concatenate it or not launch it; the contract states the tree as it is."

@@ -1364,3 +1364,21 @@ event_chains:
     max_latency: 5ms + $(var hop_same_host) ms
   # GAP-API-003 (a DELEGATE request to the MRM state, 300 ms) is stated at the root,
   # autoware_launch/launch/autoware.contract.yaml: its output is the system's.
+
+# [AWF-PLN-036] the AD API reads five factor topics whose modules the default preset does not load
+deviations:
+  - rule: dangling-entity
+    at: topics./planning/planning_factors/dynamic_obstacle_avoidance
+    reason: "AWF-PLN-036: the default preset does not load the dynamic_obstacle_avoidance module (default_preset.yaml:L17 launch_dynamic_obstacle_avoidance false), so nothing publishes its factors; the AD API subscribes every factor topic regardless (planning.cpp:L215-L244). A deployment that enables the module adds the publisher and drops this deviation."
+  - rule: dangling-entity
+    at: topics./planning/planning_factors/roundabout
+    reason: "AWF-PLN-036: the default preset does not load the roundabout module (default_preset.yaml:L64 launch_roundabout_module false), so nothing publishes its factors; the AD API subscribes every factor topic regardless (planning.cpp:L215-L244). A deployment that enables the module adds the publisher and drops this deviation."
+  - rule: dangling-entity
+    at: topics./planning/planning_factors/merge_from_private
+    reason: "AWF-PLN-036: the default preset does not load the merge_from_private module (default_preset.yaml:L67 launch_merge_from_private_module false), so nothing publishes its factors; the AD API subscribes every factor topic regardless (planning.cpp:L215-L244). A deployment that enables the module adds the publisher and drops this deviation."
+  - rule: dangling-entity
+    at: topics./planning/planning_factors/occlusion_spot
+    reason: "AWF-PLN-036: the default preset does not load the occlusion_spot module (default_preset.yaml:L85 launch_occlusion_spot_module false), so nothing publishes its factors; the AD API subscribes every factor topic regardless (planning.cpp:L215-L244). A deployment that enables the module adds the publisher and drops this deviation."
+  - rule: dangling-entity
+    at: topics./planning/planning_factors/surround_obstacle_checker
+    reason: "AWF-PLN-036: the default preset does not load the surround_obstacle_checker module (default_preset.yaml:L146 launch_surround_obstacle_checker false), so nothing publishes its factors; the AD API subscribes every factor topic regardless (planning.cpp:L215-L244). A deployment that enables the module adds the publisher and drops this deviation."
