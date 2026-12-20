@@ -35,6 +35,13 @@ The real-time compiler (RFC-0151) reads the same contracts plus a
 (WCET and timing profiles). Path names in our contracts are the join key for
 WCET boundaries (`<node_fqn>/<path>`), so they are kept stable.
 
+The safety island's platform file is
+`autoware_launch/launch/autoware.system.zephyr.yaml` (the MRM handler and the
+two MRM operators, docs/requirements/platform.md GAP-PLT-006). `just
+check-island` judges the tree against it with play_launch (`--target zephyr`);
+building and analysing an island image is nano-ros's, from the island's own
+workspace.
+
 ## Autoware sources
 
 ```bash

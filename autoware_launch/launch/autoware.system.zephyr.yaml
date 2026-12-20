@@ -1,0 +1,31 @@
+# Platform file for autoware_launch/launch/autoware.launch.xml on the RTOS safety island:
+# Zephyr on an NXP S32K344 (Cortex-M7), realized by nano-ros. Contract-independent
+# realization, like autoware.system.posix.yaml: how this target schedules the contracts
+# and which mechanism detects each fault reaction the island's nodes declare.
+# Provenance tags: docs/provenance.md; register: docs/requirements/platform.md.
+#
+# The island runs the MRM handler and the two MRM operators (GAP-PLT-006); every other
+# node of the tree runs on the Linux computer and is realized by autoware.system.posix.yaml.
+# rlm judges one tree for one target, so `just check-island` judges the whole tree with
+# this file, and the Linux nodes' fault reactions read as unrealized there (#151).
+# [GAP-PLT-006] the island hosts /system/mrm_handler, /system/mrm_emergency_stop_operator and
+#   /system/mrm_comfortable_stop_operator
+target: zephyr
+
+# [GAP-PLT-008] no pin here: nano-ros derives the island's preemption levels from the
+#   contracts (nano-ros RFC-0108); chain_aware is a posix mapper (it needs an RT band)
+priority_assignment: manual
+
+# [GAP-PLT-007] what nano-ros measured on the island board, raw and without margin. Only the
+#   handler's tick was measured; the operators' timers are not, and stay unverified
+measured:
+  timers:
+    /system/mrm_handler/decide: { jitter: 0.31ms, run: "nano-ros RFC-0108 island board round, nano-ros c602d4d504, 2026-10-24" }
+    /system/mrm_handler/publish: { jitter: 0.31ms, run: "nano-ros RFC-0108 island board round, nano-ros c602d4d504, 2026-10-24" }
+
+realization:
+  nodes:
+    /system/mrm_handler:
+      fault_reaction:
+        # [AWF-SYS-002] the handler's own timer compares the last availability stamp
+        operation_mode_availability: { mechanism: application }

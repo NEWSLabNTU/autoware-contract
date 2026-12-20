@@ -1,7 +1,9 @@
-# Platform (Linux) requirements
+# Platform requirements
 
 Entries for `autoware_launch/launch/autoware.system.posix.yaml`: how the
-contracts are realized on a Linux vehicle computer. Autoware documents none of
+contracts are realized on a Linux vehicle computer; and for
+`autoware_launch/launch/autoware.system.zephyr.yaml`: how the MRM nodes are
+realized on an RTOS safety island (GAP-PLT-006 to GAP-PLT-008). Autoware documents none of
 this for production (it documents CPU isolation only for measurement, and
 proposes RT executors only in discussions), so every entry is class 2 or 3.
 
@@ -51,6 +53,33 @@ proposes RT executors only in discussions), so every entry is class 2 or 3.
   4. **`sched:other` "feasible ON INCOMPLETE EVIDENCE" (9 chains).** A chain's clock boundary (the controller's control, the AD API operation-mode timer, the behavior path planner's plan, the EKF's predict-update, the tracker's publish) has no measured cost, so the chain's slack ignores its execution. The fix is a measured `budget`; `play_launch measure` cannot cost a timer-triggered path (run M1 lists each as "timer-triggered — no input take to measure from", #145), and a written guess is not a measurement, so none is stated.
 - **Inputs:** GAP-PLT-001, GAP-PLT-002, GAP-PLT-003, REC-PLT-001
 - **Status:** adopted (2026-12-20, #9); classes 2 and 4 close with #144 and #145
+- **Autoware 2.1.0 meets it:** n/a (deployment choice)
+
+### GAP-PLT-006 — the safety island hosts the MRM handler and the two MRM operators
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_launch/launch/autoware.system.zephyr.yaml — target, realization
+- **Statement:** On a deployment with an RTOS safety island, /system/mrm_handler, /system/mrm_emergency_stop_operator and /system/mrm_comfortable_stop_operator run on the island (Zephyr, realized by nano-ros); every other node, the command gate included, runs on the Linux computer and is realized by autoware.system.posix.yaml. The island file states the island's realization: the handler's availability watchdog stays the handler's own timer check (AWF-SYS-002).
+- **Reason:** A monitor must not share a failure mode with what it monitors (ISO 26262-9:2018 clause 7, dependent failures); GAP-SYS-017 already keeps the MRM chain out of the nominal control's process, and an island extends that to a separate processor, kernel and power domain, so a hang of the Linux computer leaves the minimal risk manoeuvre able to run. Autoware documents no island; its safety-island discussion (https://github.com/orgs/autowarefoundation/discussions/7288) is a proposal, not adopted. The subset is the one nano-ros has built and run on an island board: the three MRM components on an NXP S32K344 (Cortex-M7 at 160 MHz, Zephyr 4.4; nano-ros RFC-0108 sections 2 and I4, docs/design/0108-executor-preemption-levels.md at nano-ros 6089aae37f). The command gate (vehicle_cmd_gate) is not moved: in 2.1.0 it is a composable of /control/control_container with the controller (AWF-CTL-043) and arbitrates every command source, and no island build of it exists to measure; #26 lists it as a candidate, left for a later entry. The island's topics cross a link to the Linux computer, which the contracts' `same_host` links do not describe; a deployment with an island names its own link class (GAP-PLT-004) in its contracts overlay (docs/deployment.md).
+- **Inputs:** GAP-SYS-017, AWF-SYS-002, GAP-PLT-004
+- **Status:** proposed (#27). `just check-island` judges the whole tree with this file, because rlm judges one tree for one target: the Linux nodes' fault reactions read as unrealized there, so `hazard-unguarded` on mrm_state_lost (the gate's heartbeat) is that tool limit (#151), not a contract defect
+- **Autoware 2.1.0 meets it:** n/a (deployment choice)
+
+### GAP-PLT-007 — the island's measured facts
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_launch/launch/autoware.system.zephyr.yaml — measured.timers
+- **Statement:** The island file states what nano-ros measured on the island board, raw and without margin (measurement M2 below): the release jitter of the MRM handler's 10 Hz timer, which both of its contract paths (decide, publish) run on. Nothing else is stated: the operators' timers, the island's link to the Linux computer and every path's execution time were not measured, and stay unverified.
+- **Reason:** A timer path's release wait is one period plus its release jitter (rlm K34, the polled reaction of GAP-SYS-007); a jitter the target does not state is unknown, never zero. A measured value is a fact of one target and one build, so it lives in that target's platform file, not in the contract (rlm contract-semantics 2.3 rule 6).
+- **Inputs:** GAP-PLT-006, GAP-SYS-007
+- **Status:** proposed (#27). With M2's 0.31 ms the handler's polled reaction takes 140.31 ms against GAP-SYS-007's 140 ms `within` (`reaction-within` in `just check-island`): GAP-SYS-007 says a measured jitter must be added to `within`, and the contract states one `within` for every target. Left failing, as measured
+- **Autoware 2.1.0 meets it:** n/a (deployment choice)
+
+### GAP-PLT-008 — the island's priorities are derived by nano-ros
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_launch/launch/autoware.system.zephyr.yaml — priority_assignment
+- **Statement:** `priority_assignment: manual` with no `overrides`: the island file pins no priority. nano-ros derives the island's ranks and preemption levels from the contracts (nano-ros RFC-0108: the island board ran three derived levels at ranks 5, 7 and 8 for the handler, the emergency operator and the comfortable operator).
+- **Reason:** GAP-PLT-001's `chain_aware` mapper is a posix mapper and refuses a target without an RT priority band (`play_launch check --target zephyr`: "requires `resources.rt_priority_band` (target must be `posix`)"). A hand pin here would be a second priority table beside the one nano-ros derives, which drifts from the contracts.
+- **Inputs:** GAP-PLT-001, GAP-PLT-006
+- **Status:** proposed (#27)
 - **Autoware 2.1.0 meets it:** n/a (deployment choice)
 
 ## Class 3 — recommended
@@ -111,3 +140,9 @@ Measured values are facts of one host and one run. They go in a platform file's 
 - **Overlay:** the run could not use this repository unchanged: `launch` refuses a tree with a contract error (the deliberate fault_diagnosed error, #142) and refuses launch parameters a contract's `params:` does not list (1988 of them, #143). The overlay was a copy of 1688688 without the fault_diagnosed hazard, without `params:` blocks, and with the topic monitors' `$(param update_rate)` read as its declared default 10.0. Every other requirement was enforced as written.
 - **Results:** `measured:` of planning_simulator.system.posix.yaml (links, timers, ages, paths, pasted unchanged except the run label), and `measured.links.same_host` of the other three platform files. same_host publish-to-take max 411.60 ms (n 77 267); the largest gap of nearly every periodic timer exceeds its period by 220-340 ms (the lane departure checker's by 958 ms, the tracker's by 412 ms; the diagnostic graph logger's by only 4 ms), which shows at least one stall of most of the stack of about 0.3 s; path maxima include behavior_velocity_planner/plan 876.67 ms, path_optimizer/optimize 326.53 ms, map_based_prediction/predict 331.05 ms (cost 2.27 ms: the rest is waiting), motion_velocity_planner/plan 183.51 ms, planning_validator/validate 165.02 ms, velocity_smoother/smooth 45.27 ms, vehicle_cmd_gate forward_auto 0.89 ms. With these facts `just check-psim` reports 4 errors (was 1): the measured timer gaps, charged as release jitter, put the reaction paths of AEB's input check (442.20 ms > 200 ms) and of the tracker's publish (427.09 ms > 100 ms) over their `within`, and 13 link-, 18 age- and 8 path-measured-exceeds warnings. They stand as measured; a scheduled, isolated rerun replaces the facts. The violations are triaged in #146-#150 (#23).
 - **Not measured:** same_process (no message crossed it), timer-triggered paths' costs (#145), the vehicle's actuation (#25).
+
+### M2 — the safety island's handler tick, 2026-10-24
+- **Source:** nano-ros RFC-0108 (docs/design/0108-executor-preemption-levels.md at nano-ros 6089aae37f), changelog entry of 2026-10-24: the island's final board round on nano-ros c602d4d504 "passes every planning act and the 300 ms overrun with SWT0 silent, and the handler's tick spread against its 100 ms grid is 0.30-0.31 ms, from 2.11-2.86 ms on one thread".
+- **Target:** NXP S32K344 (Cortex-M7 at 160 MHz), Zephyr 4.4, nano-ros with derived preemption levels, the handler at rank 5 (RFC-0108 sections 2 and I4). The island's own port of the MRM nodes, not the Autoware build this repository checks; the sample count is not recorded.
+- **Result:** `measured.timers` of autoware.system.zephyr.yaml: the handler's release jitter 0.31 ms (the top of the range), stated for decide and publish, the two contract paths of its one timer.
+- **Not measured:** the operators' timers, every path's execution time, the island's link to the Linux computer.

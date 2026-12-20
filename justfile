@@ -61,6 +61,14 @@ check-tl-whole-image: lint
         map_path:={{map_path}} {{vehicle}} \
         traffic_light_recognition/high_accuracy_detection_type:=whole_image_detection
 
+# Check the tree against the RTOS safety island's platform file (target zephyr,
+# autoware.system.zephyr.yaml; GAP-PLT-006). One check judges one target, so the
+# nodes that stay on Linux read as unrealized here (#151)
+check-island: lint
+    {{play_launch}} check --contracts . --target zephyr \
+        autoware_launch autoware.launch.xml \
+        map_path:={{map_path}} {{vehicle}}
+
 # Show the derived scheduling plan with provenance
 explain:
     {{play_launch}} check --contracts . --target posix --explain \
