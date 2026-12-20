@@ -14,7 +14,7 @@
 # a fault, which Autoware 2.1.0 does not implement.
 # Topic names: the launch defaults, which every sample-kit LiDAR uses.
 # Register: docs/requirements/sensing.md.
-rlm: ">=0.3.50"
+rlm: ">=0.3.61"
 
 # [GAP-PLT-004] hop classes: one hop's transport is the deployment's, stated per class
 #   (same_process, same_host, cross_host) and measured on each target (measured.links in
@@ -47,8 +47,11 @@ nodes:
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: $(var hop_same_host) ms
         # [GAP-SEN-011] a missing or stale twist must be a diagnostic ERROR, not a silent
-        #   pass-through of the uncorrected cloud; reported with the next cloud
-        fault_reaction: { on: [omission, late], reaction: motion_input_fault, within: 100ms }
+        #   pass-through of the uncorrected cloud: checked where the queue is drained, in the
+        #   next cloud's callback (correct, which reads it; rlm v0.3.61, #123), so reported
+        #   within one LiDAR period (the deployment's lidar_scan_period, the cloud's next
+        #   release) plus that callback's 10 ms
+        fault_reaction: { on: [omission, late], reaction: correct, within: $(var lidar_scan_period) ms + 10 ms }
       imu:
         # [AWF-SEN-013] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/distortion_corrector/distortion_corrector_node.cpp:L71 "create_subscription(this, \"~/input/imu\", rclcpp::QoS(TWIST_QUEUE_SIZE));"
         qos: { reliability: reliable, durability: volatile, depth: 100 }
@@ -60,8 +63,8 @@ nodes:
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: $(var hop_same_host) ms
-        # [GAP-SEN-011]
-        fault_reaction: { on: [omission, late], reaction: motion_input_fault, within: 100ms }
+        # [GAP-SEN-011] the same check in the same callback
+        fault_reaction: { on: [omission, late], reaction: correct, within: $(var lidar_scan_period) ms + 10 ms }
     pub:
       output_pointcloud:
         # [AWF-SEN-011] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/distortion_corrector/distortion_corrector_node.cpp:L57 "\"~/output/pointcloud\", rclcpp::SensorDataQoS(), pub_options);"
@@ -70,6 +73,11 @@ nodes:
     paths:
       correct:
         trigger: { input: [pointcloud] }
+        # [GAP-SEN-011] the twist's and the IMU's fault reaction: the check belongs here, where
+        #   the queues are drained (twist and imu are polling subscriptions, L66-L71
+        #   InterProcessPollingSubscriber, with no callback of their own). Autoware 2.1.0 does
+        #   not make it: an empty queue passes the cloud uncorrected with an OK diagnostic
+        #   (Findings 3, #63), so the requirement stands unmet in the code, not in the graph.
         # [AWF-SEN-013] the cloud callback drains both polling queues before correcting:
         #   autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/distortion_corrector/distortion_corrector_node.cpp:L100 "twist_sub_->take_data();",
         #   L106 "std::vector<sensor_msgs::msg::Imu::ConstSharedPtr> imu_msgs = imu_sub_->take_data();"
@@ -78,18 +86,6 @@ nodes:
         # [GAP-SEN-008] Autoware's own 10 ms WARN threshold, made a budget
         #   [AWF-SEN-012] autoware_launch@0.53.0:autoware_universe_launch/autoware_sensing_launch/config/distortion_corrector_node.param.yaml:L7 "processing_time_threshold_sec: 0.01"
         max_latency: { duration: 10ms, source: requirement }
-      # [GAP-SEN-011] the required reaction; Autoware 2.1.0 has no such callback. twist and imu
-      #   are polling subscriptions (L66-L71 InterProcessPollingSubscriber) with no callback of
-      #   their own, so neither releases anything: the check belongs in the cloud callback,
-      #   which reads them (correct). Declared triggered by them because a fault_reaction must
-      #   name a path its subscription triggers or a timer path (reaction-unreachable); a
-      #   reaction that reads the input is not accepted yet (sampled-triggering stays visible).
-      motion_input_fault:
-        trigger: { input: [twist, imu] }
-        output: [diagnostics]
-        # [GAP-SEN-011] the ERROR goes out with the next cloud's diagnostic, one LiDAR period
-        max_latency: { duration: 100ms, source: derived }
-
   ring_outlier_filter:
     sub:
       input:
