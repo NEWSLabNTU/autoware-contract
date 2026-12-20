@@ -115,11 +115,23 @@ The sample passes `lidar_scan_period:=100`.
 
 ## A deployment overlay
 
-`play_launch check` takes one `--contracts` root. A deployment that changes
-any file of this repo (its safety case, its platform file) keeps a copy of
-this repo as its overlay, for example as a git branch or submodule, and edits
-there. Contracts it adds for its own packages go in those packages. Values it
-only tunes go in parameter files.
+`--contracts` may be given more than once (play_launch ≥ 36e05ada, #36). The
+roots are searched in the order given, and the first that has a contract or
+platform file for a launch file supplies it, whole; files are never merged.
+A deployment that changes a file of this repo (its safety case, its platform
+file) keeps only the files it changes, laid out as here
+(`<pkg>/launch/<stem>.contract.yaml`, `<pkg>/launch/<stem>.system.<target>.yaml`),
+and passes its root first:
+
+```
+play_launch check --contracts my-vehicle-contracts --contracts autoware-contract \
+    autoware_launch autoware.launch.xml ...
+```
+
+A replaced contract resolves the extensions its `use:` names from the `rlm/`
+beside it, so a replaced safety case carries the `rlm/` directory it uses.
+Contracts it adds for its own packages go in those packages. Values it only
+tunes go in parameter files.
 
 A deployment that needs a domain term rlm does not have (a grade, a
 friction-limited deceleration, a different FTTI model) writes an rlx
