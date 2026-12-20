@@ -117,9 +117,8 @@ event_chains:
   # [GAP-API-003] a DELEGATE request reaches the MRM handler only through the diagnostic graph:
   #   forced /diagnostics + the aggregator's 10 Hz tick (100 ms) + the converter + the handler's
   #   10 Hz tick and decision (140 ms, GAP-SYS-007) + hops = about 265 ms, rounded up to 300 ms.
-  #   Its stimulus is a service request, which an event chain cannot route yet (rlm chains
-  #   name topics; the request's only topic effect is the shared /diagnostics), so
-  #   chain-unrouted is expected here until rlm can start a chain at a service server.
+  #   Its stimulus is a service request: the chain starts at the server's take of it (rlm
+  #   v0.3.59, #121), since its only topic effect is the shared /diagnostics.
   mrm_request_to_mrm_state:
     trigger: { input: [/api/fail_safe/mrm_request/send] }
     output: [/system/fail_safe/mrm_state]

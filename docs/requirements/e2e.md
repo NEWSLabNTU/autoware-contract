@@ -107,8 +107,8 @@ a HARA or a measurement (`play_launch measure`) on the target must confirm them.
   come from the simulator), where they used to be reported `chain-unrouted`.
 - `mrm_request_to_mrm_state` (GAP-API-003, register api.md) is declared here because its
   ends lie in the AD API and the system's MRM handler; from the API scope its output was
-  invisible. It stays `chain-unrouted`: its stimulus is a service request, and rlm chains
-  start at topics (see GAP-API-003).
+  invisible. Since rlm v0.3.59 (#121) it starts at the server's take of the request and is
+  judged (see GAP-API-003).
 - GAP-E2E-001 starts at the concatenated cloud and takes the cloud's age (GAP-SEN-006, from
   the sensor kit's scan period) off its bound (#76): 399.5 ms at the sample deployment against
   the 620 ms of GAP-E2E-002..004. The chain is judged in gate mode AUTO (`in_mode`, rlm v0.3.59,
