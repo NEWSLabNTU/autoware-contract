@@ -2,7 +2,7 @@
 # Scope namespace: /perception/traffic_light_recognition; included by
 # traffic_light_recognition_rough.launch.xml (component_traffic_light.launch.xml with
 # use_high_accuracy_detection:=false, as e2e_simulator.launch.xml passes) for the one camera
-# 'traffic_light', so every per-camera topic is declared under if: $(var camera_namespace).
+# 'traffic_light'; every per-camera topic is named by $(var camera_namespace) (rlm v0.3.59).
 #
 # The rough path has no fine detector: the map-based detector (child scope, detection/)
 # publishes its ROIs straight to /perception/traffic_light_recognition/<camera>/detection/rois,
@@ -15,7 +15,7 @@
 # No camera driver publishes /sensing/camera/traffic_light (#65): the camera topics come
 # from outside this tree until a kit provides them.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.57"
+rlm: ">=0.3.59"
 
 deviations:
   # dangling-entity is a cross-scope diagnostic keyed by the topic name
@@ -103,10 +103,8 @@ nodes:
       debug_image: {}
 
 topics:
-  # Topic keys do not take $(var); one variant per camera instance, chosen by if:.
-  # No camera driver for the 'traffic_light' camera (#65, #15).
-  /sensing/camera/traffic_light/camera_info:
-    if: $(var camera_namespace) == 'traffic_light'
+  # No camera driver in the sample sensor kit (#65, #15).
+  /sensing/camera/$(var camera_namespace)/camera_info:
     type: sensor_msgs/msg/CameraInfo
     sub: [traffic_light_camera_info_relay/input]
     # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
@@ -114,13 +112,11 @@ topics:
     #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
     #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
     external: { side: pub, source_latency: $(var camera_source_latency) ms }
-  traffic_light/camera_info:
-    if: $(var camera_namespace) == 'traffic_light'
+  $(var camera_namespace)/camera_info:
     type: sensor_msgs/msg/CameraInfo
     pub: [traffic_light_camera_info_relay/output]
-  # No camera driver for the 'traffic_light' camera (#65, #15).
-  /sensing/camera/traffic_light/image_raw/compressed:
-    if: $(var camera_namespace) == 'traffic_light'
+  # No camera driver in the sample sensor kit (#65, #15).
+  /sensing/camera/$(var camera_namespace)/image_raw/compressed:
     type: sensor_msgs/msg/CompressedImage
     sub: [traffic_light_image_decompressor/compressed_image]
     # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
@@ -128,30 +124,24 @@ topics:
     #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
     #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
     external: { side: pub, source_latency: $(var camera_source_latency) ms }
-  /sensing/camera/traffic_light/image_raw:
-    if: $(var camera_namespace) == 'traffic_light'
+  /sensing/camera/$(var camera_namespace)/image_raw:
     type: sensor_msgs/msg/Image
     pub: [traffic_light_image_decompressor/raw_image]
     sub: [car_traffic_light_classifier/image, pedestrian_traffic_light_classifier/image, traffic_light_roi_visualizer/image]
   # published by the map-based detector (detection/) on the rough path
-  traffic_light/detection/rois:
-    if: $(var camera_namespace) == 'traffic_light'
+  $(var camera_namespace)/detection/rois:
     type: tier4_perception_msgs/msg/TrafficLightRoiArray
     sub: [car_traffic_light_classifier/rois, pedestrian_traffic_light_classifier/rois, traffic_light_roi_visualizer/rois]
-  traffic_light/classification/car/traffic_signals:
-    if: $(var camera_namespace) == 'traffic_light'
+  $(var camera_namespace)/classification/car/traffic_signals:
     type: tier4_perception_msgs/msg/TrafficLightArray
     pub: [car_traffic_light_classifier/traffic_signals]
-  traffic_light/classification/pedestrian/traffic_signals:
-    if: $(var camera_namespace) == 'traffic_light'
+  $(var camera_namespace)/classification/pedestrian/traffic_signals:
     type: tier4_perception_msgs/msg/TrafficLightArray
     pub: [pedestrian_traffic_light_classifier/traffic_signals]
-  traffic_light/classification/traffic_signals:
-    if: $(var camera_namespace) == 'traffic_light'
+  $(var camera_namespace)/classification/traffic_signals:
     type: tier4_perception_msgs/msg/TrafficLightArray
     sub: [traffic_light_roi_visualizer/traffic_signals]
-  traffic_light/debug/rois:
-    if: $(var camera_namespace) == 'traffic_light'
+  $(var camera_namespace)/debug/rois:
     type: sensor_msgs/msg/Image
     pub: [traffic_light_roi_visualizer/debug_image]
     external: sub

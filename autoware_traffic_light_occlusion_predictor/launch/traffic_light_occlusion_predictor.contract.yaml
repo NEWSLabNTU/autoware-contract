@@ -1,6 +1,6 @@
 # Contract: autoware_traffic_light_occlusion_predictor/launch/traffic_light_occlusion_predictor.launch.xml
 # Scope namespace: /perception/traffic_light_recognition/<camera>/classification; included
-# once per camera, so the per-camera topics are declared once per camera under if:.
+# once per camera, so the per-camera topics are named by $(var camera_namespace) (rlm v0.3.59).
 #
 # Per traffic light type, joins the classifier result with the camera's ROIs (the fine
 # detector's on the fine path, the map-based detector's on the rough path), the camera_info
@@ -9,7 +9,7 @@
 # occlusion; it publishes once both the car and the pedestrian results are in, with the
 # signal header [AWF-PER-015]. A standalone process [AWF-PER-003].
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.50"
+rlm: ">=0.3.59"
 
 # The sync-budget and sync-feasibility deviations (GAP-PER-010, AWF-PER-015) are per
 # camera instance, so they live beside the include that names the camera:
@@ -79,46 +79,14 @@ topics:
   pedestrian/traffic_signals:
     type: tier4_perception_msgs/msg/TrafficLightArray
     sub: [traffic_light_occlusion_predictor/pedestrian_traffic_signals]
-  # Topic keys do not take $(var); one variant per camera instance, chosen by if:.
   # No camera driver in the sample sensor kit (#65, #15).
-  /sensing/camera/camera6/camera_info:
-    if: $(var camera_namespace) == 'camera6'
+  /sensing/camera/$(var camera_namespace)/camera_info:
     type: sensor_msgs/msg/CameraInfo
     sub: [traffic_light_occlusion_predictor/camera_info]
     external: pub
-  /perception/traffic_light_recognition/camera6/detection/rois:
-    if: $(var camera_namespace) == 'camera6'
+  /perception/traffic_light_recognition/$(var camera_namespace)/detection/rois:
     type: tier4_perception_msgs/msg/TrafficLightRoiArray
     sub: [traffic_light_occlusion_predictor/rois]
-  /perception/traffic_light_recognition/camera6/classification/traffic_signals:
-    if: $(var camera_namespace) == 'camera6'
-    type: tier4_perception_msgs/msg/TrafficLightArray
-    pub: [traffic_light_occlusion_predictor/traffic_signals]
-  # No camera driver in the sample sensor kit (#65, #15).
-  /sensing/camera/camera7/camera_info:
-    if: $(var camera_namespace) == 'camera7'
-    type: sensor_msgs/msg/CameraInfo
-    sub: [traffic_light_occlusion_predictor/camera_info]
-    external: pub
-  /perception/traffic_light_recognition/camera7/detection/rois:
-    if: $(var camera_namespace) == 'camera7'
-    type: tier4_perception_msgs/msg/TrafficLightRoiArray
-    sub: [traffic_light_occlusion_predictor/rois]
-  /perception/traffic_light_recognition/camera7/classification/traffic_signals:
-    if: $(var camera_namespace) == 'camera7'
-    type: tier4_perception_msgs/msg/TrafficLightArray
-    pub: [traffic_light_occlusion_predictor/traffic_signals]
-  # No camera driver for the 'traffic_light' camera (#65, #15).
-  /sensing/camera/traffic_light/camera_info:
-    if: $(var camera_namespace) == 'traffic_light'
-    type: sensor_msgs/msg/CameraInfo
-    sub: [traffic_light_occlusion_predictor/camera_info]
-    external: pub
-  /perception/traffic_light_recognition/traffic_light/detection/rois:
-    if: $(var camera_namespace) == 'traffic_light'
-    type: tier4_perception_msgs/msg/TrafficLightRoiArray
-    sub: [traffic_light_occlusion_predictor/rois]
-  /perception/traffic_light_recognition/traffic_light/classification/traffic_signals:
-    if: $(var camera_namespace) == 'traffic_light'
+  /perception/traffic_light_recognition/$(var camera_namespace)/classification/traffic_signals:
     type: tier4_perception_msgs/msg/TrafficLightArray
     pub: [traffic_light_occlusion_predictor/traffic_signals]

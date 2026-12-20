@@ -1,7 +1,7 @@
 # Contract: autoware_perception_launch/launch/traffic_light_recognition/traffic_light_detector_fine.launch.xml
 # Scope namespace: /perception/traffic_light_recognition; included once per camera
 # (camera6, camera7, by traffic_light_recognition_fine.launch.xml), so every per-camera
-# topic is declared once per camera under if: $(var camera_namespace).
+# topic is named by $(var camera_namespace) (rlm v0.3.59).
 #
 # Per camera: a topic_tools relay republishes camera_info under the recognition namespace
 # for the multi-camera fusion; one multi-threaded container
@@ -14,7 +14,7 @@
 # The sample sensor kit publishes no camera image or camera_info (#65): the camera
 # topics come from outside this tree until a kit provides them.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.57"
+rlm: ">=0.3.59"
 
 args:
   camera_namespace: {}
@@ -120,10 +120,8 @@ nodes:
       debug_image: {}
 
 topics:
-  # Topic keys do not take $(var); one variant per camera instance, chosen by if:.
   # No camera driver in the sample sensor kit (#65, #15).
-  /sensing/camera/camera6/camera_info:
-    if: $(var camera_namespace) == 'camera6'
+  /sensing/camera/$(var camera_namespace)/camera_info:
     type: sensor_msgs/msg/CameraInfo
     sub: [traffic_light_camera_info_relay/input]
     # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
@@ -131,13 +129,11 @@ topics:
     #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
     #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
     external: { side: pub, source_latency: $(var camera_source_latency) ms }
-  camera6/camera_info:
-    if: $(var camera_namespace) == 'camera6'
+  $(var camera_namespace)/camera_info:
     type: sensor_msgs/msg/CameraInfo
     pub: [traffic_light_camera_info_relay/output]
   # No camera driver in the sample sensor kit (#65, #15).
-  /sensing/camera/camera6/image_raw/compressed:
-    if: $(var camera_namespace) == 'camera6'
+  /sensing/camera/$(var camera_namespace)/image_raw/compressed:
     type: sensor_msgs/msg/CompressedImage
     sub: [traffic_light_image_decompressor/compressed_image]
     # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
@@ -145,97 +141,30 @@ topics:
     #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
     #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
     external: { side: pub, source_latency: $(var camera_source_latency) ms }
-  /sensing/camera/camera6/image_raw:
-    if: $(var camera_namespace) == 'camera6'
+  /sensing/camera/$(var camera_namespace)/image_raw:
     type: sensor_msgs/msg/Image
     pub: [traffic_light_image_decompressor/raw_image]
     sub: [traffic_light_fine_detector/image, car_traffic_light_classifier/image, pedestrian_traffic_light_classifier/image, traffic_light_roi_visualizer/image]
-  camera6/detection/rough/rois:
-    if: $(var camera_namespace) == 'camera6'
+  $(var camera_namespace)/detection/rough/rois:
     type: tier4_perception_msgs/msg/TrafficLightRoiArray
     sub: [traffic_light_fine_detector/rough_rois, traffic_light_roi_visualizer/rough_rois]
-  camera6/detection/expect/rois:
-    if: $(var camera_namespace) == 'camera6'
+  $(var camera_namespace)/detection/expect/rois:
     type: tier4_perception_msgs/msg/TrafficLightRoiArray
     sub: [traffic_light_fine_detector/expect_rois]
-  camera6/detection/rois:
-    if: $(var camera_namespace) == 'camera6'
+  $(var camera_namespace)/detection/rois:
     type: tier4_perception_msgs/msg/TrafficLightRoiArray
     pub: [traffic_light_fine_detector/rois]
     sub: [car_traffic_light_classifier/rois, pedestrian_traffic_light_classifier/rois, traffic_light_roi_visualizer/rois]
-  camera6/classification/car/traffic_signals:
-    if: $(var camera_namespace) == 'camera6'
+  $(var camera_namespace)/classification/car/traffic_signals:
     type: tier4_perception_msgs/msg/TrafficLightArray
     pub: [car_traffic_light_classifier/traffic_signals]
-  camera6/classification/pedestrian/traffic_signals:
-    if: $(var camera_namespace) == 'camera6'
+  $(var camera_namespace)/classification/pedestrian/traffic_signals:
     type: tier4_perception_msgs/msg/TrafficLightArray
     pub: [pedestrian_traffic_light_classifier/traffic_signals]
-  camera6/classification/traffic_signals:
-    if: $(var camera_namespace) == 'camera6'
+  $(var camera_namespace)/classification/traffic_signals:
     type: tier4_perception_msgs/msg/TrafficLightArray
     sub: [traffic_light_roi_visualizer/traffic_signals]
-  camera6/debug/rois:
-    if: $(var camera_namespace) == 'camera6'
-    type: sensor_msgs/msg/Image
-    pub: [traffic_light_roi_visualizer/debug_image]
-    external: sub
-  # No camera driver in the sample sensor kit (#65, #15).
-  /sensing/camera/camera7/camera_info:
-    if: $(var camera_namespace) == 'camera7'
-    type: sensor_msgs/msg/CameraInfo
-    sub: [traffic_light_camera_info_relay/input]
-    # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
-    #   exposure to publication, is the camera's: the deployment's launch argument
-    #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
-    #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
-    external: { side: pub, source_latency: $(var camera_source_latency) ms }
-  camera7/camera_info:
-    if: $(var camera_namespace) == 'camera7'
-    type: sensor_msgs/msg/CameraInfo
-    pub: [traffic_light_camera_info_relay/output]
-  # No camera driver in the sample sensor kit (#65, #15).
-  /sensing/camera/camera7/image_raw/compressed:
-    if: $(var camera_namespace) == 'camera7'
-    type: sensor_msgs/msg/CompressedImage
-    sub: [traffic_light_image_decompressor/compressed_image]
-    # [AWF-SEN-017] [GAP-SEN-012] a boundary input: no camera driver in the tree. Its source latency,
-    #   exposure to publication, is the camera's: the deployment's launch argument
-    #   camera_source_latency (ms, no default; docs/deployment.md); unset (no camera), the walk
-    #   reports publish-age-unbounded at the decompressor (rlm v0.3.57)
-    external: { side: pub, source_latency: $(var camera_source_latency) ms }
-  /sensing/camera/camera7/image_raw:
-    if: $(var camera_namespace) == 'camera7'
-    type: sensor_msgs/msg/Image
-    pub: [traffic_light_image_decompressor/raw_image]
-    sub: [traffic_light_fine_detector/image, car_traffic_light_classifier/image, pedestrian_traffic_light_classifier/image, traffic_light_roi_visualizer/image]
-  camera7/detection/rough/rois:
-    if: $(var camera_namespace) == 'camera7'
-    type: tier4_perception_msgs/msg/TrafficLightRoiArray
-    sub: [traffic_light_fine_detector/rough_rois, traffic_light_roi_visualizer/rough_rois]
-  camera7/detection/expect/rois:
-    if: $(var camera_namespace) == 'camera7'
-    type: tier4_perception_msgs/msg/TrafficLightRoiArray
-    sub: [traffic_light_fine_detector/expect_rois]
-  camera7/detection/rois:
-    if: $(var camera_namespace) == 'camera7'
-    type: tier4_perception_msgs/msg/TrafficLightRoiArray
-    pub: [traffic_light_fine_detector/rois]
-    sub: [car_traffic_light_classifier/rois, pedestrian_traffic_light_classifier/rois, traffic_light_roi_visualizer/rois]
-  camera7/classification/car/traffic_signals:
-    if: $(var camera_namespace) == 'camera7'
-    type: tier4_perception_msgs/msg/TrafficLightArray
-    pub: [car_traffic_light_classifier/traffic_signals]
-  camera7/classification/pedestrian/traffic_signals:
-    if: $(var camera_namespace) == 'camera7'
-    type: tier4_perception_msgs/msg/TrafficLightArray
-    pub: [pedestrian_traffic_light_classifier/traffic_signals]
-  camera7/classification/traffic_signals:
-    if: $(var camera_namespace) == 'camera7'
-    type: tier4_perception_msgs/msg/TrafficLightArray
-    sub: [traffic_light_roi_visualizer/traffic_signals]
-  camera7/debug/rois:
-    if: $(var camera_namespace) == 'camera7'
+  $(var camera_namespace)/debug/rois:
     type: sensor_msgs/msg/Image
     pub: [traffic_light_roi_visualizer/debug_image]
     external: sub

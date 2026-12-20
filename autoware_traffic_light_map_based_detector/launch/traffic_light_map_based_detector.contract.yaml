@@ -1,6 +1,6 @@
 # Contract: autoware_traffic_light_map_based_detector/launch/traffic_light_map_based_detector.launch.xml
 # Scope namespace: /perception/traffic_light_recognition/<camera>/detection; included once
-# per camera, so the per-camera topic is declared once per camera under if:.
+# per camera, so the per-camera topic is named by $(var camera_namespace) (rlm v0.3.59).
 #
 # Projects the route's traffic lights into the camera on each camera_info: the callback
 # blocks up to 0.2 s for the map->camera TF at the camera stamp and skips with a throttled
@@ -12,7 +12,7 @@
 # camera's detection/rois, read by the classifiers directly, and the expected ROIs have no
 # consumer [AWF-PER-021].
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.50"
+rlm: ">=0.3.59"
 
 args:
   camera_namespace: {}
@@ -59,22 +59,8 @@ topics:
   /planning/mission_planning/route:
     type: autoware_planning_msgs/msg/LaneletRoute
     sub: [traffic_light_map_based_detector/route]
-  # Topic keys do not take $(var); one variant per camera instance, chosen by if:.
   # No camera driver in the sample sensor kit (#65, #15).
-  /sensing/camera/camera6/camera_info:
-    if: $(var camera_namespace) == 'camera6'
-    type: sensor_msgs/msg/CameraInfo
-    sub: [traffic_light_map_based_detector/camera_info]
-    external: pub
-  # No camera driver in the sample sensor kit (#65, #15).
-  /sensing/camera/camera7/camera_info:
-    if: $(var camera_namespace) == 'camera7'
-    type: sensor_msgs/msg/CameraInfo
-    sub: [traffic_light_map_based_detector/camera_info]
-    external: pub
-  # No camera driver for the 'traffic_light' camera (#65, #15).
-  /sensing/camera/traffic_light/camera_info:
-    if: $(var camera_namespace) == 'traffic_light'
+  /sensing/camera/$(var camera_namespace)/camera_info:
     type: sensor_msgs/msg/CameraInfo
     sub: [traffic_light_map_based_detector/camera_info]
     external: pub
