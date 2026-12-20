@@ -62,6 +62,14 @@ uses one links `rlm -> ../../rlm`, where the checker looks.
   `e2e_simulator.launch.xml` (AWSIM as the plant, rough traffic light path) and
   `logging_simulator.launch.xml` (replay; the control-mode request is served
   outside Autoware, #132).
+- **CARLA has no entry file.** autoware_launch 2.1.0 ships no CARLA entry: CARLA
+  is the `simulator_type:=carla` mode of `e2e_simulator.launch.xml`
+  (autoware_launch@0.53.0:autoware_launch/launch/e2e_simulator.launch.xml:L9,
+  L47-L48), run with `sensor_model:=carla_sensor_kit`. The stem's
+  `e2e_simulator.contract.yaml` is written for the AWSIM default, where the
+  plant is outside the tree; in the CARLA mode the bridge, a raw vehicle command
+  converter and relays run inside it. That mode is not checked yet: play_launch
+  does not resolve it (#135), and the contracts' work is #137 (#136).
 
 ```bash
 just lint         # provenance
