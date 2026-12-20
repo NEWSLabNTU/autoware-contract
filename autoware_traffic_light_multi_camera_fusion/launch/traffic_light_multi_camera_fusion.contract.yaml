@@ -73,7 +73,7 @@ nodes:
         #   L192 "if (map_based_signal_filter_) {"
         reads: [vector_map]
         output: [traffic_signals, diagnostics]
-        # [GAP-PER-010] fusion share of the 200 ms bound
+        # [GAP-PER-010] fusion share of the chain's stage sum
         max_latency: { duration: 5ms, source: requirement }
       fuse_camera7:
         trigger: { input: [camera7_camera_info, camera7_rois, camera7_traffic_signals] }

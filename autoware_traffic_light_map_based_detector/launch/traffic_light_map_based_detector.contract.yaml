@@ -47,7 +47,7 @@ nodes:
         #   autoware_universe@0.53.2:perception/autoware_traffic_light_map_based_detector/src/traffic_light_map_based_detector.cpp:L220 "if (route_traffic_lights_ptr_ != nullptr) {"
         reads: [vector_map, route]
         output: [rois, expect_rois]
-        # [GAP-PER-010] the map-based detector's share of the 200 ms bound: it finds the TF
+        # [GAP-PER-010] the map-based detector's share of the chain's stage sum: it finds the TF
         #   within one 20 ms EKF period; the 0.2 s TF wait
         #   (autoware_universe@0.53.2:perception/autoware_traffic_light_map_based_detector/src/traffic_light_map_based_detector_node.cpp:L78 "rclcpp::Duration::from_seconds(0.2), &error_msg)) {") is a fault case
         max_latency: { duration: 20ms, source: requirement }

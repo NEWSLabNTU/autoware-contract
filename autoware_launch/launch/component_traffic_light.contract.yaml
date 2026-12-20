@@ -23,35 +23,43 @@
 #   monitor (1.0 s) is linked to no unit, and with no camera input (the sample kit, #65)
 #   the autonomous mode stays available without traffic light recognition.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.48"
+rlm: ">=0.3.58"
 
 args:
   traffic_light_recognition/use_high_accuracy_detection: {}
   traffic_light_recognition/high_accuracy_detection_type: {}
 
 event_chains:
-  # [GAP-PER-010] 50 ms exposure to arrival + max(decompress 10, map-based detector 20,
-  #   parallel) + fine detector 40 + classifiers 25 (parallel) + occlusion 20 + fusion,
-  #   arbiter, estimator 10 + five inter-process hops at 4 = 185 ms, rounded to 200 ms
+  # [GAP-PER-010] from the compressed image's arrival: the decompressor (10) and one same_process
+  #   hop into the fine detector, or in parallel the map-based detector on camera_info (20) and
+  #   one same_host hop, whichever is longer (the detector joins both by exact time); then fine
+  #   detector 40 + classifiers 25 (parallel) + occlusion predictor 20 + fusion 5 + arbiter 2 +
+  #   estimator 3 = 95 ms, with one same_process hop (detector -> classifiers, inside the camera
+  #   container) and four same_host hops (classifiers -> occlusion predictor -> fusion -> arbiter
+  #   -> estimator, standalone processes); 175 ms at the sample deployment's 10 ms hops. The
+  #   camera's exposure to publication is the deployment's camera_source_latency, charged by the
+  #   publish-age walk at the decompressor (GAP-SEN-012)
   camera6_to_traffic_signals:
     if: $(var traffic_light_recognition/use_high_accuracy_detection) and $(var traffic_light_recognition/high_accuracy_detection_type) == 'fine_detection'
     trigger: { input: [/sensing/camera/camera6/image_raw/compressed] }
     output: [/perception/traffic_light_recognition/traffic_signals]
-    max_latency: { duration: 200ms, source: requirement }
+    max_latency: max(10ms + $(var hop_same_process) ms, 20ms + $(var hop_same_host) ms) + 95ms + $(var hop_same_process) ms + 4 * $(var hop_same_host) ms
   # [GAP-PER-010]
   camera7_to_traffic_signals:
     if: $(var traffic_light_recognition/use_high_accuracy_detection) and $(var traffic_light_recognition/high_accuracy_detection_type) == 'fine_detection'
     trigger: { input: [/sensing/camera/camera7/image_raw/compressed] }
     output: [/perception/traffic_light_recognition/traffic_signals]
-    max_latency: { duration: 200ms, source: requirement }
-  # [GAP-PER-012] the fine arithmetic without the fine detector: 50 + max(10, 20) + classifiers
-  #   25 + occlusion 20 + fusion, arbiter, estimator 10 + five hops at 4 = 145 ms, rounded
-  #   to 160 ms (the fine chain's 200 ms less the detector's 40 ms)
+    max_latency: max(10ms + $(var hop_same_process) ms, 20ms + $(var hop_same_host) ms) + 95ms + $(var hop_same_process) ms + 4 * $(var hop_same_host) ms
+  # [GAP-PER-012] the fine arithmetic without the fine detector, from the compressed image's
+  #   arrival: max(decompressor 10 + one same_process hop, map-based detector 20 + one same_host
+  #   hop) into the classifiers' exact-time join, then classifiers 25 + occlusion predictor 20 +
+  #   fusion 5 + arbiter 2 + estimator 3 = 55 ms with four same_host hops; 125 ms at the sample
+  #   deployment's 10 ms hops
   traffic_light_to_traffic_signals:
     unless: $(var traffic_light_recognition/use_high_accuracy_detection)
     trigger: { input: [/sensing/camera/traffic_light/image_raw/compressed] }
     output: [/perception/traffic_light_recognition/traffic_signals]
-    max_latency: { duration: 160ms, source: requirement }
+    max_latency: max(10ms + $(var hop_same_process) ms, 20ms + $(var hop_same_host) ms) + 55ms + 4 * $(var hop_same_host) ms
   # [GAP-PER-013] from the compressed image's arrival: decompress 10 + whole-image detector 40
   #   + selector 5 + classifiers 25 (parallel) + merger 2 + fusion 5 + arbiter 2 + estimator 3
   #   = 92 ms, plus the four same_process hops inside the camera container (decompressor ->

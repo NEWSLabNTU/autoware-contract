@@ -54,7 +54,7 @@ nodes:
         #   autoware_universe@0.53.2:perception/autoware_traffic_light_occlusion_predictor/src/node.cpp:L164 "traffic_light_position_map_, occlusion_ratios);"
         reads: [vector_map]
         output: [traffic_signals]
-        # [GAP-PER-010] occlusion share of the 200 ms bound; the 50 ms cloud wait is a fault case
+        # [GAP-PER-010] occlusion share of the chain's stage sum; the 50 ms cloud wait is a fault case
         max_latency: { duration: 20ms, source: requirement }
       predict_pedestrian:
         trigger: { input: [pedestrian_traffic_signals, rois, camera_info, cloud] }

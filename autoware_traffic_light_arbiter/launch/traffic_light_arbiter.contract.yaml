@@ -34,7 +34,7 @@ nodes:
         # [AWF-PER-017] autoware_universe@0.53.2:perception/autoware_traffic_light_arbiter/src/traffic_light_arbiter_node.cpp:L91 "auto result = core_->arbitrate();" (the core holds the map)
         reads: [vector_map]
         output: [traffic_signals]
-        # [GAP-PER-010] arbitration share of the 200 ms bound
+        # [GAP-PER-010] arbitration share of the chain's stage sum
         max_latency: { duration: 2ms, source: requirement }
       arbitrate_external:
         trigger: { input: [external_traffic_signals] }

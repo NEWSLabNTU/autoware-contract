@@ -45,7 +45,7 @@ nodes:
       decompress:
         trigger: { input: [compressed_image] }
         output: [raw_image]
-        # [GAP-PER-010] decompression share of the 200 ms camera-to-signals bound
+        # [GAP-PER-010] decompression share of the chain's stage sum
         max_latency: { duration: 10ms, source: requirement }
   traffic_light_fine_detector:
     sub:
@@ -68,7 +68,7 @@ nodes:
         # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_fine_detector/src/traffic_light_fine_detector_node.cpp:L90 "sync_.reset(new Sync(SyncPolicy(10), image_sub_, rough_roi_sub_, expect_roi_sub_));" (ExactTime; autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_fine_detector/traffic_light_fine_detector.param.yaml:L19 "approximate_sync: false")
         sync: { policy: exact, max_interval: 0ms }
         output: [rois]
-        # [GAP-PER-010] fine detection share of the 200 ms camera-to-signals bound
+        # [GAP-PER-010] fine detection share of the chain's stage sum
         max_latency: { duration: 40ms, source: requirement }
   car_traffic_light_classifier:
     sub:
@@ -88,7 +88,7 @@ nodes:
         # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_classifier/src/traffic_light_classifier_node.cpp:L60 "sync_.reset(new Sync(SyncPolicy(10), image_sub_, roi_sub_));" (autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_classifier/car_traffic_light_classifier.param.yaml:L16 "approximate_sync: false")
         sync: { policy: exact, max_interval: 0ms }
         output: [traffic_signals]
-        # [GAP-PER-010] classifier share of the 200 ms bound (the two classifiers run in parallel)
+        # [GAP-PER-010] classifier share of the chain's stage sum (the two classifiers run in parallel)
         max_latency: { duration: 25ms, source: requirement }
   pedestrian_traffic_light_classifier:
     sub:
@@ -108,7 +108,7 @@ nodes:
         # [AWF-PER-014] autoware_universe@0.53.2:perception/autoware_traffic_light_classifier/src/traffic_light_classifier_node.cpp:L60 "sync_.reset(new Sync(SyncPolicy(10), image_sub_, roi_sub_));" (autoware_launch@0.53.0:autoware_universe_launch/autoware_perception_config/config/traffic_light_recognition/traffic_light_classifier/pedestrian_traffic_light_classifier.param.yaml:L16 "approximate_sync: false")
         sync: { policy: exact, max_interval: 0ms }
         output: [traffic_signals]
-        # [GAP-PER-010] classifier share of the 200 ms bound
+        # [GAP-PER-010] classifier share of the chain's stage sum
         max_latency: { duration: 25ms, source: requirement }
   traffic_light_roi_visualizer:
     sub:
