@@ -7,10 +7,13 @@
 # cloud's stamp; a missing map->base_link TF at that stamp skips the cycle with a WARN log.
 # Processing above processing_time_tolerance_ms (50 ms) is WARN, continuously above it
 # for 1000 ms ERROR [AWF-PER-005]. Nothing monitors the grid's output rate [AWF-PER-019].
+# Both clouds are cut from the one concatenated cloud and keep its stamp [AWF-PER-004], so
+# the equal-stamp join matches every LiDAR period; since rlm v0.3.61 (#124)
+# sync-feasibility judges an exact join by that common source, not by a window.
 # [REC-PER-004] add a topic monitor on /perception/occupancy_grid_map/map (10 Hz nominal,
 #   0.3 s timeout) linked into /autoware/perception.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.55"
+rlm: ">=0.3.61"
 
 nodes:
   occupancy_grid_map_node:
@@ -60,9 +63,3 @@ topics:
   /diagnostics:
     type: diagnostic_msgs/msg/DiagnosticArray
     pub: [occupancy_grid_map_node/diagnostics]
-
-deviations:
-  # sync-feasibility is a cross-scope diagnostic keyed by the node's FQN (#84)
-  - rule: sync-feasibility
-    at: nodes./perception/occupancy_grid_map/occupancy_grid_map_node.paths.update.sync
-    reason: "AWF-PER-005: the node computes only when the last obstacle and raw clouds have equal stamps (pointcloud_based_occupancy_grid_map_node.cpp:L160); both are cut from the same concatenated cloud and keep its stamp (AWF-PER-004), so the pair matches every LiDAR period and the window need not span it."

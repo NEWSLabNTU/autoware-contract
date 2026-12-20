@@ -32,7 +32,7 @@
 # subscribed or served by the bridge, unlike AWSIM: /control/command/emergency_cmd and
 # /control/control_mode_request [AWF-VEH-031] (e2e_simulator.contract.yaml).
 # Register: docs/requirements/vehicle.md (VEH).
-rlm: ">=0.3.60"
+rlm: ">=0.3.61"
 
 nodes:
   autoware_carla_interface:
@@ -320,18 +320,8 @@ topics:
     pub: [multi_camera_combiner/combined]
     external: sub
 
-deviations:
-  # The traffic light classifiers and the fusion join same-stamp messages exactly. With CARLA's
-  # camera inside the tree their inputs get a rate (10 Hz), and sync-feasibility compares the
-  # 0 ms window with the 100 ms period; but every input of the join carries the one camera
-  # frame's stamp (the image and camera_info are stamped with their CARLA frame, the ROIs with
-  # the camera_info's), so each frame's set matches.
-  - rule: sync-feasibility
-    at: nodes./perception/traffic_light_recognition/traffic_light/classification/car_traffic_light_classifier.paths.classify.sync
-    reason: "AWF-PER-014: an exact-time join of the image and the ROIs; the bridge stamps the image and camera_info with their CARLA frame (AWF-VEH-029) and the ROIs carry the camera_info stamp (AWF-PER-013), so every frame's pair matches and the window need not span the 100 ms period"
-  - rule: sync-feasibility
-    at: nodes./perception/traffic_light_recognition/traffic_light/classification/pedestrian_traffic_light_classifier.paths.classify.sync
-    reason: "AWF-PER-014: the same exact-time join of same-stamp image and ROIs (see the car classifier)"
-  - rule: sync-feasibility
-    at: nodes./perception/traffic_light_recognition/traffic_light_multi_camera_fusion.paths.fuse_traffic_light.sync
-    reason: "AWF-PER-016: an exact-time join of camera_info, ROIs and signals, all carrying the camera_info stamp (AWF-PER-013), so every frame's set matches"
+# The traffic light classifiers and the fusion join same-stamp messages exactly: the image
+# and camera_info are published by the bridge's one camera step with their CARLA frame's
+# stamp (AWF-VEH-029) and the ROIs carry the camera_info's (AWF-PER-013). Since rlm v0.3.61
+# (#124) sync-feasibility judges an exact join by that common source (here the bridge's
+# `camera` release), not by a window, so the three former deviations are gone.

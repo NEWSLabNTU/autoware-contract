@@ -10,10 +10,11 @@
 # [AWF-VEH-023]. pointcloud_to_laserscan subscribes only while its scan has a subscriber,
 # with a queue of std::thread::hardware_concurrency() (no depth stated).
 # The scan carries the obstacle cloud's header, so the exact-time join always finds the
-# cloud the scan was made from; sync-feasibility's premise (a window that must span the
-# slowest input's period) does not hold for this pair: kept as a deviation [AWF-VEH-023].
+# cloud the scan was made from [AWF-VEH-023]. Since rlm v0.3.61 (#124) sync-feasibility
+# judges an exact join by a common source, not by a window, and the scan's source is the
+# joined cloud: no finding.
 # Register: docs/requirements/vehicle.md (VEH, simulator-only entries).
-rlm: ">=0.3.48"
+rlm: ">=0.3.61"
 
 nodes:
   pointcloud_to_laserscan_node:
@@ -68,9 +69,3 @@ topics:
   /perception/occupancy_grid_map/map:
     type: nav_msgs/msg/OccupancyGrid
     pub: [occupancy_grid_map_node/occupancy_grid_map]
-
-deviations:
-  # sync-feasibility is a cross-scope diagnostic keyed by the node's FQN (#84)
-  - rule: sync-feasibility
-    at: nodes./occupancy_grid_map/occupancy_grid_map_node.paths.update.sync
-    reason: "AWF-VEH-023: both inputs carry one stamp -- pointcloud_to_laserscan copies the obstacle cloud's header into the scan (pointcloud_to_laserscan_node.cpp:L215) -- so ExactTime pairs each scan with the cloud it was made from; the window need not span the 100 ms period, it only needs equal stamps."
