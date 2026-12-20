@@ -9,7 +9,7 @@
 # control node is its own process with a single-threaded executor.
 # This file states the subsystem's end-to-end bounds and its independence requirement.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.59"
 
 event_chains:
   # [GAP-CTL-017] a sampled hop (30ms) + controller (7ms) + gate (2ms) + two local
@@ -23,6 +23,9 @@ event_chains:
     trigger: { input: [/localization/kinematic_state] }
     output: [/control/command/control_cmd]
     max_latency: { duration: 40ms, source: requirement }
+    # [GAP-CTL-017] the bound is the controller's (MPC/PID delay models), so it holds while
+    #   the gate forwards the controller's command: gate mode AUTO
+    in_mode: { gate_mode: AUTO }
     # [REC-CTL-002] beyond the 30ms sampling spread the delay should vary by at most
     #   the compute share: the MPC compensates a fixed delay in whole control periods
     max_jitter: { duration: 35ms, source: requirement }

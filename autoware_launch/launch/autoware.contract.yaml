@@ -30,21 +30,23 @@
 # Kinematic state -> control_cmd is control.contract.yaml's odometry_to_command
 # (GAP-CTL-017) and LiDAR -> kinematic state is component_localization's
 # lidar_to_kinematic_state (GAP-LOC-006); neither is repeated here.
-rlm: ">=0.3.53"
+rlm: ">=0.3.59"
 
 deviations:
   # lidar_to_control_cmd at the sample deployment (share 0.5, 4.17 m/s, 5.0 m, 600 rpm, 10 ms
-  # hops): 399.5 ms. Two causes, neither hidden by re-allocating the segments: the checker routes
-  # through the gate's forward_external path, which runs only in EXTERNAL gate mode (a
-  # tool limit, #122), and in AUTO the segments need 620 ms, 220.5 ms more than the sample
-  # leaves (#76). A deployment with a slower ODD, a larger margin or share, or a faster
-  # LiDAR may meet it, and the entries turn stale.
+  # hops): 399.5 ms, judged in gate mode AUTO (in_mode below, #122). Two Autoware causes,
+  # neither hidden by re-allocating the segments: the route crosses the planning validator's
+  # cloud read, which waits up to its 1.0 s latency_checker threshold (GAP-PLN-004,
+  # AWF-PLN-017, #128), and even without that wait the segments need 620 ms, 220.5 ms more
+  # than the sample leaves (#76). A deployment that fixes the validator's threshold and has a
+  # slower ODD, a larger margin or share, or a faster LiDAR may meet it, and the entries turn
+  # stale.
   - rule: chain-sampling-feasibility
     at: event_chains.lidar_to_control_cmd
-    reason: "GAP-E2E-001 at the sample deployment: the 1010 ms sampling cost is the gate's EXTERNAL-mode forward_external read (#122); in AUTO the segments (620 ms) exceed the sample's 399.5 ms by 220.5 ms (#76)"
+    reason: "GAP-E2E-001 at the sample deployment: 1030 ms of sampling, 1000 ms of it the planning validator's cloud read up to its 1.0 s latency_checker threshold (GAP-PLN-004, AWF-PLN-017, #128); the segments alone (620 ms) exceed the sample's 399.5 ms by 220.5 ms (#76)"
   - rule: chain-latency
     at: event_chains.lidar_to_control_cmd
-    reason: "GAP-E2E-001 at the sample deployment: 1179 ms via forward_external (#122); in AUTO 620 ms against 399.5 ms, a deficit of the sample sensor kit and ODD (#76)"
+    reason: "GAP-E2E-001 at the sample deployment: 1104 ms in AUTO through the planning validator's 1.0 s cloud wait (GAP-PLN-004, #128); without it 620 ms against 399.5 ms, a deficit of the sample sensor kit and ODD (#76)"
 
 args:
   launch_sensing: { type: bool }
@@ -87,6 +89,9 @@ event_chains:
     trigger: { input: [/sensing/lidar/concatenated/pointcloud] }
     output: [/control/command/control_cmd]
     max_latency: $(let obstacle_budget)
+    # [GAP-E2E-001] the obstacle stop is Autoware's own, so the bound holds while the gate
+    #   forwards Autoware's command: gate mode AUTO
+    in_mode: { gate_mode: AUTO }
   # [GAP-E2E-002] detection within one 10 Hz LiDAR period (100 ms) + the tracker's
   #   10 Hz publish cadence (100 ms, [AWF-E2E-003]) + tracking and prediction (50 ms)
   #   = 250 ms; Autoware's perception response time is "N/A" ([AWF-E2E-002], AWOV-002)

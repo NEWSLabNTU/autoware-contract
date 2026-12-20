@@ -111,8 +111,11 @@ a HARA or a measurement (`play_launch measure`) on the target must confirm them.
   start at topics (see GAP-API-003).
 - GAP-E2E-001 starts at the concatenated cloud and takes the cloud's age (GAP-SEN-006, from
   the sensor kit's scan period) off its bound (#76): 399.5 ms at the sample deployment against
-  the 620 ms of GAP-E2E-002..004. The chain's two findings are recorded as deviations on the
-  sample deployment (the 220.5 ms deficit in AUTO; the EXTERNAL-mode route, #122). Since rlm
+  the 620 ms of GAP-E2E-002..004. The chain is judged in gate mode AUTO (`in_mode`, rlm v0.3.59,
+  #122), so the gate's EXTERNAL-mode forward_external is off its routes; its two findings are
+  recorded as deviations on the sample deployment: 1104 ms (1030 ms of sampling, 1000 ms of it
+  the planning validator's cloud read up to its 1.0 s latency_checker threshold, GAP-PLN-004,
+  #128) and, without that wait, the 220.5 ms deficit of the segments (#76). Since rlm
   v0.3.55 the cloud's age is its publish age; since #131 it carries the hops the walk crosses
   (4 × hop_same_process + hop_same_host), 200 ms at the sample's unsourced 10 ms, and the chain
   takes all of it off.
