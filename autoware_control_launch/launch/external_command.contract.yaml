@@ -5,6 +5,14 @@
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
 rlm: ">=0.3.48"
 
+deviations:
+  # The gate end's 990 ms (GAP-CTL-010) is Autoware's own 1 s pedals timeout measured
+  # where the command is executed; the converter measures the same 1 s at its input, so the
+  # conversion and the hop to the gate come on top. Autoware's flaw, not relaxed (#134).
+  - rule: outage-tightness
+    at: event_chains.operator_pedals_to_gate
+    reason: "GAP-CTL-010, missed by stock Autoware: the converter tolerates 1000 ms of silence on its pedals input (control_command_timeout, AWF-CTL-041) and the command then crosses the conversion and one same_host hop, 1012 ms at the gate in the sample deployment (checker: 1110 ms via the converter's 100 ms diagnostic timer) against 990 ms; nothing downstream checks the age (#134)"
+
 args:
   launch_external_cmd_selector: { type: bool }
   launch_external_cmd_converter: { type: bool }
