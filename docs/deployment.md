@@ -50,8 +50,12 @@ side, so any vehicle contract is checked against them:
 ## Platform file
 
 Platform files are found per launch stem: `autoware.system.posix.yaml` for
-`autoware.launch.xml`. A deployment replaces the sample (REC-PLT-001 asks
-for isolated CPUs, which only the deployment can choose) in its own overlay.
+`autoware.launch.xml`. The platform files here are chosen for this repo's
+reference host (docs/requirements/platform.md, "Reference host"): CPUs 72-75
+isolated for the command path and the MRM chain (REC-PLT-001), no
+reservations (REC-PLT-003), and the facts measured on it. A deployment
+replaces them with its own vehicle computer's in its own overlay, and boots
+that computer with the isolation it states (the platform file only states it).
 
 ## Per-hop transport
 
@@ -66,8 +70,11 @@ subscriber that states `max_outage` names the link of its class, and its
   command line (`AUTOWARE_DEPLOYMENT_ARGS` for `just check`); the sample
   passes `hop_same_process:=10 hop_same_host:=10`, with no source;
 - the measurement, `measured.links.<class>: { max, n, run }`, in the
-  platform file, from `play_launch measure` (#24). The sample has none, so
-  `play_launch check` reports each link `link-unsourced`.
+  platform file, from `play_launch measure` (#24). The platform files carry
+  same_host from run M1 on the reference host (docs/requirements/platform.md,
+  "Measurements"), 411.6 ms against the sample's 10 ms, so `play_launch check`
+  reports each same_host link `link-measured-exceeds`; same_process was not
+  crossed in that run and stays `link-unsourced`.
 
 Every value that holds a hop is written over the same argument, so no
 contract carries the sample's 10 ms: a subscriber's `max_latency` is

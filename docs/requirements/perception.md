@@ -308,7 +308,7 @@ are not on either path.
 - **Reason:** The shares of GAP-PER-001. The publication waits for the next 100 Hz check after 0.85 publish periods (AWF-PER-009): at most 85 + 10 ms after the update plus the 5 ms callback, 100 ms. Autoware's prediction tolerance is 0.5 s, five LiDAR periods (AWF-PER-012), which alone would exceed GAP-E2E-002 twice; 25 ms keeps prediction a fraction of the period.
 - **Inputs:** GAP-PER-001, AWF-E2E-003, AWF-PER-009, AWF-PER-012
 - **Status:** proposed (confirm with `play_launch measure`)
-- **Autoware 2.1.0 meets it:** unknown — measure (both publish processing times; prediction warns only above 500 ms)
+- **Autoware 2.1.0 meets it:** not on the reference host as measured, unscheduled (run M1, docs/requirements/platform.md "Measurements": map_based_prediction/predict response max 331.05 ms > 25 ms, of which 2.27 ms CPU: the rest is waiting for the CPU); otherwise unknown — measure (both publish processing times; prediction warns only above 500 ms)
 
 ### GAP-PER-005 — the objects reflect a measurement at most 400 ms plus its hops old, or perception is faulted within 100 ms
 - **Class:** 2 (missing from AWF)

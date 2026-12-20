@@ -8,8 +8,10 @@
 target: posix
 
 # [GAP-PLT-001] derive priorities from the declared event chains, not by hand
+# [GAP-PLT-005] the scheduling warnings this derivation keeps are explained in the register
 priority_assignment: chain_aware
 
+# [REC-PLT-003] no SCHED_DEADLINE reservations on the reference host
 reservations: off
 
 resources:
@@ -19,22 +21,162 @@ resources:
   # [GAP-PLT-003] Linux default /proc/sys/kernel/sched_rr_timeslice_ms; stated so
   #   equal-rank nodes share by SCHED_RR instead of FIFO starvation
   rr_timeslice: 100ms
-  # [REC-PLT-001] isolated_cpus deliberately unset: the core layout belongs to the
-  #   vehicle computer; a deployment adds it (and pins the control/MRM chain) in its
-  #   own platform file
+  # [REC-PLT-001] the reference host's choice (arm-a100: 80 Neoverse-N1 cores, one socket,
+  #   one NUMA node, no SMT; docs/requirements/platform.md): four cores for the command
+  #   path and the MRM chain, which run on separate cores (GAP-SYS-017). The deployment
+  #   realizes them (isolcpus/nohz_full/irqaffinity or a cgroup v2 cpuset partition);
+  #   the reference host does not yet boot with them
+  isolated_cpus: [72, 73, 74, 75]
   # [REC-PLT-002] launch with --container-mode isolated so composables in
   #   /control/control_container can be scheduled per node
 
+# [REC-PLT-001] pin the command path and the MRM chain onto the isolated cores, one core
+#   each for the controller and the gate (per-node pins need REC-PLT-002's isolated
+#   container mode: both are composables of /control/control_container), the MRM handler
+#   with the comfortable-stop operator it calls, and the emergency-stop operator alone
+overrides:
+  /control/trajectory_follower/controller_node_exe: { core: 72 }
+  /control/vehicle_cmd_gate: { core: 73 }
+  /system/mrm_handler: { core: 74 }
+  /system/mrm_comfortable_stop_operator: { core: 74 }
+  /system/mrm_emergency_stop_operator: { core: 75 }
+
 # [GAP-PLT-004] per-hop transport, one link per hop class (the contracts' `links:`):
-#   same_process, same_host and cross_host. Each class's bound is the deployment's. This
-#   sample has measured none, so no `measured.links` entry is written and the checker
-#   reports every link `link-unsourced` (unverified) on this target. A run measured with
-#   `play_launch measure` (#24) fills them in, raw observations without margin:
-# measured:
-#   links:
-#     same_process: { max: <observed>, n: <samples>, run: <play_log dir> }
-#     same_host:    { max: <observed>, n: <samples>, run: <play_log dir> }
-#   (cross_host: no subscriber of this one-host sample crosses hosts)
+#   same_process, same_host and cross_host. Each class's bound is the deployment's; what a
+#   run on the reference host measured is stated here, raw and without margin, and the
+#   checker compares the designed bounds with it (link-, path- and age-measured-exceeds).
+#   Everything below is `play_launch measure` output of run M1 (docs/requirements/platform.md,
+#   Measurements: this tree, the reference host, interception on, no RT scheduling
+#   applied), pasted unchanged except the run label. same_process was not crossed in that
+#   run and stays unmeasured (link-unsourced); no subscriber crosses hosts.
+measured:
+  links:
+    same_host: { max: 411.60ms, n: 77267, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }   # designed bound 10.00ms; this run is OVER it (`check` reports link-measured-exceeds on this target)
+
+# timers: each timer path's largest gap between publishes, less its period, on the target this run was on: the
+# tolerance the run-time min_rate gap bound reads. Merge under the platform file's `measured:`.
+  timers:
+    /autoware_vehicle_door_simulator_node-1/publish: { jitter: 49.16ms, n: 2099, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/autonomous_emergency_braking/check: { jitter: 242.20ms, n: 4604, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/autonomous_emergency_braking/input_fault: { jitter: 242.20ms, n: 4604, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/autoware_shift_decider/decide: { jitter: 276.81ms, n: 3359, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/collision_detector/check: { jitter: 333.23ms, n: 4183, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/control_evaluator/evaluate: { jitter: 315.67ms, n: 4185, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/external_cmd_converter/topic_status: { jitter: 231.37ms, n: 4605, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/external_cmd_selector/status: { jitter: 332.74ms, n: 4610, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/trajectory_follower/lane_departure_checker_node/check: { jitter: 958.28ms, n: 3781, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /dummy_diag_publisher/publish: { jitter: 229.01ms, n: 4188, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /dummy_traffic_light_publisher/publish: { jitter: 222.66ms, n: 4186, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /logging_diag_graph/on_timer: { jitter: 4.08ms, n: 4199, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /perception/object_recognition/tracking/multi_object_tracker/publish: { jitter: 412.09ms, n: 3477, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/mission_planning/mission_planner/initialize: { jitter: 79204.88ms, n: 7, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/planning_evaluator/evaluate: { jitter: 233.25ms, n: 4189, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/remaining_distance_time_calculator/compute: { jitter: 305.96ms, n: 3381, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/autoware_hazard_lights_selector/select: { jitter: 228.60ms, n: 4186, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/scenario_selector/select: { jitter: 323.47ms, n: 3375, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /simulation/autoware_simple_planning_simulator_node-1/simulate: { jitter: 332.71ms, n: 14008, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /simulation/dummy_perception_publisher/publish: { jitter: 343.74ms, n: 3473, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/aggregator_node-1/on_timer: { jitter: 312.51ms, n: 4186, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/component_state_monitor/component/on_timer: { jitter: 83499.84ms, n: 2, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/duplicated_node_checker/on_timer: { jitter: 232.62ms, n: 4609, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/mrm_comfortable_stop_operator/on_timer: { jitter: 264.97ms, n: 4188, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/mrm_emergency_stop_operator/on_timer: { jitter: 315.86ms, n: 12559, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/mrm_handler/publish: { jitter: 317.04ms, n: 4157, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/pipeline_latency_monitor/on_timer: { jitter: 236.01ms, n: 4610, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/processing_time_checker/on_timer: { jitter: 314.25ms, n: 4196, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+
+# ages: each subscriber's data age at the take, timed from its stamp's first publish in this run;
+# judged against its `max_latency` (`age-measured-exceeds`). Merge under the platform file's `measured:`.
+  ages:
+    /control/autonomous_emergency_braking/pointcloud: { max: 318.48ms, n: 3457, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/autonomous_emergency_braking/velocity: { max: 334.80ms, n: 3842, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/autoware_shift_decider/control_cmd: { max: 338.62ms, n: 3348, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/control_validator/control_cmd: { max: 343.31ms, n: 11202, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/trajectory_follower/lane_departure_checker_node/odometry: { max: 327.44ms, n: 3496, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /perception/object_recognition/tracking/multi_object_tracker/detection01: { max: 329.14ms, n: 3473, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/planning_validator/acceleration: { max: 322.02ms, n: 3331, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/planning_validator/kinematics: { max: 332.80ms, n: 17300, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/planning_validator/pointcloud: { max: 388.72ms, n: 3262, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/planning_validator/traffic_signals: { max: 411.60ms, n: 3278, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/planning_validator/trajectory: { max: 565.02ms, n: 3337, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/autoware_hazard_lights_selector/planning_hazard_lights_command: { max: 300.10ms, n: 3365, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/scenario_selector/lane_driving_trajectory: { max: 1094.00ms, n: 3343, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/velocity_smoother/acceleration: { max: 44.44ms, n: 3334, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/velocity_smoother/current_odometry: { max: 45.02ms, n: 3334, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/velocity_smoother/trajectory: { max: 558.98ms, n: 3340, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/mrm_handler/comfortable_stop_status: { max: 82.69ms, n: 4140, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/mrm_handler/emergency_stop_status: { max: 303.25ms, n: 4147, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/mrm_handler/operation_mode_availability: { max: 320.77ms, n: 4140, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+
+# ages not measured:
+#   /control/autoware_operation_mode_transition_manager/control_cmd: no take whose stamp this run saw published
+#   /control/autoware_operation_mode_transition_manager/kinematics: no take whose stamp this run saw published
+#   /control/autoware_operation_mode_transition_manager/trajectory: no take whose stamp this run saw published
+#   /control/autoware_operation_mode_transition_manager/trajectory_follower_control_cmd: no take whose stamp this run saw published
+#   /control/external_cmd_converter/heartbeat: no take whose stamp this run saw published
+#   /control/external_cmd_converter/pedals_cmd: no take whose stamp this run saw published
+#   /control/trajectory_follower/controller_node_exe/current_odometry: no take whose stamp this run saw published
+#   /control/trajectory_follower/controller_node_exe/current_steering: no take whose stamp this run saw published
+#   /control/trajectory_follower/controller_node_exe/reference_trajectory: no take whose stamp this run saw published
+#   /control/vehicle_cmd_gate/external_control_cmd: no take whose stamp this run saw published
+#   /control/vehicle_cmd_gate/mrm_state: no take whose stamp this run saw published
+#   /control/vehicle_cmd_gate/steering: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/accel: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/occupancy_grid_map: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/odometry: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/perception: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/accel: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/dynamic_objects: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/no_ground_pointcloud: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/occupancy_grid: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/path_with_lane_id: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/vehicle_odometry: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/motion_planning/elastic_band_smoother/odometry: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/motion_planning/elastic_band_smoother/path: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/accel: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/dynamic_objects: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/no_ground_pointcloud: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/occupancy_grid: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/trajectory: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/vehicle_odometry: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/motion_planning/path_optimizer/odometry: no take whose stamp this run saw published
+#   /planning/scenario_planning/lane_driving/motion_planning/path_optimizer/path: no take whose stamp this run saw published
+#   /planning/scenario_planning/scenario_selector/parking_trajectory: no take whose stamp this run saw published
+#   /system/mrm_handler/odometry: no take whose stamp this run saw published
+
+# paths: each path's response, take to publish, on the target this run was on: `max` is judged against
+# its `max_latency` (`path-measured-exceeds`), `min` is its best case (`jitter-range`). Merge under the
+# platform file's `measured:`.
+  paths:
+    /adapi/node/diagnostics/relay_status: { max: 0.31ms, min: 0.02ms, n: 4108, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /adapi/node/diagnostics/relay_struct: { max: 0.07ms, min: 0.07ms, n: 1, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /adapi/node/fail_safe/relay: { max: 0.03ms, min: 0.03ms, n: 2, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /adapi/node/localization/relay_state: { max: 0.02ms, min: 0.02ms, n: 2, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /adapi/node/perception/convert: { max: 0.44ms, min: 0.00ms, n: 4032, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /adapi/node/routing/relay_route: { max: 0.03ms, min: 0.03ms, n: 1, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /adapi/node/routing/relay_state: { max: 0.66ms, min: 0.01ms, n: 7, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /adapi/node/vehicle_command/on_control: { max: 1.37ms, min: 0.00ms, n: 33341, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /adapi/node/vehicle_door/relay_status: { max: 0.01ms, min: 0.01ms, n: 1, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/vehicle_cmd_gate/cmd_watchdog_stop: { max: 0.89ms, min: 0.03ms, n: 22265, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/vehicle_cmd_gate/forward_auto: { max: 0.89ms, min: 0.03ms, n: 22265, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /control/vehicle_cmd_gate/forward_emergency: { max: 0.54ms, min: 0.04ms, n: 162, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /occupancy_grid_map/occupancy_grid_map_node/update: { max: 12.25ms, min: 1.45ms, n: 3407, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /occupancy_grid_map/pointcloud_to_laserscan_node/convert: { max: 1.46ms, min: 0.02ms, n: 6742, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /perception/object_recognition/prediction/map_based_prediction/predict: { max: 331.05ms, min: 0.02ms, n: 8182, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/mission_planning/goal_pose_visualizer/echo: { max: 0.02ms, min: 0.02ms, n: 1, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/mission_planning/mission_planner/reroute: { max: 1.75ms, min: 1.75ms, n: 1, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/mission_planning/route_selector/forward_route: { max: 0.03ms, min: 0.03ms, n: 1, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/mission_planning/route_selector/forward_state: { max: 0.16ms, min: 0.01ms, n: 6, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/planning_validator/soft_stop: { max: 165.02ms, min: 0.49ms, n: 3336, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/planning_validator/validate: { max: 165.02ms, min: 0.49ms, n: 3336, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/lane_driving/behavior_planning/behavior_velocity_planner/plan: { max: 876.67ms, min: 1.21ms, n: 2758, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/lane_driving/motion_planning/elastic_band_smoother/smooth: { max: 14.33ms, min: 0.97ms, n: 6691, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/plan: { max: 183.51ms, min: 1.66ms, n: 3291, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/lane_driving/motion_planning/path_optimizer/optimize: { max: 326.53ms, min: 0.56ms, n: 3347, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/scenario_selector/relay: { max: 0.39ms, min: 0.00ms, n: 3342, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /planning/scenario_planning/velocity_smoother/smooth: { max: 45.27ms, min: 0.44ms, n: 3340, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/converter_node-1/convert: { max: 0.08ms, min: 0.00ms, n: 4152, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
+    /system/hazard_status_converter/convert: { max: 0.92ms, min: 0.02ms, n: 4174, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
 
 realization:
   nodes:

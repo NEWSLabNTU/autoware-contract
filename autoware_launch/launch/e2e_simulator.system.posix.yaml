@@ -8,8 +8,10 @@
 target: posix
 
 # [GAP-PLT-001] derive priorities from the declared event chains, not by hand
+# [GAP-PLT-005] the scheduling warnings this derivation keeps are explained in the register
 priority_assignment: chain_aware
 
+# [REC-PLT-003] no SCHED_DEADLINE reservations on the reference host
 reservations: off
 
 resources:
@@ -20,22 +22,37 @@ resources:
   #   checker can judge it: at 100 ms no tie group qualifies for SCHED_RR and equal-rank
   #   peers stay SCHED_FIFO; a deployment lowers it below a group's shortest period
   rr_timeslice: 100ms
-  # [REC-PLT-001] isolated_cpus deliberately unset: the core layout belongs to the
-  #   vehicle computer; a deployment adds it (and pins the control/MRM chain) in its
-  #   own platform file
+  # [REC-PLT-001] the reference host's choice (arm-a100: 80 Neoverse-N1 cores, one socket,
+  #   one NUMA node, no SMT; docs/requirements/platform.md): four cores for the command
+  #   path and the MRM chain, which run on separate cores (GAP-SYS-017). The deployment
+  #   realizes them (isolcpus/nohz_full/irqaffinity or a cgroup v2 cpuset partition);
+  #   the reference host does not yet boot with them
+  isolated_cpus: [72, 73, 74, 75]
   # [REC-PLT-002] launch with --container-mode isolated so composables in
   #   /control/control_container can be scheduled per node
 
+# [REC-PLT-001] pin the command path and the MRM chain onto the isolated cores, one core
+#   each for the controller and the gate (per-node pins need REC-PLT-002's isolated
+#   container mode: both are composables of /control/control_container), the MRM handler
+#   with the comfortable-stop operator it calls, and the emergency-stop operator alone
+overrides:
+  /control/trajectory_follower/controller_node_exe: { core: 72 }
+  /control/vehicle_cmd_gate: { core: 73 }
+  /system/mrm_handler: { core: 74 }
+  /system/mrm_comfortable_stop_operator: { core: 74 }
+  /system/mrm_emergency_stop_operator: { core: 75 }
+
 # [GAP-PLT-004] per-hop transport, one link per hop class (the contracts' `links:`):
-#   same_process, same_host and cross_host. Each class's bound is the deployment's. This
-#   sample has measured none, so no `measured.links` entry is written and the checker
-#   reports every link `link-unsourced` (unverified) on this target. A run measured with
-#   `play_launch measure` (#24) fills them in, raw observations without margin:
-# measured:
-#   links:
-#     same_process: { max: <observed>, n: <samples>, run: <play_log dir> }
-#     same_host:    { max: <observed>, n: <samples>, run: <play_log dir> }
-#   (cross_host: no subscriber of this one-host sample crosses hosts)
+#   same_process, same_host and cross_host. Each class's bound is the deployment's; what a
+#   run on the reference host measured is stated here, raw and without margin, and the
+#   checker compares the designed bound with it (link-measured-exceeds). same_host is from
+#   run M1 (docs/requirements/platform.md, Measurements): the planning simulator on the
+#   reference host, the same host and middleware as this tree, whose nodes it shares.
+#   same_process was not crossed in that run and stays unmeasured (link-unsourced);
+#   no subscriber of this one-host sample crosses hosts.
+measured:
+  links:
+    same_host: { max: 411.60ms, n: 77267, run: "arm-a100 play_log/2026-12-20_12-58-45 (M1)" }
 
 realization:
   nodes:
