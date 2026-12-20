@@ -26,8 +26,8 @@
 #
 # logging_simulation also turns the pose initializer's stop check off
 # (component_localization.launch.xml L33), so its stop_check_twist subscription is not
-# created [AWF-LOC-033]; recorded here, where the run mode is set, as
-# tier4_simulator_launch/launch/simulator.contract.yaml does for the planning simulator.
+# created [AWF-LOC-033]; pose_initializer.contract.yaml declares it under the same
+# condition (rlm v0.3.60).
 # Register: docs/requirements/vehicle.md (VEH), localization.md (LOC).
 rlm: ">=0.3.53"
 
@@ -41,9 +41,6 @@ deviations:
   - rule: dangling-entity
     at: topics./control/command/emergency_cmd
     reason: "AWF-VEH-028: no vehicle interface in replay; the replayed vehicle takes no command"
-  - rule: endpoint-unwired
-    at: nodes.autoware_pose_initializer_node.sub.stop_check_twist
-    reason: "AWF-LOC-033: logging_simulator.launch.xml L65 sets system_run_mode logging_simulation, so component_localization.launch.xml L33 sets stop_check_enabled false and pose_initializer_core.cpp L63-L67 creates no stop_check_twist subscription; the declared endpoint does not exist in this tree."
 
 topics:
   # ---- status: replayed log -> Autoware ----------------------------------

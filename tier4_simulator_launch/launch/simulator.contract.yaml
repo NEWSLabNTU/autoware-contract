@@ -9,10 +9,9 @@
 # launch file decides about them.
 #
 # The pose initializer creates the GNSS and stop-check subscriptions only when those
-# modules are enabled [AWF-LOC-033], and a contract endpoint takes no condition, so
-# pose_initializer.contract.yaml declares both and wires them under if:. With both modules
-# off here the endpoints are unwired: recorded below, where the launch file turns them off,
-# so the vehicle tree (where both are wired) carries no stale entry.
+# modules are enabled [AWF-LOC-033]; pose_initializer.contract.yaml declares both under the
+# same conditions (if: on the endpoint, rlm v0.3.60), so with both modules off here neither
+# is declared.
 # Register: docs/requirements/localization.md (LOC).
 rlm: ">=0.3.50"
 
@@ -27,9 +26,3 @@ deviations:
   - rule: publish-age-unbounded
     at: sub_endpoints./planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/occupancy_grid.max_publish_age
     reason: "GAP-PLN-014: the planning simulator's grid comes from the dummy perception through the laserscan-based grid, whose paths no register entry budgets, so its publish age has no bound; the requirement is the real perception's (GAP-PER-003)"
-  - rule: endpoint-unwired
-    at: nodes.autoware_pose_initializer_node.sub.gnss_pose_cov
-    reason: "AWF-LOC-033: simulator.launch.xml L49 sets gnss_enabled false, so pose_initializer_core.cpp L52-L54 creates no GnssModule and no gnss_pose_cov subscription; the declared endpoint does not exist in this tree."
-  - rule: endpoint-unwired
-    at: nodes.autoware_pose_initializer_node.sub.stop_check_twist
-    reason: "AWF-LOC-033: simulator.launch.xml L52 sets stop_check_enabled false, so pose_initializer_core.cpp L63-L67 creates no StopCheckModule and no stop_check_twist subscription; the declared endpoint does not exist in this tree."

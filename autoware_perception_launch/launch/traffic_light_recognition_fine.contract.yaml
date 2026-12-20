@@ -38,16 +38,3 @@ deviations:
   - rule: sync-feasibility
     at: nodes./perception/traffic_light_recognition/camera7/classification/traffic_light_occlusion_predictor.paths.predict_pedestrian.sync
     reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see camera6)"
-  # The fusion builds one subscription set per camera of camera_namespaces; a contract
-  # endpoint takes no condition, so traffic_light_multi_camera_fusion.contract.yaml declares
-  # every camera's endpoints and wires them under if:. The other path's camera is unwired
-  # here, recorded where this launch file chooses the list.
-  - rule: endpoint-unwired
-    at: nodes.traffic_light_multi_camera_fusion.sub.traffic_light_camera_info
-    reason: "AWF-PER-016: traffic_light_recognition_fine.launch.xml L87 passes camera_namespaces [camera6, camera7], and the fusion node subscribes only per listed camera (traffic_light_multi_camera_fusion_node.cpp L46-L55), so the declared traffic_light endpoint does not exist in this tree."
-  - rule: endpoint-unwired
-    at: nodes.traffic_light_multi_camera_fusion.sub.traffic_light_rois
-    reason: "AWF-PER-016: traffic_light_recognition_fine.launch.xml L87 passes camera_namespaces [camera6, camera7], and the fusion node subscribes only per listed camera (traffic_light_multi_camera_fusion_node.cpp L46-L55), so the declared traffic_light endpoint does not exist in this tree."
-  - rule: endpoint-unwired
-    at: nodes.traffic_light_multi_camera_fusion.sub.traffic_light_traffic_signals
-    reason: "AWF-PER-016: traffic_light_recognition_fine.launch.xml L87 passes camera_namespaces [camera6, camera7], and the fusion node subscribes only per listed camera (traffic_light_multi_camera_fusion_node.cpp L46-L55), so the declared traffic_light endpoint does not exist in this tree."

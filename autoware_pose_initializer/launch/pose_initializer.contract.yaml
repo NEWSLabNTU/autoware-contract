@@ -9,13 +9,13 @@
 # INITIALIZED [GAP-LOC-012].
 # Node key: the launch file does not name the node (ROS name: pose_initializer).
 # Register: docs/requirements/localization.md.
-rlm: ">=0.3.50"
+rlm: ">=0.3.60"
 
 # The simulator includes this launch file with ndt/gnss/stop_check (and, for the
 # real-vehicle-in-simulation variant, ekf) disabled: the module wiring follows. The node
-# then creates no gnss_pose_cov or stop_check_twist subscription [AWF-LOC-033]; an
-# endpoint takes no condition, so both stay declared and their endpoint-unwired findings
-# are deviations in tier4_simulator_launch/launch/simulator.contract.yaml.
+# then creates no gnss_pose_cov or stop_check_twist subscription [AWF-LOC-033], so both
+# endpoints are declared under the module's flag, and on_initialize reads those that exist
+# (rlm v0.3.60).
 # (free strings: autoware.launch.xml passes Python-evaluated 'True'/'False')
 args:
   ndt_enabled:
@@ -37,6 +37,8 @@ nodes:
       initialize: {}
     sub:
       gnss_pose_cov:
+        # [AWF-LOC-033] created only with the GNSS module
+        if: $(var gnss_enabled)
         # [AWF-LOC-024] autoware_core@1.10.0:localization/autoware_pose_initializer/src/gnss_module.cpp:L33 "\"gnss_pose_cov\", 1, std::bind(&GnssModule::on_pose, this, std::placeholders::_1));"
         qos: { depth: 1 }
         # [AWF-LOC-024] the callback stores the pose; an initialize request reads it
@@ -48,6 +50,8 @@ nodes:
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: $(var hop_same_host) ms
       stop_check_twist:
+        # [AWF-LOC-033] created only with the stop-check module
+        if: $(var stop_check_enabled)
         # [AWF-LOC-025] autoware_core@1.10.0:localization/autoware_pose_initializer/src/stop_check_module.cpp:L23 "\"stop_check_twist\", 1, std::bind(&StopCheckModule::on_twist, this, std::placeholders::_1));"
         qos: { depth: 1 }
         # [AWF-LOC-025] the twists fill a stop-check buffer an initialize request reads

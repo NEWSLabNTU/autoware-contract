@@ -8,14 +8,8 @@
 #
 # It feeds the tracker one channel, detection01 = detected_objects (the dummy detections,
 # L94-L96), and leaves detection03 at its default 'none'. The tracker creates no
-# subscription for a 'none' channel [AWF-PER-020], and a contract endpoint takes no
-# condition, so multi_object_tracker.contract.yaml declares detection03 for the vehicle
-# tree (clustering) and wires it under if:. The unwired endpoint is recorded here, where
-# the channel is left off, so the vehicle tree carries no stale entry.
+# subscription for a 'none' channel [AWF-PER-020]; multi_object_tracker.contract.yaml
+# declares detection03 under the same condition (if: on the endpoint, rlm v0.3.60), so
+# nothing is left to record here.
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.48"
-
-deviations:
-  - rule: endpoint-unwired
-    at: nodes.multi_object_tracker.sub.detection03
-    reason: "AWF-PER-020: perception_simulation.launch.xml L94-L96 sets only input/detection01/channel; detection03 keeps 'none' (multi_object_tracker.launch.xml), which multi_object_tracker_node.cpp L91-L92 marks disabled and L248-L250 skips, so the declared endpoint does not exist in this tree."
+rlm: ">=0.3.60"
