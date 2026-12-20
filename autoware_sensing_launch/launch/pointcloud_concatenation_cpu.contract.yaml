@@ -15,14 +15,14 @@
 # [REC-SEN-002] the kit's 0.2 s timeout_sec makes every cloud of a degraded sensor set
 #   200 ms late; about 50 ms covers the sample kit's offsets, noise window and jitter.
 # Register: docs/requirements/sensing.md.
-rlm: ">=0.3.55"
+rlm: ">=0.3.61"
 
 args:
   use_concat_filter: { type: bool }
 
 deviations:
   - rule: sync-budget
-    at: nodes./sensing/lidar/concatenate_data.paths.concatenate
+    at: nodes.concatenate_data.paths.concatenate
     reason: "GAP-SEN-009: the 20 ms bound runs from the input that completes the collector; the wait for the other LiDARs (16 ms offset, 36 ms stamp spread) is part of GAP-SEN-006, and the timeout applies only to an incomplete set. Kept visible because the sample kit's 0.2 s timeout_sec makes every degraded cloud 200 ms late (REC-SEN-002)."
 
 

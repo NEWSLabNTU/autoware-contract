@@ -9,13 +9,8 @@
 # occlusion; it publishes once both the car and the pedestrian results are in, with the
 # signal header [AWF-PER-015]. A standalone process [AWF-PER-003].
 # Register: docs/requirements/perception.md (PER).
-rlm: ">=0.3.59"
+rlm: ">=0.3.61"
 
-# The sync-budget and sync-feasibility deviations (GAP-PER-010, AWF-PER-015) are per
-# camera instance, so they live beside the include that names the camera:
-# traffic_light_recognition_fine.contract.yaml (camera6, camera7) and
-# traffic_light_recognition_rough.contract.yaml (traffic_light), where neither goes stale
-# on the other path.
 args:
   camera_namespace: {}
 
@@ -90,3 +85,24 @@ topics:
   /perception/traffic_light_recognition/$(var camera_namespace)/classification/traffic_signals:
     type: tier4_perception_msgs/msg/TrafficLightArray
     pub: [traffic_light_occlusion_predictor/traffic_signals]
+
+# The sync-budget and sync-feasibility findings (GAP-PER-010, AWF-PER-015) are the same on
+# every camera instance (camera6 and camera7 on the fine path, traffic_light on the rough
+# one). Both rules are cross-scope and name the node by its FQN; since play_launch's
+# rlm v0.3.61 bump (#84) an entry naming the node by this contract's key matches every
+# instance, so they are stated once, here.
+deviations:
+  - rule: sync-budget
+    at: nodes.traffic_light_occlusion_predictor.paths.predict_car
+    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal: the top LiDAR delivers a cloud within the 0.5 s window every 100 ms, so the join completes without waiting; the 20 ms budget is the prediction's own"
+  - rule: sync-budget
+    at: nodes.traffic_light_occlusion_predictor.paths.predict_pedestrian
+    reason: "GAP-PER-010: the 50 ms cloud wait is a fault case, not nominal (see predict_car)"
+  # sync-feasibility compares the wait with the input period; the 0.5 s stamp window
+  # (max_image_cloud_delay) that makes any recent cloud match has no key of its own
+  - rule: sync-feasibility
+    at: nodes.traffic_light_occlusion_predictor.paths.predict_car.sync
+    reason: "AWF-PER-015: the 50 ms is the wall-clock wait (max_wait_t); a cloud matches when its stamp is within max_image_cloud_delay (0.5 s) of the image, five LiDAR periods, so the window spans the 10 Hz cloud"
+  - rule: sync-feasibility
+    at: nodes.traffic_light_occlusion_predictor.paths.predict_pedestrian.sync
+    reason: "AWF-PER-015: 50 ms wait, 0.5 s stamp window (see predict_car)"
