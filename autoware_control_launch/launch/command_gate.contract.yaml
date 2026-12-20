@@ -4,7 +4,7 @@
 # (a multi-threaded executor: the two nodes run in parallel, each node's callbacks
 # serialize), and the standalone shift decider.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.55"
+rlm: ">=0.3.58"
 
 let:
   # [AWF-SYS-037] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/common.param.yaml:L16 "max_vel: 4.17           # max velocity limit [m/s]"
@@ -330,14 +330,16 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L267 "if (input_timeout_ < (now() - trajectory_ptr->header.stamp).seconds()) {"
-        max_outage: $(param input_timeout) s - 190ms - 3 * $(var hop_same_process) ms - 5 * $(var hop_same_host) ms
+        max_outage: $(param input_timeout) s - max(190ms + 3 * $(var hop_same_process) ms + 4 * $(var hop_same_host) ms, 225ms + 3 * $(var hop_same_host) ms) - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: $(var hop_same_host) ms
-        # [AWF-CTL-024] input_timeout is a header.stamp age: the trajectory's publish age (the eight
-        #   planning stages' 190 ms from the planner's tick stamp, GAP-PLN-013, + their 3 same_process
-        #   and 4 same_host hops, GAP-PLT-004) and the hop come out of it
-        max_publish_age: 190ms + 3 * $(var hop_same_process) ms + 4 * $(var hop_same_host) ms
+        # [AWF-CTL-024] input_timeout is a header.stamp age: the trajectory's publish age and the hop
+        #   come out of it. [GAP-PLN-008] the publish age is the slower of the trajectory's two routes:
+        #   lane driving, the eight planning stages' 190 ms from the planner's tick stamp (GAP-PLN-013)
+        #   + their 3 same_process and 4 same_host hops (GAP-PLT-004), and parking, 225 ms of stage
+        #   deadlines + 3 same_host hops
+        max_publish_age: max(190ms + 3 * $(var hop_same_process) ms + 4 * $(var hop_same_host) ms, 225ms + 3 * $(var hop_same_host) ms)
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L60-L61 "autoware_utils::InterProcessPollingSubscriber<Control> sub_trajectory_follower_control_cmd_{"
       trajectory_follower_control_cmd:
         sampled: true

@@ -2,7 +2,7 @@
 # (scope ns /control): the trajectory follower (MPC lateral + PID longitudinal, one
 # composable node in /control/control_container) and the lane departure checker.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.55"
+rlm: ">=0.3.58"
 use: { vehicle.braking: "^1" }
 
 args:
@@ -37,12 +37,14 @@ nodes:
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: $(var hop_same_host) ms
-        # [GAP-PLN-008] the trajectory carries the behavior path planner's tick stamp (AWF-PLN-004)
-        #   and reaches /planning/trajectory within the eight stages' 190 ms (GAP-PLN-013) + the hops
-        #   between them (GAP-PLT-004): 3 same_process (inside the behavior and the motion planning
-        #   containers) and 4 same_host (into the elastic band smoother, the scenario selector, the
-        #   velocity smoother and the validator)
-        max_publish_age: 190ms + 3 * $(var hop_same_process) ms + 4 * $(var hop_same_host) ms
+        # [GAP-PLN-008] the trajectory carries the planner's stamp (AWF-PLN-004) and reaches
+        #   /planning/trajectory by the slower of two routes. Lane driving: the eight stages' 190 ms
+        #   (GAP-PLN-013) + the hops between them (GAP-PLT-004): 3 same_process (inside the behavior
+        #   and the motion planning containers) and 4 same_host (into the elastic band smoother, the
+        #   scenario selector, the velocity smoother and the validator). Parking: the freespace
+        #   planner and the selector's parking relay (100 ms each, GAP-PLN-001/-002 deadlines), the
+        #   smoother 15 ms and the validator 10 ms = 225 ms + 3 same_host hops
+        max_publish_age: max(190ms + 3 * $(var hop_same_process) ms + 4 * $(var hop_same_host) ms, 225ms + 3 * $(var hop_same_host) ms)
       # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L85-L86 "InterProcessPollingSubscriber<nav_msgs::msg::Odometry> sub_odometry_{"
       current_odometry:
         sampled: true
