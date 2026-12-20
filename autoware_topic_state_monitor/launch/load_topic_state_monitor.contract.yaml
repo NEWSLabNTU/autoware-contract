@@ -1,0 +1,77 @@
+# Contract: autoware_topic_state_monitor/launch/load_topic_state_monitor.launch.xml
+# Scope: included by autoware_component_state_monitor's component_state_monitor.launch.py once
+# per row of autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml
+# whose `mode` lists the run mode, for the rows that name a topic_type
+# (component_state_monitor.launch.py:L44-L58); each row's args become this include's
+# launch arguments, Python-stringified ("True"/"False" for the booleans). The node is the
+# composable topic_state_monitor_$(var node_name_suffix) in namespace "" under /system
+# (load_topic_state_monitor.launch.xml:L15), loaded into
+# /system/component_state_monitor/container, whose one thread all monitors share [GAP-SYS-019].
+# One contract for every include: the node key reads the include's argument (rlm v0.3.61,
+# #29); until then the monitors were declared in the parent's contract with absolute keys.
+#
+# The subscription only records the arrival time (topic_state_monitor.cpp:L28-L41); a
+# diagnostic_updater on a 1/update_rate timer judges NotReceived / Timeout / ErrorRate /
+# WarnRate (topic_state_monitor_core.cpp:L100-L102, L126-L195). Its QoS follows the row's
+# transient_local and best_effort; the three subscription entries below are that one
+# subscription, exactly one of them declared per include.
+# Register: docs/requirements/system.md.
+rlm: ">=0.3.61"
+
+args:
+  node_name_suffix: {}
+  topic: {}
+  topic_type: {}
+  transient_local: {}
+  best_effort: {}
+  error_rate: {}
+
+nodes:
+  topic_state_monitor_$(var node_name_suffix):
+    params:
+      # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);"
+      update_rate: { type: double, default: 10.0 }
+    sub:
+      monitored:
+        # [AWF-SYS-025] the row's default QoS: neither transient_local nor best_effort
+        if: ($(var transient_local) != True and $(var transient_local) != true) and ($(var best_effort) != True and $(var best_effort) != true)
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L94-L95 "[this]([[maybe_unused]] std::shared_ptr<const rclcpp::SerializedMessage> msg) { topic_state_monitor_->update();"
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};"
+        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] the row's error_rate, below which the monitor reports ERROR (topics.yaml: 1.0 on every such row)
+        min_rate: $(var error_rate) Hz
+      monitored_latched:
+        # [AWF-SYS-025] a row with transient_local true (the maps and the route; no error_rate there)
+        if: $(var transient_local) == True or $(var transient_local) == true
+        # [AWF-SYS-025] the same recording callback
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};" with the row's transient_local
+        qos: { reliability: reliable, durability: transient_local, depth: 1 }
+      monitored_best_effort:
+        # [AWF-SYS-025] a row with best_effort true (the obstacle segmentation cloud)
+        if: $(var best_effort) == True or $(var best_effort) == true
+        # [AWF-SYS-025] the same recording callback
+        sampled: true
+        # [AWF-SYS-025] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};" with the row's best_effort
+        qos: { reliability: best_effort, durability: volatile, depth: 1 }
+        # [AWF-SYS-024] the row's error_rate, below which the monitor reports ERROR
+        min_rate: $(var error_rate) Hz
+    pub:
+      diagnostics: {}
+    paths:
+      diag_update:
+        # [AWF-SYS-024] autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"
+        trigger: { timer: { rate: $(param update_rate) Hz } }
+        output: [diagnostics]
+        # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
+        max_latency: 2ms
+
+topics:
+  $(var topic):
+    # [AWF-SYS-025] the row's topic_type
+    type: $(var topic_type)
+    sub: [topic_state_monitor_$(var node_name_suffix)/monitored, topic_state_monitor_$(var node_name_suffix)/monitored_latched, topic_state_monitor_$(var node_name_suffix)/monitored_best_effort]
+  /diagnostics:
+    type: diagnostic_msgs/msg/DiagnosticArray
+    pub: [topic_state_monitor_$(var node_name_suffix)/diagnostics]

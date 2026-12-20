@@ -178,14 +178,14 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 ### AWF-SYS-024 — topic-liveness thresholds
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_component_state_monitor/launch/component_state_monitor.contract.yaml — /system/topic_state_monitor_*
+- **Applies to:** autoware_topic_state_monitor/launch/load_topic_state_monitor(_tf).contract.yaml — nodes.topic_state_monitor_$(var node_name_suffix).{params.update_rate, sub.*.min_rate = $(var error_rate) Hz, paths.diag_update}
 - **Statement:** Each topic monitor judges at update_rate 10 Hz (code default) with window 10; topics.yaml sets warn 5 Hz, error 1 Hz, timeout 1.0 s for the streamed topics and 0/0/0 for the latched map and route.
 - **Citation:** autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L45 "node_param_.update_rate = declare_parameter(\"update_rate\", 10.0);", L102 "updater_.setPeriod(1.0 / node_param_.update_rate);"; autoware_launch@0.53.0:autoware_launch/config/system/component_state_monitor/topics.yaml:L36-L38 "warn_rate: 5.0", "error_rate: 1.0", "timeout: 1.0"
 - **Status:** adopted
 
 ### AWF-SYS-025 — topic monitor subscription
 - **Class:** 1 (AWF)
-- **Applies to:** autoware_component_state_monitor/launch/component_state_monitor.contract.yaml — /system/topic_state_monitor_*.sub.monitored
+- **Applies to:** autoware_topic_state_monitor/launch/load_topic_state_monitor(_tf).contract.yaml — nodes.topic_state_monitor_$(var node_name_suffix).sub.{monitored, monitored_latched, monitored_best_effort} (one per include, chosen by its transient_local and best_effort arguments)
 - **Statement:** A generic depth-1 subscription (transient_local or best_effort per topics.yaml) whose callback only records the arrival time.
 - **Citation:** autoware_universe@0.53.2:system/autoware_topic_state_monitor/src/topic_state_monitor_core.cpp:L72 "rclcpp::QoS qos = rclcpp::QoS{1};", L73-L78, L94-L95
 - **Status:** adopted
@@ -447,7 +447,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 - **Reason:** 100 ms handler tick + 40 ms decide (GAP-SYS-007) + 33.3 ms operator tick + 5 ms operator + 2 ms gate = 180 ms, rounded up to 200 ms. The gate's own stop waits one 100 ms tick and is then published by the onTimer path within its 100 ms deadline (GAP-CTL-011, GAP-CTL-020): 200 ms. The earlier 110 ms charged the tick only and assumed the stop is published at the tick instant; with the heartbeat check modelled as the timer path it is (rlm K34), the path's own deadline is charged too. These terms are AWF parameters but their sum is stated nowhere, so a parameter change moves it unseen.
 - **Inputs:** GAP-SYS-007, AWF-SYS-007, AWF-SYS-033, GAP-CTL-011
 - **Status:** proposed
-- **Autoware 2.1.0 meets it:** unknown — measure (the terms are parameters: handler 10 Hz, operator 30 Hz, gate forwards in its callback, gate timer 10 Hz)
+- **Autoware 2.1.0 meets it:** unknown — measure (the terms are parameters: handler 10 Hz, operator 30 Hz, gate forwards in its callback, gate timer 10 Hz). The velocity-limit route is reported over its bound: the check charges external_velocity_limit_selector's `from_internal` its own 100 ms budget (GAP-PLN-002), so decide (100 ms tick + 40 ms) + operate 5 ms + selector 100 ms = 245 ms > 200 ms (`chain-latency` on system.comfortable_stop, since play_launch 36e05ada). The 180 ms sum above assumed the selector's callback is small; GAP-PLN-002's 100 ms and this bound are inconsistent, and the finding is left standing until one of them is restated from evidence.
 
 ### GAP-SYS-014 — per-callback work budgets of the system nodes
 - **Class:** 2 (missing from AWF)
@@ -578,14 +578,19 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 Found while writing these contracts; tracked as GitHub issues (label C-upstream):
 
-- #29 (rlm): one contract cannot describe a launch file included N times; the 14
-  topic_state_monitor includes are declared with absolute keys in the
-  component_state_monitor contract meanwhile.
-- #32 (play_launch): the reaction walk follows every output of the reaction path
-  into other nodes' timers (the remainder of the detours fixed in play_launch
-  #0115); it forced mrm_handler's split into `decide` + `publish`.
-- #33 (play_launch): `chain-latency` never judges `system.gate_heartbeat_stop` in
-  the full tree.
+- #29 (rlm, closed in v0.3.61): one contract could not describe a launch file
+  included N times; the topic_state_monitor includes are now contracted once
+  beside load_topic_state_monitor(_tf).launch.xml, the node key reading
+  `$(var node_name_suffix)`.
+- #32 (play_launch, closed): the reaction walk follows every output of the
+  reaction path. mrm_handler's split into `decide` + `publish` is kept: merged,
+  the walk follows mrm_state into the gate's forward_external sampling and
+  under-reports nothing it should, but loses the fault_diagnosed finding
+  (probe on play_launch 36e05ada); the split states the node as it is (two
+  outputs of one timer callback, serialised, AWF-SYS-007).
+- #33 (play_launch, closed in 36e05ada): `system.gate_heartbeat_stop` is the
+  gate's reaction and is now charged its heartbeat timer's tick and path
+  deadline: 200 ms against the 200 ms bound.
 - #31 (rlm, play_launch): a timer path is assumed to read every sampled input of
   its node (the gate's heartbeat timer and `odometry_to_command`).
 - #78 (play_launch, closed): reaction-walk route enumeration exploded with the
