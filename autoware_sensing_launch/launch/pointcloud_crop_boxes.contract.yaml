@@ -9,14 +9,20 @@
 # keep-last max_queue_size (5, unset in the kit), output stamp copied from the
 # input [AWF-SEN-011]. Each WARNs above 10 ms of processing, a diagnostic no unit
 # reads [AWF-SEN-012]. Their ~/crop_box_polygon debug publishers are left out.
-# Node and topic names: the launch defaults (secondary_crop_box "mirror",
-# input pointcloud_raw_ex), which every sample-kit LiDAR uses.
+# Node names: the launch defaults (secondary_crop_box "mirror"), which every
+# sample-kit LiDAR and the CARLA kit use; topic names: the launch arguments.
 # The self crop box is the first subscriber of the driver's cloud, so it carries
 # the consistency check of the deployment's lidar_scan_period against the
 # driver's rotation (GAP-SEN-005): judged only where a driver runs (the
 # real-vehicle tree), whose scan timer gives the topic its rate.
 # Register: docs/requirements/sensing.md.
-rlm: ">=0.3.48"
+rlm: ">=0.3.59"
+
+# the three clouds' names (the launch file's arguments, with its defaults)
+args:
+  input/pointcloud: {}
+  intermediate/pointcloud: {}
+  output/pointcloud: {}
 
 nodes:
   crop_box_filter_self:
@@ -66,14 +72,17 @@ nodes:
         max_latency: { duration: 5ms, source: requirement }
 
 topics:
-  pointcloud_raw_ex:
+  # The launch file's input/intermediate/output arguments name the three clouds (defaults
+  # pointcloud_raw_ex, self_cropped/pointcloud_ex, mirror_cropped/pointcloud_ex; the CARLA kit
+  # passes its own, #137).
+  $(var input/pointcloud):
     type: sensor_msgs/msg/PointCloud2
     sub: [crop_box_filter_self/input]
-  self_cropped/pointcloud_ex:
+  $(var intermediate/pointcloud):
     type: sensor_msgs/msg/PointCloud2
     pub: [crop_box_filter_self/output]
     sub: [crop_box_filter_mirror/input]
-  mirror_cropped/pointcloud_ex:
+  $(var output/pointcloud):
     type: sensor_msgs/msg/PointCloud2
     pub: [crop_box_filter_mirror/output]
   /diagnostics:

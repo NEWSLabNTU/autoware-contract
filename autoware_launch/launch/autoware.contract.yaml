@@ -63,10 +63,11 @@ let:
   odd_speed: $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner max_vel) m/s
   # [AWF-SYS-038] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/lane_driving/motion_planning/motion_velocity_planner/obstacle_stop.param.yaml:L9 "stop_margin : 5.0 # longitudinal margin to obstacle [m]"
   stop_margin: $(param /planning/scenario_planning/lane_driving/motion_planning/motion_velocity_planner obstacle_stop.stop_planning.stop_margin) m
-  # [AWF-SEN-008] the sensor kit's scan period, from its top LiDAR driver's rotation speed
-  #   (the sample kit: 600 rpm, 100 ms); the cloud's stamp is the scan's first point
-  #   (AWF-SEN-009), so a cloud is one rotation old when its driver publishes it
-  scan_period: 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed)
+  # [GAP-SEN-005] the sensor kit's scan period, the deployment's lidar_scan_period (the sample
+  #   kit: 600 rpm, 100 ms), tied to the LiDAR drivers' rotation where they run (CARLA's kit runs
+  #   none, #137); the cloud's stamp is the scan's first point (AWF-SEN-009), so a cloud is one
+  #   rotation old when its driver publishes it
+  scan_period: $(var lidar_scan_period) ms
   # [GAP-SEN-006] the concatenated cloud's publish age (its consumers' max_publish_age): the
   #   rotation plus the per-LiDAR chains' 50 ms share and the hops they cross (4 same_process in
   #   each chain and the same_host hop into the concatenation, GAP-PLT-004)

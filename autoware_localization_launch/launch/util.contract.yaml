@@ -20,10 +20,11 @@ nodes:
         qos: { reliability: best_effort }
         # [GAP-PLT-004] one same_process hop, publish to take, at the class's bound (charged by the publish-age walk)
         max_latency: $(var hop_same_process) ms
-        # [GAP-SEN-006] the concatenated cloud is published at most one rotation (read from the
-        #   top LiDAR's driver, AWF-SEN-008) + 50 ms + its hops (the per-LiDAR chain's 4 same_process
-        #   and the same_host hop into the concatenation, GAP-PLT-004) after its stamp, the first point of the oldest scan
-        max_publish_age: 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed) + 50ms + 4 * $(var hop_same_process) ms + $(var hop_same_host) ms
+        # [GAP-SEN-006] the concatenated cloud is published at most one scan period (the deployment's
+        #   lidar_scan_period, tied to the drivers' rotation where they run, GAP-SEN-005) + 50 ms + its hops
+        #   (the per-LiDAR chain's 4 same_process and the same_host hop into the concatenation, GAP-PLT-004)
+        #   after its stamp, the first point of the oldest scan
+        max_publish_age: $(var lidar_scan_period) ms + 50ms + 4 * $(var hop_same_process) ms + $(var hop_same_host) ms
     pub:
       output:
         # [AWF-LOC-032] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/filter.cpp:L101 "\"output\", rclcpp::SensorDataQoS().keep_last(max_queue_size_), pub_options);"
