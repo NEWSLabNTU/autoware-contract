@@ -4,7 +4,11 @@
 # (use_high_accuracy_detection false, as e2e_simulator.launch.xml passes) [AWF-PER-021]. Its
 # nodes are contracted beside their own launch files; this file states the end-to-end bound
 # per camera, chosen by if: on the same arguments as the launch file's groups. The
-# whole_image_detection path has no contract yet: none of its chains is declared.
+# whole-image path (high_accuracy_detection_type whole_image_detection, which no entry
+# file passes) [AWF-PER-022] replaces the fine detector and the occlusion predictor with a
+# YOLOX detector over the whole image, a selector against the map's ROIs and a category
+# merger; its chains start at the compressed image's arrival and add each hop of the route
+# as the deployment bounds it (GAP-PER-013).
 #
 # Fine path, per camera: compressed image -> decompressor -> fine detector (joined
 # by exact time with the map-based detector's ROIs from camera_info) -> car and pedestrian
@@ -48,3 +52,20 @@ event_chains:
     trigger: { input: [/sensing/camera/traffic_light/image_raw/compressed] }
     output: [/perception/traffic_light_recognition/traffic_signals]
     max_latency: { duration: 160ms, source: requirement }
+  # [GAP-PER-013] from the compressed image's arrival: decompress 10 + whole-image detector 40
+  #   + selector 5 + classifiers 25 (parallel) + merger 2 + fusion 5 + arbiter 2 + estimator 3
+  #   = 92 ms, plus the four same_process hops inside the camera container (decompressor ->
+  #   detector -> selector -> classifiers -> merger) and the three same_host hops after it
+  #   (merger -> fusion -> arbiter -> estimator); the map-based detector's branch (20 ms + one
+  #   same_host hop into the selector) runs in parallel with the decompressor and detector
+  camera6_whole_image_to_traffic_signals:
+    if: $(var traffic_light_recognition/use_high_accuracy_detection) and $(var traffic_light_recognition/high_accuracy_detection_type) == 'whole_image_detection'
+    trigger: { input: [/sensing/camera/camera6/image_raw/compressed] }
+    output: [/perception/traffic_light_recognition/traffic_signals]
+    max_latency: 92ms + 4 * $(var hop_same_process) ms + 3 * $(var hop_same_host) ms
+  # [GAP-PER-013]
+  camera7_whole_image_to_traffic_signals:
+    if: $(var traffic_light_recognition/use_high_accuracy_detection) and $(var traffic_light_recognition/high_accuracy_detection_type) == 'whole_image_detection'
+    trigger: { input: [/sensing/camera/camera7/image_raw/compressed] }
+    output: [/perception/traffic_light_recognition/traffic_signals]
+    max_latency: 92ms + 4 * $(var hop_same_process) ms + 3 * $(var hop_same_host) ms

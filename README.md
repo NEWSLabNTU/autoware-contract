@@ -70,6 +70,9 @@ uses one links `rlm -> ../../rlm`, where the checker looks.
   plant is outside the tree; in the CARLA mode the bridge, a raw vehicle command
   converter and relays run inside it. That mode is not checked yet: play_launch
   does not resolve it (#135), and the contracts' work is #137 (#136).
+- **Whole-image traffic light recognition** is a launch argument no entry file
+  passes (`traffic_light_recognition/high_accuracy_detection_type:=whole_image_detection`,
+  AWF-PER-022); `just check-tl-whole-image` checks `autoware.launch.xml` with it.
 
 ```bash
 just lint         # provenance
@@ -77,6 +80,7 @@ just check        # autoware.launch.xml
 just check-psim   # planning_simulator.launch.xml
 just check-e2e    # e2e_simulator.launch.xml
 just check-logsim # logging_simulator.launch.xml
+just check-tl-whole-image # autoware.launch.xml, whole-image traffic lights
 just explain      # derived scheduling plan
 ```
 

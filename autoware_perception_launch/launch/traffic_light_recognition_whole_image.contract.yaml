@@ -1,0 +1,25 @@
+# Contract: autoware_perception_launch/launch/traffic_light_recognition/traffic_light_recognition_whole_image.launch.xml
+# Scope namespace: /perception/traffic_light_recognition. Whole-image traffic light
+# recognition (component_traffic_light.launch.xml with use_high_accuracy_detection true and
+# high_accuracy_detection_type whole_image_detection) [AWF-PER-022]: it includes the
+# whole-image detector once per camera (camera6, camera7) and the fusion with
+# camera_namespaces [camera6, camera7]; no occlusion predictor runs. Its nodes are contracted
+# beside their own launch files; this file holds the findings that depend on the camera list
+# this launch file chooses.
+# Register: docs/requirements/perception.md (PER).
+rlm: ">=0.3.50"
+
+deviations:
+  # The fusion builds one subscription set per camera of camera_namespaces; a contract
+  # endpoint takes no condition, so traffic_light_multi_camera_fusion.contract.yaml declares
+  # every camera's endpoints and wires them under if:. The rough path's camera is unwired
+  # here, recorded where this launch file chooses the list.
+  - rule: endpoint-unwired
+    at: nodes.traffic_light_multi_camera_fusion.sub.traffic_light_camera_info
+    reason: "AWF-PER-022: traffic_light_recognition_whole_image.launch.xml L72 passes camera_namespaces [camera6, camera7], and the fusion node subscribes only per listed camera (AWF-PER-016), so the declared traffic_light endpoint does not exist in this tree."
+  - rule: endpoint-unwired
+    at: nodes.traffic_light_multi_camera_fusion.sub.traffic_light_rois
+    reason: "AWF-PER-022: traffic_light_recognition_whole_image.launch.xml L72 passes camera_namespaces [camera6, camera7], and the fusion node subscribes only per listed camera (AWF-PER-016), so the declared traffic_light endpoint does not exist in this tree."
+  - rule: endpoint-unwired
+    at: nodes.traffic_light_multi_camera_fusion.sub.traffic_light_traffic_signals
+    reason: "AWF-PER-022: traffic_light_recognition_whole_image.launch.xml L72 passes camera_namespaces [camera6, camera7], and the fusion node subscribes only per listed camera (AWF-PER-016), so the declared traffic_light endpoint does not exist in this tree."

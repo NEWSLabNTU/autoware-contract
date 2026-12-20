@@ -46,6 +46,14 @@ check-logsim: lint
         autoware_launch logging_simulator.launch.xml \
         map_path:={{map_path}} {{vehicle}}
 
+# Check the real-vehicle tree with whole-image traffic light recognition (no entry file
+# passes it; AWF-PER-022)
+check-tl-whole-image: lint
+    {{play_launch}} check --contracts . --target posix \
+        autoware_launch autoware.launch.xml \
+        map_path:={{map_path}} {{vehicle}} \
+        traffic_light_recognition/high_accuracy_detection_type:=whole_image_detection
+
 # Show the derived scheduling plan with provenance
 explain:
     {{play_launch}} check --contracts . --target posix --explain \
