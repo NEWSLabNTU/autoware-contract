@@ -95,8 +95,8 @@ nodes:
           # [GAP-CTL-008] offered so the gate can detect a silent or skipping controller
           #   (GAP-CTL-007); 2 x ctrl_period + controller path budget = 67ms -> 70ms
           deadline: 70ms
-          liveliness: manual_by_topic
-          lease_duration: 70ms
+          liveliness: manual_by_topic  # [GAP-CTL-008]
+          lease_duration: 70ms  # [GAP-CTL-008]
       # [AWF-CTL-006] autoware_universe@0.53.2:control/autoware_mpc_lateral_controller/src/mpc_lateral_controller_node.cpp:L169 "create_publisher<Trajectory>("~/output/predicted_trajectory", 1);"
       predicted_trajectory: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
       # [AWF-CTL-006] autoware_universe@0.53.2:control/autoware_mpc_lateral_controller/src/mpc_lateral_controller_node.cpp:L178 "create_publisher<Float32MultiArrayStamped>("~/output/lateral_diagnostic", 1);"

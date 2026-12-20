@@ -320,7 +320,7 @@ and says so. Hazards and modes belong to the system contract.
 - **Statement:** The path optimizer's debug documentation shows the calculation-time breakdown of one onPath call: 20.737 ms in total, of which 12.8 ms is the MPT (OSQP init 6.9 ms, solve 2.8 ms) and 5.0 ms debug-marker publication. It is an example run on an unstated machine and scene, not a bound; its README's "Computation time" section reads "under construction". It is the only stage computation time Autoware documents for the lane-driving path.
 - **Citation:**
   - autoware_universe@0.53.2:planning/autoware_path_optimizer/docs/debug.md:L130 "onPath:= 20.737 [ms]", L120 "getModelPredictiveTrajectory:= 12.782 [ms]"
-  - autoware_universe@0.53.2:planning/autoware_path_optimizer/README.md:L201 "- under construction"
+  - autoware_universe@0.53.2:planning/autoware_path_optimizer/README.md:L202 "- under construction"
 - **Status:** adopted
 
 ### AWF-PLN-033 — planning factor publishers: one topic per module, depth 1

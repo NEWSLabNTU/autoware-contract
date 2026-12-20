@@ -153,14 +153,14 @@ per-hop delivery bound is the deployment's, per hop class (GAP-PLT-004; the samp
 - **Class:** 1 (AWF)
 - **Applies to:** default_adapi.contract.yaml — srv vehicle_info.dimensions, interface.version, fail_safe.list_mrm_description, {local,remote}.list_mode
 - **Statement:** These services answer from values fixed at start, with no call and no I/O.
-- **Citation:** autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/vehicle_info.cpp:L39-L42; autoware_core@1.10.0:api/autoware_default_adapi/src/interface.cpp:L22-L28; fail_safe.cpp:L71-L76; manual_control.cpp:L97-L104
+- **Citation:** autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/vehicle_info.cpp:L39-L42; autoware_core@1.10.0:api/autoware_default_adapi/src/interface.cpp:L22-L28; autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/fail_safe.cpp:L71-L76; autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/manual_control.cpp:L97-L104
 - **Status:** adopted
 
 ### AWF-API-020 — one multi-threaded container; callback groups
 - **Class:** 1 (AWF)
 - **Applies to:** default_adapi.contract.yaml — header, nodes.{localization,vehicle_door}.concurrency
 - **Statement:** The twenty API nodes are composed into one component_container_mt. Each node's default callback group is mutually exclusive; the relay clients are in a second group (group_cli_) so a service callback can block on them; localization puts its initialize service, and vehicle_door its layout relay, in group_cli_.
-- **Citation:** autoware_universe@0.53.2:system/autoware_default_adapi_universe/launch/default_adapi.launch.py:L169 "executable=\"component_container_mt\","; autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/operation_mode.cpp:L30 "group_cli_ = create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);", L39-L40; autoware_core@1.10.0:api/autoware_default_adapi/src/localization.cpp:L33-L34; vehicle_door.cpp:L29-L31
+- **Citation:** autoware_universe@0.53.2:system/autoware_default_adapi_universe/launch/default_adapi.launch.py:L169 "executable=\"component_container_mt\","; autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/operation_mode.cpp:L30 "group_cli_ = create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);", L39-L40; autoware_core@1.10.0:api/autoware_default_adapi/src/localization.cpp:L33-L34; autoware_universe@0.53.2:system/autoware_default_adapi_universe/src/vehicle_door.cpp:L29-L31
 - **Status:** adopted
 
 ### AWF-API-021 — RViz routing adaptor: goals merged over 0.4 s at 5 Hz

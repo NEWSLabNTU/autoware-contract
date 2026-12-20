@@ -43,8 +43,8 @@ nodes:
           # [GAP-CTL-007] the gate is purely event-driven on this input: a controller that
           #   skips cycles makes the gate silent; 3 x ctrl_period = 90ms
           deadline: 90ms
-          liveliness: manual_by_topic
-          lease_duration: 90ms
+          liveliness: manual_by_topic  # [GAP-CTL-007]
+          lease_duration: 90ms  # [GAP-CTL-007]
         # [GAP-CTL-007] a silent controller must give an emergency stop, not a held last command
         #   (in AUTO, engaged, operation mode AUTONOMOUS)
         fault_reaction: { on: [omission, late], reaction: cmd_watchdog_stop, within: 100ms }
