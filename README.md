@@ -66,10 +66,11 @@ uses one links `rlm -> ../../rlm`, where the checker looks.
   is the `simulator_type:=carla` mode of `e2e_simulator.launch.xml`
   (autoware_launch@0.53.0:autoware_launch/launch/e2e_simulator.launch.xml:L9,
   L47-L48), run with `sensor_model:=carla_sensor_kit`. The stem's
-  `e2e_simulator.contract.yaml` is written for the AWSIM default, where the
-  plant is outside the tree; in the CARLA mode the bridge, a raw vehicle command
-  converter and relays run inside it. That mode is not checked yet: play_launch
-  does not resolve it (#135), and the contracts' work is #137 (#136).
+  `e2e_simulator.contract.yaml` declares the AWSIM default, where the plant is
+  outside the tree; in the CARLA mode the bridge, a raw vehicle command converter,
+  relays and image republishers run inside it
+  (`autoware_carla_interface.contract.yaml`, `carla_sensor_kit_launch`), and
+  `just check-carla` checks that mode (#137).
 - **Whole-image traffic light recognition** is a launch argument no entry file
   passes (`traffic_light_recognition/high_accuracy_detection_type:=whole_image_detection`,
   AWF-PER-022); `just check-tl-whole-image` checks `autoware.launch.xml` with it.
@@ -81,6 +82,7 @@ just check-psim   # planning_simulator.launch.xml
 just check-e2e    # e2e_simulator.launch.xml
 just check-logsim # logging_simulator.launch.xml
 just check-tl-whole-image # autoware.launch.xml, whole-image traffic lights
+just check-carla  # e2e_simulator.launch.xml simulator_type:=carla
 just explain      # derived scheduling plan
 ```
 

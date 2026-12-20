@@ -13,49 +13,62 @@
 # as for a vehicle. The vehicle's own silence reaction (GAP-VEH-001) is not asked of a
 # simulator.
 #
-# With simulator_type 'carla' the launch adds autoware_carla_interface, which has no
-# contract yet; only the default 'awsim' is covered.
+# With simulator_type 'carla' (and launch_simulator_interface, true by default) the launch
+# adds autoware_carla_interface, whose bridge node and command converter take the commands
+# and publish the status inside the tree (autoware_carla_interface.contract.yaml): the
+# boundary below is AWSIM's and is not declared then.
 # Register: docs/requirements/vehicle.md (VEH).
-rlm: ">=0.3.53"
+rlm: ">=0.3.59"
 
 topics:
   # ---- commands: Autoware -> simulator -----------------------------------
   # [AWF-VEH-028]
   /control/command/control_cmd:
     type: autoware_control_msgs/msg/Control
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: sub
   /control/command/gear_cmd:
     type: autoware_vehicle_msgs/msg/GearCommand
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: sub
   /control/command/turn_indicators_cmd:
     type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: sub
   /control/command/hazard_lights_cmd:
     type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: sub
   /control/command/emergency_cmd:
     type: tier4_vehicle_msgs/msg/VehicleEmergencyStamped
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: sub
 
   # ---- status: simulator -> Autoware -------------------------------------
   # [AWF-VEH-028]
   /vehicle/status/velocity_status:
     type: autoware_vehicle_msgs/msg/VelocityReport
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: pub
   /vehicle/status/steering_status:
     type: autoware_vehicle_msgs/msg/SteeringReport
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: pub
   /vehicle/status/gear_status:
     type: autoware_vehicle_msgs/msg/GearReport
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: pub
   /vehicle/status/turn_indicators_status:
     type: autoware_vehicle_msgs/msg/TurnIndicatorsReport
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: pub
   /vehicle/status/hazard_lights_status:
     type: autoware_vehicle_msgs/msg/HazardLightsReport
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: pub
   /vehicle/status/control_mode:
     type: autoware_vehicle_msgs/msg/ControlModeReport
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: pub
 
 services:
@@ -64,4 +77,5 @@ services:
   #   mode change (AWF-CTL-026)
   /control/control_mode_request:
     type: autoware_vehicle_msgs/srv/ControlModeCommand
+    unless: $(var simulator_type) == 'carla' and $(var launch_simulator_interface)
     external: server

@@ -1,0 +1,36 @@
+# Contract: carla_sensor_kit_launch/launch/lidar.launch.xml
+# Scope namespace: /sensing (component_sensing.launch.xml includes the kit's
+# sensing.launch.xml); this file pushes /sensing/lidar.
+#
+# The CARLA sensor kit runs no LiDAR driver: the CARLA bridge publishes the top LiDAR's cloud
+# on /sensing/lidar/top/pointcloud_before_sync (autoware_carla_interface.contract.yaml), and
+# the kit applies only the two crop boxes (pointcloud_crop_boxes.contract.yaml, the cloud has
+# no ring field for the distortion corrector and the outlier filter), then a topic_tools relay
+# publishes the cropped cloud as the concatenated cloud: there is one LiDAR and no
+# concatenation [AWF-SEN-020]. All three run in pointcloud_container with intra-process
+# comms. The scan period every consumer reads is the deployment's lidar_scan_period
+# (GAP-SEN-005): the bridge publishes a scan every second CARLA tick, 100 ms at the default
+# 0.05 s step, which the self crop box checks against the argument.
+# Register: docs/requirements/sensing.md (SEN).
+rlm: ">=0.3.59"
+
+nodes:
+  pointcloud_relay:
+    sub:
+      input: {}
+    pub:
+      output: {}
+    paths:
+      # [AWF-SEN-020] the relay republishes each message as it arrives
+      relay:
+        trigger: { input: [input] }
+        output: [output]
+
+topics:
+  # the crop boxes' output (lidar.launch.xml pushes /sensing/lidar)
+  /sensing/lidar/mirror_cropped/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    sub: [pointcloud_relay/input]
+  /sensing/lidar/concatenated/pointcloud:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [pointcloud_relay/output]

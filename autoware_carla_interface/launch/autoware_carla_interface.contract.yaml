@@ -1,0 +1,337 @@
+# Contract: autoware_carla_interface/launch/autoware_carla_interface.launch.xml
+# Scope namespace: / (included by autoware_launch e2e_simulator.launch.xml when
+# simulator_type is 'carla' and launch_simulator_interface is true).
+#
+# THE PLANT BOUNDARY IN CARLA. Unlike AWSIM, CARLA does not speak Autoware's messages: the
+# autoware_carla_interface bridge node, a raw_vehicle_cmd_converter, two topic relays and the
+# image republishers run inside the launch tree [AWF-VEH-029]. The traffic light camera's
+# relay and republisher close a loop with the rough detector's decompressor [AWF-VEH-032]. The CARLA server itself (its
+# world, physics and sensors) is outside: the bridge connects to it over the CARLA client API,
+# so what the server does with a command, and how long it takes, is no ROS path here.
+#
+# The bridge is one synchronous loop: it ticks the CARLA world every fixed_delta_seconds of
+# simulation time (0.05 s) and, in each tick, publishes /clock, the vehicle status and the
+# sensor data the tick delivered, each sensor gated to its mapping's frequency_hz on whole
+# ticks [AWF-VEH-029]. Every rate below is therefore in simulation time and a whole number of
+# ticks: the status and the IMU every tick (20 Hz, although the status is configured for 50 Hz
+# and the IMU for 50 Hz), the LiDAR and the cameras every second tick (10 Hz, configured
+# 11 Hz), the GNSS pose every tenth (2 Hz). The commands are stored by their callbacks and
+# handed to CARLA at the next tick, outside the ROS graph, so no path reads them.
+#
+# The converter turns control_cmd into the actuation command the bridge takes, through the
+# accel/brake maps of the interface's own parameter file; steering passes through
+# (convert_steer_cmd false) [AWF-VEH-030].
+#
+# The default sensor mapping is declared; the light-weight one (use_light_weight_sensor_mapping,
+# false by default: one camera, no republishers but CAM_FRONT's, no combiner) is not covered, as
+# its argument is declared inside the launch file's group, out of the contract's reach.
+# Left out: the bridge's actuation_status publisher and the camera_info publishers of the
+# five cameras other than CAM_FRONT, which nothing in the tree reads; the ground-truth
+# localization, object and traffic-light publishers, created only when their parameters are
+# set (all false by default); and the use_e2e_planning group (false by default). Not
+# subscribed or served by the bridge, unlike AWSIM: /control/command/emergency_cmd and
+# /control/control_mode_request [AWF-VEH-031] (e2e_simulator.contract.yaml).
+# Register: docs/requirements/vehicle.md (VEH).
+rlm: ">=0.3.60"
+
+nodes:
+  autoware_carla_interface:
+    params:
+      fixed_delta_seconds: { type: double }
+    sub:
+      # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/carla_ros.py:L311-L312 "self.sub_control = self.ros2_node.create_subscription(" "ActuationCommandStamped, \"/control/command/actuation_cmd\", self.control_callback, 1"
+      #   (rclpy depth 1: reliable, volatile); the callback stores the CARLA control the next tick applies
+      actuation_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 }, sampled: true }
+      # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/carla_ros.py:L355-L356 "self.sub_gear = self.ros2_node.create_subscription(" "GearCommand, \"/control/command/gear_cmd\", self.gear_callback, 1"
+      gear_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 }, sampled: true }
+      # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/carla_ros.py:L343-L347 "TurnIndicatorsCommand," "\"/control/command/turn_indicators_cmd\"," "self.turn_indicators_callback," "1,"
+      turn_indicators_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 }, sampled: true }
+      # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/carla_ros.py:L349-L353 "HazardLightsCommand," "\"/control/command/hazard_lights_cmd\"," "self.hazard_lights_callback," "1,"
+      hazard_lights_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 }, sampled: true }
+      # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/carla_ros.py:L314-L315 "self.sub_vehicle_initialpose = self.ros2_node.create_subscription(" "PoseWithCovarianceStamped, \"initialpose\", self.initialpose_callback, 1"
+      initialpose: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/carla_ros.py:L332-L341 "durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,"
+      initialpose_latched: { qos: { reliability: reliable, durability: transient_local, depth: 1 } }
+    pub:
+      # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/carla_ros.py:L252 "self.clock_publisher = self.ros2_node.create_publisher(Clock, \"/clock\", 10)"
+      clock: { qos: { reliability: reliable, durability: volatile, depth: 10 } }
+      # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/carla_ros.py:L270-L295 "VelocityReport, \"/vehicle/status/velocity_status\", 1" (each status publisher depth 1)
+      velocity_status: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      steering_status: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] L273-L274
+      control_mode: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] L276-L277
+      gear_status: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] L279-L280
+      turn_indicators_status: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] L290-L291
+      hazard_lights_status: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] L293-L294
+      # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/modules/ros_publisher_manager.py:L73-L74 "qos = QoSProfile(depth=10)" "qos.reliability = ReliabilityPolicy.BEST_EFFORT"
+      #   (the LiDAR's mapping: autoware_universe@0.53.2:simulator/autoware_carla_interface/config/sensor_mapping.yaml:L17 "qos_profile: best_effort")
+      pointcloud: { qos: { reliability: best_effort, durability: volatile, depth: 10 } }
+      # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/modules/ros_publisher_manager.py:L67-L68 "qos = QoSProfile(depth=1)" "qos.reliability = ReliabilityPolicy.RELIABLE"
+      #   (the IMU's, GNSS's and cameras' mapping: sensor_mapping.yaml:L120, L137, L36 "qos_profile: reliable")
+      imu: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      gnss_pose: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] the same reliable profile
+      cam_front_image: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] the same reliable profile
+      cam_front_info: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] the same reliable profile
+      cam_front_left_image: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] the same reliable profile
+      cam_front_right_image: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] the same reliable profile
+      cam_back_image: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] the same reliable profile
+      cam_back_left_image: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] the same reliable profile
+      cam_back_right_image: { qos: { reliability: reliable, durability: volatile, depth: 1 } }  # [AWF-VEH-029] the same reliable profile
+    paths:
+      # [AWF-VEH-029] one bridge step per CARLA tick, autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/carla_autoware.py:L388 "settings.fixed_delta_seconds = self.fixed_delta_seconds";
+      #   autoware_universe@0.53.2:simulator/autoware_carla_interface/launch/autoware_carla_interface.launch.xml:L16 "<arg name=\"fixed_delta_seconds\" default=\"0.05\"";
+      #   autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/carla_ros.py:L1960 "self.clock_publisher.publish(obj_clock)", L1972 "self.ego_status()";
+      #   the status is gated at 50 Hz and the IMU at 50 Hz (autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/modules/sensor_manager.py:L85
+      #   "frequency_hz=50.0,"; sensor_mapping.yaml:L119 "frequency_hz: 50"), more than one tick, so both publish every tick
+      tick:
+        trigger: { timer: { period: $(param fixed_delta_seconds) s } }
+        output: [clock, velocity_status, steering_status, control_mode, gear_status, turn_indicators_status, hazard_lights_status, imu]
+      # [AWF-VEH-029] the LiDAR is gated at sensor_mapping.yaml:L16 "frequency_hz: 11" on whole ticks:
+      #   autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/modules/sensor_manager.py:L208 "return time_diff >= (1.0 / sensor.frequency_hz) - self._tolerance(sensor)",
+      #   so a scan is published every second tick (0.1 s at 0.05 s ticks)
+      scan:
+        trigger: { timer: { period: 2 * $(param fixed_delta_seconds) s } }
+        output: [pointcloud]
+      # [AWF-VEH-029] the cameras the same way: sensor_mapping.yaml:L35 "frequency_hz: 11", every second tick
+      camera:
+        trigger: { timer: { period: 2 * $(param fixed_delta_seconds) s } }
+        output: [cam_front_image, cam_front_info, cam_front_left_image, cam_front_right_image, cam_back_image, cam_back_left_image, cam_back_right_image]
+      # [AWF-VEH-029] the GNSS pose at sensor_manager.py:L95 "frequency_hz=2.0,", every tenth tick
+      gnss:
+        trigger: { timer: { period: 10 * $(param fixed_delta_seconds) s } }
+        output: [gnss_pose]
+
+  autoware_raw_vehicle_cmd_converter:
+    sub:
+      # [AWF-VEH-030] autoware_universe@0.53.2:vehicle/autoware_raw_vehicle_cmd_converter/src/node.cpp:L114-L115 "sub_control_cmd_ = create_subscription<Control>(" "\"~/input/control_cmd\", 1, std::bind(&RawVehicleCommandConverterNode::onControlCmd, this, _1));"
+      control_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-030] autoware_universe@0.53.2:vehicle/autoware_raw_vehicle_cmd_converter/src/node.cpp:L99-L100 "sub_steering_ = create_subscription<Steering>(" "\"~/input/steering\", 1, std::bind(&RawVehicleCommandConverterNode::onSteering, this, _1));"
+      #   the callback stores the angle; the conversion reads it (L134)
+      steering: { qos: { reliability: reliable, durability: volatile, depth: 1 }, sampled: true }
+      # [AWF-VEH-030] a polling subscriber, read when a command arrives: autoware_universe@0.53.2:vehicle/autoware_raw_vehicle_cmd_converter/src/node.cpp:L292 "current_odometry_ = sub_odometry_.take_data();"
+      odometry: { sampled: true }
+    pub:
+      # [AWF-VEH-030] autoware_universe@0.53.2:vehicle/autoware_raw_vehicle_cmd_converter/src/node.cpp:L117 "pub_actuation_cmd_ = create_publisher<ActuationCommandStamped>(\"~/output/actuation_cmd\", 1);"
+      actuation_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      # [AWF-VEH-030] autoware_universe@0.53.2:vehicle/autoware_raw_vehicle_cmd_converter/src/node.cpp:L120-L121 "create_publisher<Float64Stamped>(\"~/output/control_component_latency\", 1);"
+      control_component_latency: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+    paths:
+      # [AWF-VEH-030] autoware_universe@0.53.2:vehicle/autoware_raw_vehicle_cmd_converter/src/node.cpp:L290-L295 "void RawVehicleCommandConverterNode::onControlCmd(" ... "publishActuationCmd();";
+      #   the actuation command keeps the control command's stamp (L206 "actuation_cmd.header.stamp = control_cmd.stamp;")
+      convert:
+        trigger: { input: [control_cmd] }
+        reads: [steering, odometry]
+        output: [actuation_cmd, control_component_latency]
+
+  # topic_tools relays: CAM_FRONT stands in for the traffic light camera [AWF-VEH-029]
+  traffic_light_image_relay:
+    sub: { input: {} }
+    pub: { output: {} }
+    paths:
+      relay: { trigger: { input: [input] }, output: [output] }
+  traffic_light_camera_info_relay:
+    sub: { input: {} }
+    pub: { output: {} }
+    paths:
+      relay: { trigger: { input: [input] }, output: [output] }
+
+  # image_transport republishers: raw -> compressed per camera
+  cam_front_republish:
+    sub: { in: {} }
+    pub: { out: {} }
+    paths:
+      republish: { trigger: { input: [in] }, output: [out] }
+  traffic_light_republish:
+    sub: { in: {} }
+    pub: { out: {} }
+    paths:
+      republish: { trigger: { input: [in] }, output: [out] }
+  cam_front_left_republish:
+    sub: { in: {} }
+    pub: { out: {} }
+    paths:
+      republish: { trigger: { input: [in] }, output: [out] }
+  cam_front_right_republish:
+    sub: { in: {} }
+    pub: { out: {} }
+    paths:
+      republish: { trigger: { input: [in] }, output: [out] }
+  cam_back_republish:
+    sub: { in: {} }
+    pub: { out: {} }
+    paths:
+      republish: { trigger: { input: [in] }, output: [out] }
+  cam_back_left_republish:
+    sub: { in: {} }
+    pub: { out: {} }
+    paths:
+      republish: { trigger: { input: [in] }, output: [out] }
+  cam_back_right_republish:
+    sub: { in: {} }
+    pub: { out: {} }
+    paths:
+      republish: { trigger: { input: [in] }, output: [out] }
+
+  # RViz's six-camera mosaic: stores each compressed image, publishes on a 10 Hz timer
+  multi_camera_combiner:
+    sub:
+      cam_front: { sampled: true }  # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/multi_camera_combiner_node.py:L63-L68 (the callback stores the image)
+      cam_front_left: { sampled: true }  # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/multi_camera_combiner_node.py:L63-L68 (the callback stores the image)
+      cam_front_right: { sampled: true }  # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/multi_camera_combiner_node.py:L63-L68 (the callback stores the image)
+      cam_back: { sampled: true }  # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/multi_camera_combiner_node.py:L63-L68 (the callback stores the image)
+      cam_back_left: { sampled: true }  # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/multi_camera_combiner_node.py:L63-L68 (the callback stores the image)
+      cam_back_right: { sampled: true }  # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/multi_camera_combiner_node.py:L63-L68 (the callback stores the image)
+    pub:
+      combined: {}
+    paths:
+      publish:
+        # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/multi_camera_combiner_node.py:L75 "self.timer = self.create_timer(0.1, self.publish_combined_image)"
+        trigger: { timer: { period: 0.1 s } }
+        reads: [cam_front, cam_front_left, cam_front_right, cam_back, cam_back_left, cam_back_right]
+        output: [combined]
+
+topics:
+  # ---- commands: Autoware -> converter -> bridge -------------------------
+  /control/command/control_cmd:
+    type: autoware_control_msgs/msg/Control
+    sub: [autoware_raw_vehicle_cmd_converter/control_cmd]
+  /localization/kinematic_state:
+    type: nav_msgs/msg/Odometry
+    sub: [autoware_raw_vehicle_cmd_converter/odometry]
+  /control/command/actuation_cmd:
+    type: tier4_vehicle_msgs/msg/ActuationCommandStamped
+    pub: [autoware_raw_vehicle_cmd_converter/actuation_cmd]
+    sub: [autoware_carla_interface/actuation_cmd]
+  /control/control_component_latency:
+    type: autoware_internal_debug_msgs/msg/Float64Stamped
+    pub: [autoware_raw_vehicle_cmd_converter/control_component_latency]
+  /control/command/gear_cmd:
+    type: autoware_vehicle_msgs/msg/GearCommand
+    sub: [autoware_carla_interface/gear_cmd]
+  /control/command/turn_indicators_cmd:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    sub: [autoware_carla_interface/turn_indicators_cmd]
+  /control/command/hazard_lights_cmd:
+    type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    sub: [autoware_carla_interface/hazard_lights_cmd]
+  /initialpose:
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    sub: [autoware_carla_interface/initialpose, autoware_carla_interface/initialpose_latched]
+    external: pub
+
+  # ---- status: bridge -> Autoware ------------------------------------------
+  /clock:
+    type: rosgraph_msgs/msg/Clock
+    pub: [autoware_carla_interface/clock]
+    external: sub
+  /vehicle/status/velocity_status:
+    type: autoware_vehicle_msgs/msg/VelocityReport
+    pub: [autoware_carla_interface/velocity_status]
+  /vehicle/status/steering_status:
+    type: autoware_vehicle_msgs/msg/SteeringReport
+    pub: [autoware_carla_interface/steering_status]
+    sub: [autoware_raw_vehicle_cmd_converter/steering]
+  /vehicle/status/control_mode:
+    type: autoware_vehicle_msgs/msg/ControlModeReport
+    pub: [autoware_carla_interface/control_mode]
+  /vehicle/status/gear_status:
+    type: autoware_vehicle_msgs/msg/GearReport
+    pub: [autoware_carla_interface/gear_status]
+  /vehicle/status/turn_indicators_status:
+    type: autoware_vehicle_msgs/msg/TurnIndicatorsReport
+    pub: [autoware_carla_interface/turn_indicators_status]
+  /vehicle/status/hazard_lights_status:
+    type: autoware_vehicle_msgs/msg/HazardLightsReport
+    pub: [autoware_carla_interface/hazard_lights_status]
+
+  # ---- sensors: bridge -> the CARLA sensor kit ---------------------------------
+  /sensing/lidar/top/pointcloud_before_sync:
+    type: sensor_msgs/msg/PointCloud2
+    pub: [autoware_carla_interface/pointcloud]
+  /sensing/imu/tamagawa/imu_raw:
+    type: sensor_msgs/msg/Imu
+    pub: [autoware_carla_interface/imu]
+  /sensing/gnss/pose_with_covariance:
+    type: geometry_msgs/msg/PoseWithCovarianceStamped
+    pub: [autoware_carla_interface/gnss_pose]
+  /sensing/camera/CAM_FRONT/image_raw:
+    type: sensor_msgs/msg/Image
+    pub: [autoware_carla_interface/cam_front_image]
+    sub: [traffic_light_image_relay/input, cam_front_republish/in]
+  /sensing/camera/CAM_FRONT/camera_info:
+    type: sensor_msgs/msg/CameraInfo
+    pub: [autoware_carla_interface/cam_front_info]
+    sub: [traffic_light_camera_info_relay/input]
+  /sensing/camera/CAM_FRONT/image_raw/compressed:
+    type: sensor_msgs/msg/CompressedImage
+    pub: [cam_front_republish/out]
+    sub: [multi_camera_combiner/cam_front]
+  /sensing/camera/CAM_FRONT_LEFT/image_raw:
+    type: sensor_msgs/msg/Image
+    pub: [autoware_carla_interface/cam_front_left_image]
+    sub: [cam_front_left_republish/in]
+  /sensing/camera/CAM_FRONT_LEFT/image_raw/compressed:
+    type: sensor_msgs/msg/CompressedImage
+    pub: [cam_front_left_republish/out]
+    sub: [multi_camera_combiner/cam_front_left]
+  /sensing/camera/CAM_FRONT_RIGHT/image_raw:
+    type: sensor_msgs/msg/Image
+    pub: [autoware_carla_interface/cam_front_right_image]
+    sub: [cam_front_right_republish/in]
+  /sensing/camera/CAM_FRONT_RIGHT/image_raw/compressed:
+    type: sensor_msgs/msg/CompressedImage
+    pub: [cam_front_right_republish/out]
+    sub: [multi_camera_combiner/cam_front_right]
+  /sensing/camera/CAM_BACK/image_raw:
+    type: sensor_msgs/msg/Image
+    pub: [autoware_carla_interface/cam_back_image]
+    sub: [cam_back_republish/in]
+  /sensing/camera/CAM_BACK/image_raw/compressed:
+    type: sensor_msgs/msg/CompressedImage
+    pub: [cam_back_republish/out]
+    sub: [multi_camera_combiner/cam_back]
+  /sensing/camera/CAM_BACK_LEFT/image_raw:
+    type: sensor_msgs/msg/Image
+    pub: [autoware_carla_interface/cam_back_left_image]
+    sub: [cam_back_left_republish/in]
+  /sensing/camera/CAM_BACK_LEFT/image_raw/compressed:
+    type: sensor_msgs/msg/CompressedImage
+    pub: [cam_back_left_republish/out]
+    sub: [multi_camera_combiner/cam_back_left]
+  /sensing/camera/CAM_BACK_RIGHT/image_raw:
+    type: sensor_msgs/msg/Image
+    pub: [autoware_carla_interface/cam_back_right_image]
+    sub: [cam_back_right_republish/in]
+  /sensing/camera/CAM_BACK_RIGHT/image_raw/compressed:
+    type: sensor_msgs/msg/CompressedImage
+    pub: [cam_back_right_republish/out]
+    sub: [multi_camera_combiner/cam_back_right]
+  /sensing/camera/traffic_light/image_raw:
+    type: sensor_msgs/msg/Image
+    pub: [traffic_light_image_relay/output]
+    sub: [traffic_light_republish/in]
+  /sensing/camera/traffic_light/camera_info:
+    type: sensor_msgs/msg/CameraInfo
+    pub: [traffic_light_camera_info_relay/output]
+  /sensing/camera/traffic_light/image_raw/compressed:
+    type: sensor_msgs/msg/CompressedImage
+    pub: [traffic_light_republish/out]
+  /sensing/camera/all_cameras/image_raw:
+    type: sensor_msgs/msg/Image
+    pub: [multi_camera_combiner/combined]
+    external: sub
+
+deviations:
+  # The traffic light classifiers and the fusion join same-stamp messages exactly. With CARLA's
+  # camera inside the tree their inputs get a rate (10 Hz), and sync-feasibility compares the
+  # 0 ms window with the 100 ms period; but every input of the join carries the one camera
+  # frame's stamp (the image and camera_info are stamped with their CARLA frame, the ROIs with
+  # the camera_info's), so each frame's set matches.
+  - rule: sync-feasibility
+    at: nodes./perception/traffic_light_recognition/traffic_light/classification/car_traffic_light_classifier.paths.classify.sync
+    reason: "AWF-PER-014: an exact-time join of the image and the ROIs; the bridge stamps the image and camera_info with their CARLA frame (AWF-VEH-029) and the ROIs carry the camera_info stamp (AWF-PER-013), so every frame's pair matches and the window need not span the 100 ms period"
+  - rule: sync-feasibility
+    at: nodes./perception/traffic_light_recognition/traffic_light/classification/pedestrian_traffic_light_classifier.paths.classify.sync
+    reason: "AWF-PER-014: the same exact-time join of same-stamp image and ROIs (see the car classifier)"
+  - rule: sync-feasibility
+    at: nodes./perception/traffic_light_recognition/traffic_light_multi_camera_fusion.paths.fuse_traffic_light.sync
+    reason: "AWF-PER-016: an exact-time join of camera_info, ROIs and signals, all carrying the camera_info stamp (AWF-PER-013), so every frame's set matches"

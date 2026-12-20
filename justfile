@@ -40,6 +40,13 @@ check-e2e: lint
         autoware_launch e2e_simulator.launch.xml \
         map_path:={{map_path}} {{vehicle}}
 
+# Check the e2e simulator tree in CARLA mode (the CARLA bridge and sensor kit in the tree)
+check-carla: lint
+    {{play_launch}} check --contracts . --target posix \
+        autoware_launch e2e_simulator.launch.xml \
+        map_path:={{map_path}} data_path:={{data_path}} {{deployment}} \
+        vehicle_model:=sample_vehicle sensor_model:=carla_sensor_kit simulator_type:=carla
+
 # Check the logging simulator tree (replay)
 check-logsim: lint
     {{play_launch}} check --contracts . --target posix \
