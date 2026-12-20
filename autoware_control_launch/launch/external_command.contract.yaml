@@ -14,5 +14,6 @@ event_chains:
     if: $(var launch_external_cmd_selector) and $(var launch_external_cmd_converter)
     trigger: { input: [/external/local/pedals_cmd, /external/remote/pedals_cmd] }
     output: [/external/selected/control_cmd]
-    # [GAP-CTL-019] two event-driven hops (relay + conversion) and two local transports
-    max_latency: { duration: 6ms, source: requirement }
+    # [GAP-CTL-019] two event-driven stages (relay 2 ms + conversion 2 ms) + the same_host hop
+    #   into the converter, the one hop of the route that names a link (GAP-PLT-004)
+    max_latency: 4ms + $(var hop_same_host) ms

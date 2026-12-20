@@ -34,21 +34,24 @@ event_chains:
   top_scan_to_cloud:
     trigger: { input: [/sensing/lidar/top/pointcloud_raw_ex] }
     output: [/sensing/lidar/concatenated/pointcloud]
-    # [GAP-SEN-006] the 150 ms cloud age less the 100 ms rotation already in the stamp
-    #   at the driver's publication: 30 ms chain (GAP-SEN-008) + 20 ms concatenation,
-    #   which overlaps the 16 ms offset wait (GAP-SEN-009)
-    max_latency: { duration: 50ms, source: requirement }
+    # [GAP-SEN-006] the cloud's publish age less the rotation already in the stamp at the
+    #   driver's publication: 30 ms chain (GAP-SEN-008) + 20 ms concatenation, which overlaps
+    #   the 16 ms offset wait (GAP-SEN-009), + the same_host hop into the concatenation, the
+    #   one hop of the route that names a link (GAP-PLT-004)
+    max_latency: 50ms + $(var hop_same_host) ms
   left_scan_to_cloud:
     trigger: { input: [/sensing/lidar/left/pointcloud_raw_ex] }
     output: [/sensing/lidar/concatenated/pointcloud]
-    # [GAP-SEN-006] the 150 ms cloud age less the 100 ms rotation already in the stamp
-    #   at the driver's publication: 30 ms chain (GAP-SEN-008) + 20 ms concatenation,
-    #   which overlaps the 16 ms offset wait (GAP-SEN-009)
-    max_latency: { duration: 50ms, source: requirement }
+    # [GAP-SEN-006] the cloud's publish age less the rotation already in the stamp at the
+    #   driver's publication: 30 ms chain (GAP-SEN-008) + 20 ms concatenation, which overlaps
+    #   the 16 ms offset wait (GAP-SEN-009), + the same_host hop into the concatenation, the
+    #   one hop of the route that names a link (GAP-PLT-004)
+    max_latency: 50ms + $(var hop_same_host) ms
   right_scan_to_cloud:
     trigger: { input: [/sensing/lidar/right/pointcloud_raw_ex] }
     output: [/sensing/lidar/concatenated/pointcloud]
-    # [GAP-SEN-006] the 150 ms cloud age less the 100 ms rotation already in the stamp
-    #   at the driver's publication: 30 ms chain (GAP-SEN-008) + 20 ms concatenation,
-    #   which overlaps the 16 ms offset wait (GAP-SEN-009)
-    max_latency: { duration: 50ms, source: requirement }
+    # [GAP-SEN-006] the cloud's publish age less the rotation already in the stamp at the
+    #   driver's publication: 30 ms chain (GAP-SEN-008) + 20 ms concatenation, which overlaps
+    #   the 16 ms offset wait (GAP-SEN-009), + the same_host hop into the concatenation, the
+    #   one hop of the route that names a link (GAP-PLT-004)
+    max_latency: 50ms + $(var hop_same_host) ms

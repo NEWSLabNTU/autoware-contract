@@ -56,7 +56,7 @@ whose ODD is slower than its planner limit lowers `max_vel`.
 | GAP-SYS-009 comfortable-stop settle | vehicle.braking | 5.837 s + 330 ms |
 | GAP-CTL-005 controller emergency settle | vehicle.braking | 1.67 s + 100 ms (AWF-CTL-045) |
 | GAP-CTL-012 gate fallback settle | `odd_speed / gate_decel` in the contract | 1.74 s + 100 ms (AWF-CTL-045) |
-| GAP-E2E-001 obstacle cloud to command | `stop_margin × share / odd_speed − (scan_period + 50 ms)` in the contract | 449.5 ms |
+| GAP-E2E-001 obstacle cloud to command | `stop_margin × share / odd_speed − (scan_period + 50 ms + 4 × hop_same_process + hop_same_host)` in the contract | 399.5 ms |
 
 `play_launch check --explain` prints each derivation's trace (`ftti-derived`,
 `settle-derived`) with the values it read, so a review of a deployment sees

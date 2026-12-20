@@ -130,15 +130,15 @@ nodes:
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
         # [GAP-PLN-014] a cloud 1.0 s or more old is re-anchored with the latest TF, not
         #   dropped (Findings 8); one lost cloud at perception's worst jitter: 2 scan
-        #   periods + 85 ms publication jitter (GAP-PER-003's age less the rotation)
+        #   periods + 85 ms + 6 same_process and 1 same_host hops of publication jitter (GAP-PER-003's age less the rotation)
         #   + the hop
-        max_outage: 2 * $(var lidar_scan_period) ms + 85ms + $(var hop_same_host) ms
+        max_outage: 2 * $(var lidar_scan_period) ms + 85ms + 6 * $(var hop_same_process) ms + 2 * $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its spread is inside the outage
         max_latency: $(var hop_same_host) ms
-        # [GAP-PLN-014] [GAP-PER-003] the obstacle cloud is published at most one scan period + 85 ms after its
+        # [GAP-PLN-014] [GAP-PER-003] the obstacle cloud is published at most one scan period + 85 ms + its 6 same_process and 1 same_host hops after its
         #   stamp, the scan's first point (lidar_scan_period, the deployment's; REC-PLN-006)
-        max_publish_age: $(var lidar_scan_period) ms + 85ms
+        max_publish_age: $(var lidar_scan_period) ms + 85ms + 6 * $(var hop_same_process) ms + $(var hop_same_host) ms
       # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L78 "sub_vehicle_odometry_{this, "~/input/vehicle_odometry"};"
       vehicle_odometry:
         sampled: true
@@ -170,14 +170,14 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-014] one lost grid at perception's worst jitter: 2 scan periods
-        #   + 135 ms publication jitter (GAP-PER-003's age less the rotation) + the hop
-        max_outage: 2 * $(var lidar_scan_period) ms + 135ms + $(var hop_same_host) ms
+        #   + 135 ms + 7 same_process and 1 same_host hops of publication jitter (GAP-PER-003's age less the rotation) + the hop
+        max_outage: 2 * $(var lidar_scan_period) ms + 135ms + 7 * $(var hop_same_process) ms + 2 * $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its spread is inside the outage
         max_latency: $(var hop_same_host) ms
-        # [GAP-PLN-014] [GAP-PER-003] the grid is published at most one scan period + 135 ms after its stamp, the
+        # [GAP-PLN-014] [GAP-PER-003] the grid is published at most one scan period + 135 ms + its 7 same_process and 1 same_host hops after its stamp, the
         #   scan's first point (lidar_scan_period, the deployment's; REC-PLN-006)
-        max_publish_age: $(var lidar_scan_period) ms + 135ms
+        max_publish_age: $(var lidar_scan_period) ms + 135ms + 7 * $(var hop_same_process) ms + $(var hop_same_host) ms
       # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.hpp:L86 "sub_traffic_signals_{this, "~/input/traffic_signals"};"
       traffic_signals:
         sampled: true

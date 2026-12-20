@@ -22,7 +22,8 @@
 # "Tracker Timing Diagnostics" (10 Hz, forced at each publication) warns at 0.5 s and
 # errors after a further 1.0 s, is OK with no tracks, and reaches no graph unit
 # [AWF-PER-011]:
-# [REC-PER-001] set diagnostics_warn_extrapolation 0.4 s, diagnostics_error_extrapolation 0.0 s.
+# [REC-PER-001] set diagnostics_warn_extrapolation to GAP-PER-005's bound (0.517 s at the sample
+#   deployment's hops), diagnostics_error_extrapolation 0.0 s.
 # Register: docs/requirements/perception.md (PER).
 rlm: ">=0.3.55"
 
@@ -46,8 +47,8 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-PER-009] buffered on arrival, reflected in the output only at the next publication
         sampled: true
-        # [GAP-PER-005] at each publication the newest measurement reflected is at most 400 ms old
-        #   by its stamp: publish age (below) + this hop + 140 ms of silence, which
+        # [GAP-PER-005] at each publication the newest measurement reflected is at most 400 ms + the
+        #   channel's hops old by its stamp: publish age (below) + this hop + 140 ms of silence, which
         #   holds the 20 ms update, the publication within 100 ms of it (GAP-PER-004) and 20 ms of
         #   jitter: no detection may be lost
         max_outage: { duration: 140ms, source: requirement }
@@ -58,8 +59,9 @@ nodes:
         #   period (the tracker's own 100 ms diagnostic period), also with no tracks
         fault_reaction: { on: [omission, late], reaction: publish, within: 100ms }
         # [GAP-PER-005] a detection keeps the scan's stamp and is published at most one scan period
-        #   (lidar_scan_period) + 150 ms after it: the cloud's scan + 50 ms (GAP-SEN-006) + 100 ms detection (GAP-PER-002)
-        max_publish_age: $(var lidar_scan_period) ms + 150ms
+        #   (lidar_scan_period) + 150 ms after it: the cloud's scan + 50 ms (GAP-SEN-006) + 100 ms detection (GAP-PER-002),
+        #   + the hops it crosses (GAP-PLT-004): the cloud's 4 same_process and 1 same_host, and 1 same_process into centerpoint
+        max_publish_age: $(var lidar_scan_period) ms + 150ms + 5 * $(var hop_same_process) ms + $(var hop_same_host) ms
       detection03:
         # [AWF-PER-008] autoware_universe@0.53.2:perception/autoware_multi_object_tracker/src/multi_object_tracker_node.cpp:L260 "input_channel_topic, rclcpp::QoS{1},"
         qos: { reliability: reliable, durability: volatile, depth: 1 }
@@ -73,8 +75,10 @@ nodes:
         # [GAP-PER-006] same silence reaction as detection01
         fault_reaction: { on: [omission, late], reaction: publish, within: 100ms }
         # [GAP-PER-005] a detection keeps the scan's stamp and is published at most one scan period
-        #   (lidar_scan_period) + 150 ms after it: the cloud's scan + 50 ms (GAP-SEN-006) + 100 ms detection (GAP-PER-002)
-        max_publish_age: $(var lidar_scan_period) ms + 150ms
+        #   (lidar_scan_period) + 147 ms after it: the cloud's scan + 50 ms (GAP-SEN-006) + the clustering stages' 97 ms
+        #   (GAP-PER-002, without its 3 ms hop allowance), + the hops it crosses (GAP-PLT-004): the cloud's 4 same_process
+        #   and 1 same_host, and the branch's 5 same_process and 2 same_host
+        max_publish_age: $(var lidar_scan_period) ms + 147ms + 9 * $(var hop_same_process) ms + 3 * $(var hop_same_host) ms
     pub:
       objects:
         # [AWF-PER-001] autoware_universe@0.53.2:perception/autoware_multi_object_tracker/src/multi_object_tracker_node.cpp:L277 "\"~/output/objects\", rclcpp::QoS{1});"

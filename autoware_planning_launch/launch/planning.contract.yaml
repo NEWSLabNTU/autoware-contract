@@ -56,13 +56,15 @@ event_chains:
     output: [/planning/trajectory]
     max_latency: { duration: 200ms, source: requirement }
   # [GAP-PLN-004] a new objects message waits up to one planning period for the next take
-  #   (100 ms) + the pipeline from that take (190 ms): the system allocates planning 290 ms
-  #   on these ends (autoware.contract.yaml, GAP-E2E-003) and a subsystem bound may not
-  #   exceed it (latency-bound-overflow); 100 ms + GAP-PLN-003's 200 ms would not fit
+  #   (100 ms) + the pipeline from that take (190 ms, GAP-PLN-013) + the three same_host hops
+  #   of the route that name a link (into the scenario selector, the velocity smoother and the
+  #   validator; GAP-PLT-004): the system allocates planning the same on these ends
+  #   (autoware.contract.yaml, GAP-E2E-003) and a subsystem bound may not exceed it
+  #   (latency-bound-overflow); 100 ms + GAP-PLN-003's 200 ms would not fit
   objects_to_trajectory:
     trigger: { input: [/perception/object_recognition/objects] }
     output: [/planning/trajectory]
-    max_latency: { duration: 290ms, source: requirement }
+    max_latency: 290ms + 3 * $(var hop_same_host) ms
   # [GAP-PLN-004] the validator also reads the cloud, and it runs only when a trajectory
   #   arrives, which the deployment's latency_checker.threshold lets be late (stock 1.0 s:
   #   1000 ms + 10 ms, recorded as a deviation above; planning_validator.contract.yaml)

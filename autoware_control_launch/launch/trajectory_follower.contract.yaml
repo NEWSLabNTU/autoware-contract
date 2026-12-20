@@ -3,13 +3,6 @@
 # composable node in /control/control_container) and the lane departure checker.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
 rlm: ">=0.3.55"
-deviations:
-  # GAP-PLN-003's 200 ms planning chain leaves its hops 10 ms; the publish-age walk charges each
-  # at the class bound
-  - rule: publish-age-exceeds
-    at: sub_endpoints./control/trajectory_follower/controller_node_exe/reference_trajectory.max_publish_age
-    reason: "GAP-PLN-008: 260 ms against GAP-PLN-003's 200 ms at the sample deployment: GAP-PLN-013's stage budgets leave 10 ms of the 200 ms for the chain's hops, which the walk charges at the sample's unsourced 10 ms per hop (GAP-PLT-004); a true finding: the chain bound holds no hop term while the walk charges each hop at its class bound (#131: a budget becomes a share plus a hop term per deployment; #133)"
-
 use: { vehicle.braking: "^1" }
 
 args:
@@ -38,15 +31,18 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-007] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/src/controller_node.cpp:L162 "if (elapsed > cyclic_message_timeout_thr_sec_) {"
         #   (0.9 s of DDS publish-time age, a diagnostic only). [GAP-PLN-008] the trajectory used is at
-        #   most 330 ms old by its stamp: publish age 200 ms (below) + the hop + the silence,
-        #   one planning period (100 ms) and the 30 ms control period's polling wait, less the hop
+        #   most its publish age (below) + 130 ms old by its stamp: the publish age + the hop + the
+        #   silence, one planning period (100 ms) and the 30 ms control period's polling wait, less the hop
         max_outage: 130ms - $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: $(var hop_same_host) ms
         # [GAP-PLN-008] the trajectory carries the behavior path planner's tick stamp (AWF-PLN-004)
-        #   and reaches /planning/trajectory within the 200 ms planning chain (GAP-PLN-003)
-        max_publish_age: { duration: 200ms, source: requirement }
+        #   and reaches /planning/trajectory within the eight stages' 190 ms (GAP-PLN-013) + the hops
+        #   between them (GAP-PLT-004): 3 same_process (inside the behavior and the motion planning
+        #   containers) and 4 same_host (into the elastic band smoother, the scenario selector, the
+        #   velocity smoother and the validator)
+        max_publish_age: 190ms + 3 * $(var hop_same_process) ms + 4 * $(var hop_same_host) ms
       # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L85-L86 "InterProcessPollingSubscriber<nav_msgs::msg::Odometry> sub_odometry_{"
       current_odometry:
         sampled: true

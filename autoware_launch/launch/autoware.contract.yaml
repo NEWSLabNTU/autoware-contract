@@ -11,9 +11,10 @@
 # obstacle-to-command bound is not written as a number: it is derived from the
 # deployment's own obstacle stop margin and ODD speed (let: below, docs/odd.md), so a
 # faster vehicle or a smaller margin tightens it by its parameter files alone. The
-# segment bounds are fixed allocations at Autoware's sample configuration (segments
-# 250 + 290 + 50 = 590 ms), which the sample deployment's bound (449.5 ms) does not
-# hold: the deficit is the sample's, recorded under deviations: below (#76).
+# segment bounds are allocations at Autoware's sample configuration plus the hops they
+# cross (segments 250 + (290 ms + 3 same_host hops) + (40 ms + 1 same_host hop) = 620 ms at
+# the sample deployment), which the sample deployment's bound (399.5 ms) does not hold:
+# the deficit is the sample's, recorded under deviations: below (#76, #131).
 #
 # Chain ends: the concatenated cloud is the start, as in component_localization (the
 # driver -> concatenation hop belongs to the sensing contracts); the planning output in
@@ -32,18 +33,18 @@
 rlm: ">=0.3.53"
 
 deviations:
-  # lidar_to_control_cmd at the sample deployment (share 0.5, 4.17 m/s, 5.0 m, 600 rpm):
-  # 449.5 ms. Two causes, neither hidden by re-allocating the segments: the checker routes
+  # lidar_to_control_cmd at the sample deployment (share 0.5, 4.17 m/s, 5.0 m, 600 rpm, 10 ms
+  # hops): 399.5 ms. Two causes, neither hidden by re-allocating the segments: the checker routes
   # through the gate's forward_external path, which runs only in EXTERNAL gate mode (a
-  # tool limit, #122), and in AUTO the segments need 590 ms, 140.5 ms more than the sample
+  # tool limit, #122), and in AUTO the segments need 620 ms, 220.5 ms more than the sample
   # leaves (#76). A deployment with a slower ODD, a larger margin or share, or a faster
   # LiDAR may meet it, and the entries turn stale.
   - rule: chain-sampling-feasibility
     at: event_chains.lidar_to_control_cmd
-    reason: "GAP-E2E-001 at the sample deployment: the 1010 ms sampling cost is the gate's EXTERNAL-mode forward_external read (#122); in AUTO the segments (590 ms) exceed the sample's 449.5 ms by 140.5 ms (#76)"
+    reason: "GAP-E2E-001 at the sample deployment: the 1010 ms sampling cost is the gate's EXTERNAL-mode forward_external read (#122); in AUTO the segments (620 ms) exceed the sample's 399.5 ms by 220.5 ms (#76)"
   - rule: chain-latency
     at: event_chains.lidar_to_control_cmd
-    reason: "GAP-E2E-001 at the sample deployment: 1179 ms via forward_external (#122); in AUTO 590 ms against 449.5 ms, a deficit of the sample sensor kit and ODD (#76)"
+    reason: "GAP-E2E-001 at the sample deployment: 1179 ms via forward_external (#122); in AUTO 620 ms against 399.5 ms, a deficit of the sample sensor kit and ODD (#76)"
 
 args:
   launch_sensing: { type: bool }
@@ -65,8 +66,9 @@ let:
   #   (AWF-SEN-009), so a cloud is one rotation old when its driver publishes it
   scan_period: 60 s / $(param /sensing/lidar/top/velodyne_ros_wrapper_node rotation_speed)
   # [GAP-SEN-006] the concatenated cloud's publish age (its consumers' max_publish_age): the
-  #   rotation plus the per-LiDAR chains' 50 ms share (the {top,left,right}_scan_to_cloud bound)
-  cloud_age: $(let scan_period) + 50ms
+  #   rotation plus the per-LiDAR chains' 50 ms share and the hops they cross (4 same_process in
+  #   each chain and the same_host hop into the concatenation, GAP-PLT-004)
+  cloud_age: $(let scan_period) + 50ms + 4 * $(var hop_same_process) ms + $(var hop_same_host) ms
   # [GAP-E2E-001] from the scan's first point to the command, the chain may spend the
   #   deployment's share of the obstacle stop margin at the ODD speed; the rest is kept
   #   for the actuation delay (AWF-SYS-039: 200 ms = 0.83 m at 4.17 m/s), localization
@@ -76,7 +78,7 @@ let:
 
 event_chains:
   # [GAP-E2E-001] stop_margin x share / odd_speed - cloud_age: 5.0 m x 0.5 / 4.17 m/s
-  #   - 150 ms = 449.5 ms at the sample deployment. The obstacle stop plans its stop point from what it sees; every
+  #   - 200 ms = 399.5 ms at the sample deployment. The obstacle stop plans its stop point from what it sees; every
   #   ms between the cloud and the command is driven at odd_speed out of the margin.
   #   [REC-E2E-001] Autoware's own monitor (AWF-SYS-030, 1000 ms) does not see a
   #   violation of this bound; lower latency_threshold_ms to it
@@ -95,17 +97,18 @@ event_chains:
     max_latency: { duration: 250ms, source: requirement }
   # [GAP-E2E-003] up to one 10 Hz planning cycle before the objects are read
   #   (100 ms, [AWF-E2E-004]) + the planning pipeline down to the validator (190 ms)
-  #   = 290 ms; Autoware's planning response time is "N/A" ([AWF-E2E-002], AWOV-010)
+  #   = 290 ms, + the three same_host hops of the route that name a link (GAP-PLT-004);
+  #   Autoware's planning response time is "N/A" ([AWF-E2E-002], AWOV-010)
   objects_to_trajectory:
     trigger: { input: [/perception/object_recognition/objects] }
     output: [/planning/trajectory]
-    max_latency: { duration: 290ms, source: requirement }
+    max_latency: 290ms + 3 * $(var hop_same_host) ms
   # [GAP-E2E-004] the obstacle chain's share for control: control's own 40 ms
-  #   (GAP-CTL-017) + 10 ms for the planning -> control hop
+  #   (GAP-CTL-017) + the same_host hop from planning to control (GAP-PLT-004)
   trajectory_to_control_cmd:
     trigger: { input: [/planning/trajectory] }
     output: [/control/command/control_cmd]
-    max_latency: { duration: 50ms, source: requirement }
+    max_latency: 40ms + $(var hop_same_host) ms
   # [GAP-API-003] a DELEGATE request reaches the MRM handler only through the diagnostic graph:
   #   forced /diagnostics + the aggregator's 10 Hz tick (100 ms) + the converter + the handler's
   #   10 Hz tick and decision (140 ms, GAP-SYS-007) + hops = about 265 ms, rounded up to 300 ms.

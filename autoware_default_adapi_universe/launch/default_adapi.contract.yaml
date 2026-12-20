@@ -1355,11 +1355,12 @@ event_chains:
     trigger: { input: [/system/operation_mode/availability] }
     output: [/api/operation_mode/state]
     max_latency: { duration: 250ms, source: requirement }
-  # [GAP-API-008] the API relay (1 ms) + one hop (the same_host class, GAP-PLT-004) in front of the
-  #   external command unit's 6 ms (GAP-CTL-019)
+  # [GAP-API-008] the API relay (1 ms) in front of the external command unit's two stages
+  #   (4 ms, GAP-CTL-019) + the hops that name a link: the same_host hop into the converter
+  #   (GAP-PLT-004; the selector's inputs name none)
   operator_pedals_to_gate:
     trigger: { input: [/api/manual/local/command/pedals, /api/manual/remote/command/pedals] }
     output: [/external/selected/control_cmd]
-    max_latency: { duration: 10ms, source: requirement }
+    max_latency: 5ms + $(var hop_same_host) ms
   # GAP-API-003 (a DELEGATE request to the MRM state, 300 ms) is stated at the root,
   # autoware_launch/launch/autoware.contract.yaml: its output is the system's.

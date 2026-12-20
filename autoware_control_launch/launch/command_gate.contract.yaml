@@ -330,13 +330,14 @@ nodes:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [AWF-CTL-024] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.cpp:L267 "if (input_timeout_ < (now() - trajectory_ptr->header.stamp).seconds()) {"
-        max_outage: $(param input_timeout) s - 200ms - $(var hop_same_host) ms
+        max_outage: $(param input_timeout) s - 190ms - 3 * $(var hop_same_process) ms - 5 * $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: $(var hop_same_host) ms
-        # [AWF-CTL-024] input_timeout is a header.stamp age: the trajectory's publish age (the 200 ms
-        #   planning chain from the planner's tick stamp, GAP-PLN-003) and the hop come out of it
-        max_publish_age: { duration: 200ms, source: requirement }
+        # [AWF-CTL-024] input_timeout is a header.stamp age: the trajectory's publish age (the eight
+        #   planning stages' 190 ms from the planner's tick stamp, GAP-PLN-013, + their 3 same_process
+        #   and 4 same_host hops, GAP-PLT-004) and the hop come out of it
+        max_publish_age: 190ms + 3 * $(var hop_same_process) ms + 4 * $(var hop_same_host) ms
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L60-L61 "autoware_utils::InterProcessPollingSubscriber<Control> sub_trajectory_follower_control_cmd_{"
       trajectory_follower_control_cmd:
         sampled: true
@@ -555,11 +556,6 @@ services:
 
 # [AWF-CTL-046] is_stopped's only subscriber, predicted_path_checker, is off by default
 deviations:
-  # GAP-PLN-003's 200 ms planning chain leaves its hops 10 ms; the publish-age walk charges each
-  # at the class bound
-  - rule: publish-age-exceeds
-    at: sub_endpoints./control/autoware_operation_mode_transition_manager/trajectory.max_publish_age
-    reason: "AWF-CTL-024: the trajectory's publish age is 260 ms against GAP-PLN-003's 200 ms at the sample deployment: GAP-PLN-013's stage budgets leave 10 ms for the chain's hops, which the walk charges at the sample's unsourced 10 ms per hop (GAP-PLT-004); a true finding: the chain bound holds no hop term while the walk charges each hop at its class bound (#131: a budget becomes a share plus a hop term per deployment; #133)"
   - rule: dangling-entity
     at: topics./control/vehicle_cmd_gate/is_stopped
     reason: "AWF-CTL-046: the only subscriber of is_stopped is predicted_path_checker (predicted_path_checker_node.cpp:L41), launched only with launch_predicted_path_checker, false by default (control_checker.launch.xml:L7, default_preset.yaml:L35-L36) and not contracted. Nothing reads it in the default deployment."

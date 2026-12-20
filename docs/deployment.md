@@ -72,8 +72,9 @@ subscriber that states `max_outage` names the link of its class, and its
 Every value that holds a hop is written over the same argument, so no
 contract carries the sample's 10 ms: a subscriber's `max_latency` is
 `$(var hop_<class>) ms`, an outage written as an age bound X is
-`X - $(var hop_<class>) ms`, and a publish age that crosses hops adds them
-(the kinematic state's `11ms + $(var hop_same_host) ms`).
+`X - $(var hop_<class>) ms`, a publish age that crosses hops adds them
+(the kinematic state's `11ms + $(var hop_same_host) ms`), and a chain budget adds
+the hops of its route that name a link (`290ms + 3 * $(var hop_same_host) ms`, #131).
 
 A deployment that moves nodes to another host, or runs composables isolated
 (REC-PLT-002), changes the class of the hops it moves and renames the

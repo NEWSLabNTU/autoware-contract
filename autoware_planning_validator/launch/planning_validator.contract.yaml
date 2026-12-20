@@ -85,15 +85,15 @@ nodes:
         sampled: true
         qos: { reliability: best_effort, durability: volatile, depth: 1 }
         # [GAP-PLN-014] the collision checkers read it; one lost cloud at perception's worst
-        #   jitter: 2 scan periods + 85 ms publication jitter (GAP-PER-003's age less the
+        #   jitter: 2 scan periods + 85 ms + 6 same_process and 1 same_host hops of publication jitter (GAP-PER-003's age less the
         #   rotation) + the hop
-        max_outage: 2 * $(var lidar_scan_period) ms + 85ms + $(var hop_same_host) ms
+        max_outage: 2 * $(var lidar_scan_period) ms + 85ms + 6 * $(var hop_same_process) ms + 2 * $(var hop_same_host) ms
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; its spread is inside the outage
         max_latency: $(var hop_same_host) ms
-        # [GAP-PLN-014] [GAP-PER-003] the obstacle cloud is published at most one scan period + 85 ms after its
+        # [GAP-PLN-014] [GAP-PER-003] the obstacle cloud is published at most one scan period + 85 ms + its 6 same_process and 1 same_host hops after its
         #   stamp, the scan's first point (lidar_scan_period, the deployment's; REC-PLN-006)
-        max_publish_age: $(var lidar_scan_period) ms + 85ms
+        max_publish_age: $(var lidar_scan_period) ms + 85ms + 6 * $(var hop_same_process) ms + $(var hop_same_host) ms
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/include/autoware/planning_validator/node.hpp:L111 "this, "~/input/traffic_signals");"
       traffic_signals:
         sampled: true
