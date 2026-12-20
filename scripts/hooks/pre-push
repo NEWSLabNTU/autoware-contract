@@ -5,3 +5,6 @@ root=$(git rev-parse --show-toplevel)
 if [ -f "$root/scripts/lint_provenance.py" ]; then
   python3 "$root/scripts/lint_provenance.py"
 fi
+if [ -f "$root/scripts/trace.py" ]; then
+  python3 "$root/scripts/trace.py" --check
+fi

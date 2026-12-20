@@ -14,60 +14,73 @@ data_path := env("AUTOWARE_DATA_PATH", env("HOME") / "autoware_data")
 deployment := env("AUTOWARE_DEPLOYMENT_ARGS", "obstacle_chain_margin_share:=0.5 hop_same_process:=10 hop_same_host:=10 lidar_scan_period:=100")
 vehicle := "vehicle_model:=sample_vehicle sensor_model:=sample_sensor_kit data_path:=" + data_path + " " + deployment
 
-# Provenance lint: every value tagged, every tag registered
+# Provenance lint: every value tagged, every tag registered; the trace report is current
 lint:
     python3 scripts/lint_provenance.py
+    python3 scripts/trace.py --check
+
+# Requirement trace report in docs/trace/ (`just trace --check`: fail if out of date)
+trace *args:
+    python3 scripts/trace.py {{args}}
+
+# Fail if docs/trace/ differs from a fresh `just trace` (part of `just lint`)
+trace-check:
+    python3 scripts/trace.py --check
+
+# Run every check recipe and write docs/trace/status.md (slow; needs docs/toolchain.md)
+trace-status *args:
+    python3 scripts/trace.py --status {{args}}
 
 # Install the git hooks (pre-push runs the lint)
 hooks:
     git config core.hooksPath scripts/hooks
 
 # Check the real-vehicle tree (primary target)
-check: lint
+check *flags: lint
     {{play_launch}} check --contracts . --target posix \
         autoware_launch autoware.launch.xml \
-        map_path:={{map_path}} {{vehicle}}
+        map_path:={{map_path}} {{vehicle}} {{flags}}
 
 # Check the planning simulator tree (same leaf contracts)
-check-psim: lint
+check-psim *flags: lint
     {{play_launch}} check --contracts . --target posix \
         autoware_launch planning_simulator.launch.xml \
-        map_path:={{map_path}} {{vehicle}}
+        map_path:={{map_path}} {{vehicle}} {{flags}}
 
 # Check the e2e simulator tree (AWSIM; rough traffic light path)
-check-e2e: lint
+check-e2e *flags: lint
     {{play_launch}} check --contracts . --target posix \
         autoware_launch e2e_simulator.launch.xml \
-        map_path:={{map_path}} {{vehicle}}
+        map_path:={{map_path}} {{vehicle}} {{flags}}
 
 # Check the e2e simulator tree in CARLA mode (the CARLA bridge and sensor kit in the tree)
-check-carla: lint
+check-carla *flags: lint
     {{play_launch}} check --contracts . --target posix \
         autoware_launch e2e_simulator.launch.xml \
         map_path:={{map_path}} data_path:={{data_path}} {{deployment}} \
-        vehicle_model:=sample_vehicle sensor_model:=carla_sensor_kit simulator_type:=carla
+        vehicle_model:=sample_vehicle sensor_model:=carla_sensor_kit simulator_type:=carla {{flags}}
 
 # Check the logging simulator tree (replay)
-check-logsim: lint
+check-logsim *flags: lint
     {{play_launch}} check --contracts . --target posix \
         autoware_launch logging_simulator.launch.xml \
-        map_path:={{map_path}} {{vehicle}}
+        map_path:={{map_path}} {{vehicle}} {{flags}}
 
 # Check the real-vehicle tree with whole-image traffic light recognition (no entry file
 # passes it; AWF-PER-022)
-check-tl-whole-image: lint
+check-tl-whole-image *flags: lint
     {{play_launch}} check --contracts . --target posix \
         autoware_launch autoware.launch.xml \
         map_path:={{map_path}} {{vehicle}} \
-        traffic_light_recognition/high_accuracy_detection_type:=whole_image_detection
+        traffic_light_recognition/high_accuracy_detection_type:=whole_image_detection {{flags}}
 
 # Check the tree against the RTOS safety island's platform file (target zephyr,
 # autoware.system.zephyr.yaml; GAP-PLT-006). One check judges one target, so the
 # nodes that stay on Linux read as unrealized here (#151)
-check-island: lint
+check-island *flags: lint
     {{play_launch}} check --contracts . --target zephyr \
         autoware_launch autoware.launch.xml \
-        map_path:={{map_path}} {{vehicle}}
+        map_path:={{map_path}} {{vehicle}} {{flags}}
 
 # Show the derived scheduling plan with provenance
 explain:

@@ -33,6 +33,14 @@ Each ID has an entry in the register under
 [docs/requirements/](docs/requirements/). `just lint` fails on an untagged
 value or an unregistered tag.
 
+**Auditing a requirement:** start at [docs/trace/README.md](docs/trace/README.md).
+It links every register entry to its upstream source line (a permalink into
+the pinned release) or its reason, and to every contract line that implements
+it, and every contract line back to its requirement; status.md there maps the
+latest check runs to requirement IDs. `just trace` regenerates it (`just lint`
+fails when it is stale), `just trace-status` reruns the checks for the status
+page.
+
 ## Layout
 
 Three files per launch file, found by play_launch's overlay lookup
@@ -76,7 +84,9 @@ uses one links `rlm -> ../../rlm`, where the checker looks.
   AWF-PER-022); `just check-tl-whole-image` checks `autoware.launch.xml` with it.
 
 ```bash
-just lint         # provenance
+just lint         # provenance, trace report current
+just trace        # regenerate docs/trace/ (requirement <-> source <-> contract)
+just trace-status # run every check below and map its diagnostics to requirements
 just check        # autoware.launch.xml
 just check-psim   # planning_simulator.launch.xml
 just check-e2e    # e2e_simulator.launch.xml

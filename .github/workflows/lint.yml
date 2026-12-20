@@ -13,3 +13,5 @@ jobs:
           python-version: "3.12"
       - name: Provenance lint
         run: python3 scripts/lint_provenance.py
+      - name: Trace report is current
+        run: python3 scripts/trace.py --check

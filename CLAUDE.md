@@ -10,6 +10,7 @@ frozen). Read README.md first.
 |---|---|
 | Provenance tags (AWF/GAP/REC) and register format | docs/provenance.md |
 | Requirement registers | docs/requirements/<subsystem>.md |
+| Requirement trace (source <-> requirement <-> contract line, check status) | docs/trace/README.md (`just trace`, `just trace-status`) |
 | Speed, stop profile, FTTI derivation | docs/odd.md |
 | How a vehicle, sensor kit, map and platform plug in | docs/deployment.md |
 | Autoware and toolchain version pins | docs/sources.md, docs/toolchain.md |

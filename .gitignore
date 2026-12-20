@@ -1,2 +1,3 @@
 .stub_data/
 .autoware-mcp/
+__pycache__/

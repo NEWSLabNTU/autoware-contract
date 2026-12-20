@@ -14,39 +14,10 @@ Warnings:
   unused     a register entry no file uses (withdrawn entries excepted)
 Platform files (*.system.<target>.yaml) are checked too, but only warned.
 """
-import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-TAG = re.compile(r"\[((?:AWF|GAP|REC)-[A-Z0-9]+-\d{3})\]")
-ENTRY = re.compile(r"^###\s+((?:AWF|GAP|REC)-[A-Z0-9]+-\d{3})\b", re.M)
-WITHDRAWN = re.compile(r"^- \*\*Status:\*\*\s+withdrawn\b", re.M)
-KEYS = {
-    # requirements
-    "min_rate", "max_rate", "max_age", "max_outage", "availability", "max_latency", "max_jitter", "drop",
-    "miss", "arrival_curve", "max_response", "fault_reaction", "within",
-    "max_transport", "integrity", "ftti", "settle", "fallback", "overrides",
-    "commands", "independence", "deadline_by", "max_publish_age", "outages",
-    # design / facts with a value
-    "rate", "period", "reliability", "durability", "depth", "history",
-    "deadline", "lease_duration", "timeout", "sampled", "sync", "source_latency",
-}
-KEY_RE = re.compile(r"(?:^|[{,\s])(" + "|".join(sorted(KEYS)) + r")\s*:")
-
-
-def split_comment(line):
-    """Return (code, comment) splitting at the first # outside quotes."""
-    quote = None
-    for i, ch in enumerate(line):
-        if quote:
-            if ch == quote:
-                quote = None
-        elif ch in "'\"":
-            quote = ch
-        elif ch == "#" and (i == 0 or line[i - 1] in " \t"):
-            return line[:i], line[i + 1:]
-    return line, ""
+from provenance import KEY_RE, ROOT, TAG, contract_files, is_platform_file, read_register, split_comment
 
 
 def lint_file(path, rel):
@@ -88,24 +59,16 @@ def lint_file(path, rel):
 
 
 def main():
-    register, withdrawn = {}, set()
-    for md in sorted((ROOT / "docs" / "requirements").glob("*.md")):
-        text = md.read_text()
-        entries = list(ENTRY.finditer(text))
-        for i, m in enumerate(entries):
-            register[m.group(1)] = md.relative_to(ROOT)
-            end = entries[i + 1].start() if i + 1 < len(entries) else len(text)
-            if WITHDRAWN.search(text, m.end(), end):
-                withdrawn.add(m.group(1))
+    entries = read_register()
+    register = {e.id: e.md for e in entries}
+    withdrawn = {e.id for e in entries if e.withdrawn}
     errors, warnings, used_all = [], [], set()
-    files = [p for p in ROOT.rglob("*.yaml")
-             if ".git" not in p.parts and "docs" not in p.parts
-             and (p.name.endswith(".contract.yaml") or ".system." in p.name)]
-    for p in sorted(files):
+    files = contract_files()
+    for p in files:
         rel = p.relative_to(ROOT)
         errs, used = lint_file(p, rel)
         used_all |= used
-        (warnings if ".system." in p.name else errors).extend(errs)
+        (warnings if is_platform_file(p) else errors).extend(errs)
         for tag in sorted(used - register.keys()):
             errors.append(f"{rel}: undefined tag {tag} (no entry in docs/requirements/)")
         for tag in sorted(used & withdrawn):
