@@ -166,7 +166,8 @@ event_chains:
   system.comfortable_stop:
     trigger: { input: [/system/operation_mode/availability] }
     output: [/planning/scenario_planning/max_velocity]
-    # [GAP-SYS-013] 100 ms handler tick + 40 ms decide + 5 ms operator + selector callback, rounded up
+    # [GAP-SYS-013] 100 ms handler tick + 40 ms decide + 5 ms operator + 55 ms selector
+    #   callback (GAP-PLN-015) = 200 ms
     max_latency: { duration: 200ms, source: requirement }
   system.gate_heartbeat_stop:
     trigger: { input: [/system/fail_safe/mrm_state] }

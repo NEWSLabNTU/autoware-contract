@@ -398,11 +398,11 @@ and says so. Hazards and modes belong to the system contract.
 
 ### GAP-PLN-002 — every event-driven stage keeps up with the 10 Hz path
 - **Class:** 2 (missing from AWF)
-- **Applies to:** scenario_selector.contract.yaml — paths.relay_parking.max_latency; external_velocity_limit_selector.contract.yaml — paths.{from_api,from_internal,clear}.max_latency. The stages of the lane-driving trajectory path (behavior velocity planner, elastic band smoother, path optimizer, motion velocity planner, scenario selector relay, velocity smoother, validator) carry GAP-PLN-013's tighter allocations, which imply this bound
+- **Applies to:** scenario_selector.contract.yaml — paths.relay_parking.max_latency. The stages of the lane-driving trajectory path (behavior velocity planner, elastic band smoother, path optimizer, motion velocity planner, scenario selector relay, velocity smoother, validator) carry GAP-PLN-013's tighter allocations, which imply this bound
 - **Statement:** Each event-driven stage completes the processing of one message within one planning period (1/planning_hz = 100 ms), and the sum over the chain obeys GAP-PLN-003.
 - **Reason:** Every stage subscribes with depth 1 (AWF-PLN-005, -007, -008, -010, -011, -014). A stage slower than the arrival period does not queue: the newer path overwrites the waiting one, so the trajectory rate seen by control falls below 10 Hz (AWF-PLN-021) and the output is built from an older tick. Stages in one container (AWF-PLN-023) share the container's threads, so their budgets also bound each other's interference.
 - **Inputs:** AWF-PLN-001, AWF-PLN-023
-- **Status:** proposed
+- **Status:** proposed (restated 2026-12-20: it no longer applies to external_velocity_limit_selector, whose inputs are not the 10 Hz path; GAP-PLN-015 replaces it there)
 - **Autoware 2.1.0 meets it:** unknown — measure (each node publishes ~/debug/processing_time_ms; no node compares it with a budget)
 
 ### GAP-PLN-003 — planning tick to /planning/trajectory within 200 ms
@@ -521,6 +521,15 @@ and says so. Hazards and modes belong to the system contract.
 - **Inputs:** AWF-PLN-003, AWF-PLN-005, AWF-PLN-008, AWF-PLN-014, AWF-SEN-008, AWF-SEN-009, AWF-PER-005, GAP-SEN-006, GAP-PER-003, GAP-PLN-005, GAP-PLN-006, GAP-PLT-004
 - **Status:** proposed
 - **Autoware 2.1.0 meets it:** no — no planner checks either input's silence or age (the behavior path planner's 0.9 s grid check is ignored); perception's side is unknown — measure (GAP-PER-003)
+
+### GAP-PLN-015 — the velocity-limit selector forwards a limit within 55 ms
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_external_velocity_limit_selector/launch/external_velocity_limit_selector.contract.yaml — paths.{from_api,from_internal,clear}.max_latency
+- **Statement:** Each of the selector's three callbacks (an API limit, an internal candidate, a clear command) publishes the resulting limit on /planning/scenario_planning/max_velocity within 55 ms of taking its input.
+- **Reason:** The selector is on the comfortable-stop route that GAP-SYS-013 bounds at 200 ms from /system/operation_mode/availability to /planning/scenario_planning/max_velocity. The other terms of that route are the handler's 100 ms tick, its 40 ms decision (GAP-SYS-007) and the operator's 5 ms OperateMrm callback (GAP-SYS-014), 145 ms, which leaves 55 ms for the selector. The selector used to carry GAP-PLN-002's 100 ms, the period of the 10 Hz planning path, which put the route at 245 ms (`chain-latency` on system.comfortable_stop). That allocation was ours and did not fit the node: the selector has no timer and does not sit on the 10 Hz path. It subscribes to the three inputs (autoware_universe@0.53.2:planning/autoware_external_velocity_limit_selector/src/external_velocity_limit_selector_node.cpp:L122-L132) and each callback updates a table keyed by sender and publishes the hardest limit at once (L146-L180). Its work is one pass over that table (L48, one entry per sender), so it is event-driven with a small callback, which is what GAP-SYS-013's 180 ms sum assumed. The three callbacks share the node's default callback group, so a candidate can wait for an API limit being handled; giving all three the same bound keeps that wait within the route's share.
+- **Inputs:** GAP-SYS-013, GAP-SYS-007, GAP-SYS-014
+- **Status:** proposed (2026-12-20, from evidence in the code: it replaces GAP-PLN-002 on this node)
+- **Autoware 2.1.0 meets it:** unknown — measure (by design one pass over a table of a few senders)
 
 ## Class 3 — recommended
 

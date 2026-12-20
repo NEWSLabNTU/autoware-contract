@@ -33,18 +33,20 @@ nodes:
       from_api:
         trigger: { input: [velocity_limit_from_api] }
         output: [external_velocity_limit, debug]
-        # [GAP-PLN-002] an event-driven planning stage: one callback within one planning period
-        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-015] the selector is on the comfortable-stop route (GAP-SYS-013): each
+        #   callback within what that route's 200 ms leaves after handler tick, decide
+        #   and operator, 200 - (100 + 40 + 5) = 55 ms; the three callbacks serialise
+        max_latency: { duration: 55ms, source: requirement }
       from_internal:
         trigger: { input: [velocity_limit_from_internal] }
         output: [external_velocity_limit, debug]
-        # [GAP-PLN-002]
-        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-015]
+        max_latency: { duration: 55ms, source: requirement }
       clear:
         trigger: { input: [velocity_limit_clear_command_from_internal] }
         output: [external_velocity_limit, debug]
-        # [GAP-PLN-002]
-        max_latency: { duration: 100ms, source: requirement }
+        # [GAP-PLN-015]
+        max_latency: { duration: 55ms, source: requirement }
 
 topics:
   # [AWF-PLN-028] the documented operator limit; no node publishes it in the default tree
