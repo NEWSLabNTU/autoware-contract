@@ -110,6 +110,25 @@ proposes RT executors only in discussions), so every entry is class 2 or 3.
 - **Status:** adopted for the reference host (2026-12-20, #8); revisit when timer paths can be measured
 - **Autoware 2.1.0 meets it:** n/a (deployment choice)
 
+### REC-PLT-004 — topics no safety argument reads stay undeclared
+- **Class:** 3 (recommended)
+- **Applies to:** autoware_launch/launch/{autoware,planning_simulator,e2e_simulator,logging_simulator}.system.posix.yaml — `target` (the runs judged on this platform); every contract's `topics:` and endpoint maps; the `graph-deviation-runtime` warnings of a run under `--enforce-rules`
+- **Statement:** The contracts declare the interfaces a requirement in docs/requirements reads, and nothing else. The following topic classes are deliberately undeclared, so they are the only expected `graph-deviation-runtime` warnings of a planning-simulator run. In run M1 there were 358 warnings (299 publisher, 59 subscription):
+
+  | Class | Example | Publishers | Subscriptions |
+  |---|---|---|---|
+  | debug, marker, virtual wall and processing-time outputs | `~/debug/*`, `*/virtual_wall/*`, `*/processing_time_ms` | 213 | 54 |
+  | behavior path planner internals | module info, drivable lanes, path candidates and references | 36 | 0 |
+  | RTC cooperation and auto-mode status | `/planning/cooperate_status/*`, `/planning/auto_mode_status/*` | 26 | 0 |
+  | planning factors of modules the default preset disables | `/planning/planning_factors/{side_shift,out_of_lane,no_drivable_lane,...}` | 5 | 3 |
+  | play_launch's own | `component_events` | 7 | 0 |
+  | other internal outputs | velocity_smoother `closest_*` and `distance_to_stopline`; vehicle_cmd_gate `is_filter_activated(/flag)`; controller `estimated_steer_offset`; `/joint_states`; occupancy grid `oneshot` and `virtual_scan` outputs; prediction `maneuver` | 12 | 2 |
+
+  The three planning-factor subscriptions are the AD API's. Their missing publishers are the dangling-entity deviations already recorded under AWF-PLN-036 (#61).
+- **Reason:** A running ROS graph is a superset of what a launch tree declares, so play_launch reports an undeclared topic as a warning and never as an error (play_launch docs/guide/runtime-enforcement.md L223-L225 "`graph-deviation-runtime` is warn-only by design — a running graph is always a superset of what a launch file declares"). Declaring these topics would add bulk with no requirement behind it. rlm has no pattern form that could name a class of topics: `exclude_patterns` was removed in phase 70 (rlm format-reference.md). This entry therefore names the classes, and a new warning outside them is a topic to review.
+- **Status:** adopted (2026-12-21, #150)
+- **Autoware 2.1.0 meets it:** n/a (deployment choice)
+
 ## Reference host
 
 The host this repository's platform files are chosen for and its runs are measured on, read 2026-12-20 without changing any of its configuration:

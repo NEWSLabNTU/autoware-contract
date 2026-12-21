@@ -5,6 +5,7 @@
 # Contract-independent realization: how this target schedules the contracts and
 # which mechanism detects each fault reaction the contracts declare.
 # Provenance tags: docs/provenance.md; register: docs/requirements/platform.md.
+# [REC-PLT-004] a run's graph-deviation-runtime warnings are the deliberately undeclared topic classes
 target: posix
 
 # [GAP-PLT-001] derive priorities from the declared event chains, not by hand

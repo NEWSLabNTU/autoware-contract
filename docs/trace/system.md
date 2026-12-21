@@ -104,11 +104,11 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/system
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.system.posix.yaml:L59](../../autoware_launch/launch/autoware.system.posix.yaml#L59) — `realization.nodes./system/mrm_handler.fault_reaction.operation_mode_availability` ([reverse index](contracts/autoware_launch__autoware.system.posix.md#l59))
+- [autoware_launch/launch/autoware.system.posix.yaml:L60](../../autoware_launch/launch/autoware.system.posix.yaml#L60) — `realization.nodes./system/mrm_handler.fault_reaction.operation_mode_availability` ([reverse index](contracts/autoware_launch__autoware.system.posix.md#l60))
 - [autoware_launch/launch/autoware.system.zephyr.yaml:L31](../../autoware_launch/launch/autoware.system.zephyr.yaml#L31) — `realization.nodes./system/mrm_handler.fault_reaction.operation_mode_availability` ([reverse index](contracts/autoware_launch__autoware.system.zephyr.md#l31))
-- [autoware_launch/launch/e2e_simulator.system.posix.yaml:L62](../../autoware_launch/launch/e2e_simulator.system.posix.yaml#L62) — `realization.nodes./system/mrm_handler.fault_reaction.operation_mode_availability` ([reverse index](contracts/autoware_launch__e2e_simulator.system.posix.md#l62))
-- [autoware_launch/launch/logging_simulator.system.posix.yaml:L62](../../autoware_launch/launch/logging_simulator.system.posix.yaml#L62) — `realization.nodes./system/mrm_handler.fault_reaction.operation_mode_availability` ([reverse index](contracts/autoware_launch__logging_simulator.system.posix.md#l62))
-- [autoware_launch/launch/planning_simulator.system.posix.yaml:L186](../../autoware_launch/launch/planning_simulator.system.posix.yaml#L186) — `realization.nodes./system/mrm_handler.fault_reaction.operation_mode_availability` ([reverse index](contracts/autoware_launch__planning_simulator.system.posix.md#l186))
+- [autoware_launch/launch/e2e_simulator.system.posix.yaml:L63](../../autoware_launch/launch/e2e_simulator.system.posix.yaml#L63) — `realization.nodes./system/mrm_handler.fault_reaction.operation_mode_availability` ([reverse index](contracts/autoware_launch__e2e_simulator.system.posix.md#l63))
+- [autoware_launch/launch/logging_simulator.system.posix.yaml:L63](../../autoware_launch/launch/logging_simulator.system.posix.yaml#L63) — `realization.nodes./system/mrm_handler.fault_reaction.operation_mode_availability` ([reverse index](contracts/autoware_launch__logging_simulator.system.posix.md#l63))
+- [autoware_launch/launch/planning_simulator.system.posix.yaml:L187](../../autoware_launch/launch/planning_simulator.system.posix.yaml#L187) — `realization.nodes./system/mrm_handler.fault_reaction.operation_mode_availability` ([reverse index](contracts/autoware_launch__planning_simulator.system.posix.md#l187))
 - [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L55](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L55) — `nodes.mrm_handler.sub.operation_mode_availability.max_outage` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l55))
 
 ### AWF-SYS-003

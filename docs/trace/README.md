@@ -23,13 +23,13 @@ Links to contract lines go to this branch; links to upstream sources are permali
 | Map | [map.md](map.md) | 11 | 5 | 4 | 20 | 0 | 0 |
 | Perception | [perception.md](perception.md) | 22 | 13 | 6 | 41 | 0 | 0 |
 | Planning | [planning.md](planning.md) | 38 | 15 | 6 | 59 | 0 | 0 |
-| Platform | [platform.md](platform.md) | 0 | 8 | 3 | 11 | 0 | 0 |
+| Platform | [platform.md](platform.md) | 0 | 8 | 4 | 12 | 0 | 0 |
 | Sensing | [sensing.md](sensing.md) | 13 | 8 | 3 | 24 | 0 | 0 |
 | System / diagnostics / MRM | [system.md](system.md) | 43 | 20 | 8 | 71 | 1 | 0 |
 | Vehicle interface | [vehicle.md](vehicle.md) | 32 | 11 | 3 | 46 | 0 | 0 |
-| **all** | | 273 | 130 | 47 | 450 | 2 | 0 |
+| **all** | | 273 | 130 | 48 | 451 | 2 | 0 |
 
-108 contract and platform files: 1754 tagged locations citing 1953 IDs in all, and 362 value lines covered by an ancestor's tag. The registers hold 1147 citations of a pinned source, 505 of them written as a shorthand, plus 12 discussion URLs.
+108 contract and platform files: 1758 tagged locations citing 1957 IDs in all, and 362 value lines covered by an ancestor's tag. The registers hold 1147 citations of a pinned source, 505 of them written as a shorthand, plus 12 discussion URLs.
 
 ## Requirements Autoware 2.1.0 does not meet (79)
 
