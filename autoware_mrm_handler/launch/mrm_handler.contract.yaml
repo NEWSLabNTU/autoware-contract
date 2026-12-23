@@ -50,12 +50,15 @@ nodes:
       # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"
       odometry:
         sampled: true
-        # [GAP-SYS-016] MRM_SUCCEEDED is declared from this cached odometry with no age check
-        #   (mrm_handler_core.cpp:L548-L553); 100 ms = 3 EKF periods at 50 Hz
-        max_outage: 100ms - $(var hop_same_host) ms
+        # [GAP-SYS-016] a poll that finds no fresh sample is an outage: the handler takes this
+        #   cache once per decide tick, 1 / update_rate, so no shorter bound can be met (#161)
+        max_outage: 1 s / $(param update_rate)
         link: same_host
-        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: $(var hop_same_host) ms
+        # [GAP-SYS-016] MRM_SUCCEEDED is declared from this cached odometry with no age check
+        #   (mrm_handler_core.cpp:L548-L553)
+        # [GAP-SYS-016] at the take the sample was published at most 100 ms earlier: the age at
+        #   use, the cache's dwell included (rlm sub.max_latency, publish to take; #161)
+        max_latency: { duration: 100ms, source: requirement }
         # [GAP-SYS-016] publish age of the kinematic state, beside the 100 ms after publication: the EKF stamps its tick
         #   (AWF-LOC-007) and publishes within 10 ms (GAP-LOC-001), then one same_host hop (GAP-PLT-004,
         #   10 ms in the sample, unsourced) and stop_filter's 1 ms (GAP-LOC-011): 11 ms + the hop
@@ -78,11 +81,14 @@ nodes:
       emergency_stop_status:
         # [AWF-SYS-012] autoware_universe@0.53.2:system/autoware_mrm_handler/include/autoware/mrm_handler/mrm_handler_core.hpp:L86 "// Subscribers without callback"
         sampled: true
-        # [GAP-SYS-016] a dead operator keeps reading AVAILABLE from the cache; 3 periods of its 30 Hz status
-        max_outage: 100ms - $(var hop_same_host) ms
+        # [GAP-SYS-016] a poll that finds no fresh sample is an outage: the handler takes this
+        #   cache once per decide tick, 1 / update_rate, so no shorter bound can be met (#161)
+        max_outage: 1 s / $(param update_rate)
         link: same_host
-        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: $(var hop_same_host) ms
+        # [GAP-SYS-016] a dead operator keeps reading AVAILABLE from the cache
+        # [GAP-SYS-016] at the take the sample was published at most 100 ms earlier: the age at
+        #   use, the cache's dwell included (rlm sub.max_latency, publish to take; #161)
+        max_latency: { duration: 100ms, source: requirement }
         # [GAP-SYS-016] the operator stamps its status on its timer and publishes within its 5 ms
         #   callback budget (GAP-SYS-014)
         max_publish_age: { duration: 5ms, source: requirement }

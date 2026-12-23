@@ -468,9 +468,10 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 ### GAP-SYS-016 — age limits on the handler's polled inputs
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — nodes.mrm_handler.sub.{odometry,comfortable_stop_status,emergency_stop_status}.{max_outage = 100, 300, 100 ms − hop_same_host, max_publish_age = 11 ms + hop_same_host, 5 ms, 5 ms} (hop_same_host the deployment's `$(var hop_same_host)`, GAP-PLT-004; 90, 290, 90 and 21 ms in the sample)
+- **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — nodes.mrm_handler.sub.{odometry,emergency_stop_status}.{max_latency = 100 ms, max_outage = 1 / update_rate (100 ms in the sample; #161)}, sub.comfortable_stop_status.max_outage = 300 ms − hop_same_host, and max_publish_age = 11 ms + hop_same_host, 5 ms, 5 ms (hop_same_host the deployment's `$(var hop_same_host)`, GAP-PLT-004; 290 and 21 ms in the sample)
 - **Statement:** Odometry was published at most 100 ms earlier, the operator statuses at most 3 of their periods (300 ms, 100 ms) earlier, when read (max_latency + max_outage); their publish ages are 21 ms (the kinematic state: GAP-LOC-001 10 ms tick + one same_host hop + GAP-LOC-011 1 ms) and 5 ms (each operator stamps on its timer and publishes within its 5 ms callback budget, GAP-SYS-014).
 - **Reason:** Polling returns the cached message forever (AWF-SYS-012) and no stamp is checked (mrm_handler_core.cpp:L548-L589): a dead operator reads AVAILABLE, and frozen odometry blocks or fakes MRM_SUCCEEDED.
+- **Ruling (2026-12-24, #161):** odometry and the emergency-stop status are polled once per decide tick, so their 100 ms is the age at the take (`max_latency`), and the outage is one polling period, 1 / update_rate. Stated before as `max_outage` 100 ms − hop, below the polling period (run M6: about ten outages a second).
 - **Inputs:** AWF-SYS-012, GAP-SYS-014, GAP-LOC-001, GAP-LOC-011, GAP-PLT-004
 - **Status:** proposed (not evaluated by the code today)
 - **Autoware 2.1.0 meets it:** no — isStopped / isComfortableStopStatusAvailable / isEmergencyStopStatusAvailable read polling take_data() and never check the stamp; add the age checks

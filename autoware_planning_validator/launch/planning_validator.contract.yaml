@@ -53,11 +53,15 @@ nodes:
       kinematics:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
-        # [GAP-PLN-005] the checks judge the trajectory against this pose and never check its age
-        max_outage: 100ms - $(var hop_same_host) ms
+        # [GAP-PLN-005] a poll that finds no fresh sample is an outage: the planner takes this
+        #   cache once per planning cycle, 1 / planning_hz (behavior_path_planner's rate, which
+        #   every planner downstream runs at), so no shorter bound can be met (#161)
+        max_outage: 1 s / $(param /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner planning_hz)
         link: same_host
-        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: $(var hop_same_host) ms
+        # [GAP-PLN-005] the checks judge the trajectory against this pose and never check its age
+        # [GAP-PLN-005] at the take the sample was published at most 100 ms earlier: the age at
+        #   use, the cache's dwell included (rlm sub.max_latency, publish to take; #161)
+        max_latency: { duration: 100ms, source: requirement }
         # [GAP-PLN-005] publish age of the kinematic state, beside the 100 ms after publication: the EKF stamps its tick
         #   (AWF-LOC-007) and publishes within 10 ms (GAP-LOC-001), then one same_host hop (GAP-PLT-004,
         #   10 ms in the sample, unsourced) and stop_filter's 1 ms (GAP-LOC-011): 11 ms + the hop
@@ -66,11 +70,14 @@ nodes:
       acceleration:
         sampled: true
         qos: { reliability: reliable, durability: volatile, depth: 1 }
-        # [GAP-PLN-005]
-        max_outage: 100ms - $(var hop_same_host) ms
+        # [GAP-PLN-005] a poll that finds no fresh sample is an outage: the planner takes this
+        #   cache once per planning cycle, 1 / planning_hz (behavior_path_planner's rate, which
+        #   every planner downstream runs at), so no shorter bound can be met (#161)
+        max_outage: 1 s / $(param /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner planning_hz)
         link: same_host
-        # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
-        max_latency: $(var hop_same_host) ms
+        # [GAP-PLN-005] at the take the sample was published at most 100 ms earlier: the age at
+        #   use, the cache's dwell included (rlm sub.max_latency, publish to take; #161)
+        max_latency: { duration: 100ms, source: requirement }
         # [GAP-PLN-005] publish age of the acceleration, beside the 100 ms after publication: EKF
         #   tick 10 ms (GAP-LOC-001) + same_host hop + stop_filter 1 ms + same_host hop + twist2accel 1 ms
         #   (GAP-LOC-011; hops GAP-PLT-004): 12 ms + two hops
