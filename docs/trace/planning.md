@@ -1023,7 +1023,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/planning.md#
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L345](../../autoware_control_launch/launch/command_gate.contract.yaml#L345) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory.max_publish_age` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l345))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L351](../../autoware_control_launch/launch/command_gate.contract.yaml#L351) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory.max_publish_age` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l351))
 - [autoware_control_launch/launch/trajectory_follower.contract.yaml:L36](../../autoware_control_launch/launch/trajectory_follower.contract.yaml#L36) — `nodes.controller_node_exe.sub.reference_trajectory.max_outage` ([reverse index](contracts/autoware_control_launch__trajectory_follower.contract.md#l36))
 - [autoware_control_launch/launch/trajectory_follower.contract.yaml:L47](../../autoware_control_launch/launch/trajectory_follower.contract.yaml#L47) — `nodes.controller_node_exe.sub.reference_trajectory.max_publish_age` ([reverse index](contracts/autoware_control_launch__trajectory_follower.contract.md#l47))
 

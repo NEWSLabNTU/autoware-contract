@@ -192,8 +192,10 @@ realization:
         # [GAP-CTL-007] DDS deadline / liveliness on the controller command
         #   (ENABLE_AGNOCAST off: Agnocast has no deadline QoS)
         auto_control_cmd: { mechanism: qos }
-        # [GAP-CTL-010] age check the gate must add for the external command
-        external_control_cmd: { mechanism: application }
+        # [GAP-CTL-010] the requested deadline on the external command, as for the
+        #   controller command: a silent input releases nothing, so the node's own clock
+        #   could not start the input-triggered stop (#158)
+        external_control_cmd: { mechanism: qos }
     /control/trajectory_follower/controller_node_exe:
       fault_reaction:
         # [GAP-CTL-004] odometry age check the controller must add

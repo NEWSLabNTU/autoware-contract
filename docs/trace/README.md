@@ -17,7 +17,7 @@ Links to contract lines go to this branch; links to upstream sources are permali
 | subsystem | page | AWF | GAP | REC | total | withdrawn | not cited by any file |
 |---|---|---|---|---|---|---|---|
 | AD API | [api.md](api.md) | 24 | 8 | 6 | 38 | 0 | 0 |
-| Control | [control.md](control.md) | 46 | 22 | 2 | 70 | 1 | 0 |
+| Control | [control.md](control.md) | 46 | 23 | 2 | 71 | 1 | 0 |
 | End-to-end | [e2e.md](e2e.md) | 4 | 4 | 1 | 9 | 0 | 0 |
 | Localization | [localization.md](localization.md) | 40 | 16 | 5 | 61 | 0 | 0 |
 | Map | [map.md](map.md) | 11 | 5 | 4 | 20 | 0 | 0 |
@@ -27,11 +27,11 @@ Links to contract lines go to this branch; links to upstream sources are permali
 | Sensing | [sensing.md](sensing.md) | 13 | 8 | 3 | 24 | 0 | 0 |
 | System / diagnostics / MRM | [system.md](system.md) | 43 | 20 | 8 | 71 | 1 | 0 |
 | Vehicle interface | [vehicle.md](vehicle.md) | 32 | 11 | 3 | 46 | 0 | 0 |
-| **all** | | 273 | 130 | 48 | 451 | 2 | 0 |
+| **all** | | 273 | 131 | 48 | 452 | 2 | 0 |
 
-108 contract and platform files: 1758 tagged locations citing 1957 IDs in all, and 362 value lines covered by an ancestor's tag. The registers hold 1147 citations of a pinned source, 505 of them written as a shorthand, plus 12 discussion URLs.
+108 contract and platform files: 1760 tagged locations citing 1959 IDs in all, and 367 value lines covered by an ancestor's tag. The registers hold 1147 citations of a pinned source, 505 of them written as a shorthand, plus 12 discussion URLs.
 
-## Requirements Autoware 2.1.0 does not meet (79)
+## Requirements Autoware 2.1.0 does not meet (80)
 
 The contract states these anyway (docs/provenance.md); a stock build fails them.
 
@@ -52,6 +52,7 @@ The contract states these anyway (docs/provenance.md); a stock build fails them.
 | [GAP-CTL-014](control.md#gap-ctl-014) | arrival curves of operator inputs | the selector and converter callbacks have no rate or burst limit and the AD API states no operator rate; limiting must be added in the nodes or the middleware |
 | [GAP-CTL-015](control.md#gap-ctl-015) | AEB input freshness with a reaction | fetchLatestData (autonomous_emergency_braking node.cpp L349-L417) checks presence, never age; a missing input yields "\[AEB\]: No Collision" OK; add the 300 ms (point cloud) and 200 ms (velocity) age c… |
 | [GAP-CTL-018](control.md#gap-ctl-018) | shift decider command age 300 ms | onTimer takes control_cmd with sub_control_cmd_->take_data() (autoware_shift_decider.cpp L46) and no age check; add the 300 ms check |
+| [GAP-CTL-023](control.md#gap-ctl-023) | converter offers the deadline it can keep | control_cmd is published with rclcpp::QoS{1} and no deadline (node.cpp L31) |
 | [REC-E2E-001](e2e.md#rec-e2e-001) | set the pipeline latency monitor's threshold from the deriv… | the threshold is 1000 ms; a parameter change in the deployment's autoware_launch config |
 | [GAP-LOC-004](localization.md#gap-loc-004) | twist input bounds: absolute age 0.2 s, rate 25 Hz | gyro_odometer ages each input against the newer of the two stamps, never now(); the EKF has no twist-rate check below 50 ticks; add an absolute age check |
 | [GAP-LOC-005](localization.md#gap-loc-005) | measurement freshness behind a fresh-looking EKF output | the EKF only counts ticks without an update (WARN 50, ERROR 100) and reports delay_time as a key value; no 0.5 s pose / 0.1 s twist freshness fault exists |
@@ -149,7 +150,7 @@ Warnings deliberately kept; each reason starts with the ID of the register entry
 | [autoware_component_state_monitor/launch/component_state_monitor.contract.yaml:L123](../../autoware_component_state_monitor/launch/component_state_monitor.contract.yaml#L123) | `dangling-entity` | `topics./system/component_state_monitor/component/autonomous/sensing` | [AWF-SYS-043](system.md#awf-sys-043) | AWF-SYS-043: no node of Autoware 2.1.0 subscribes the autonomous/* availability flags; only autoware_state reads launch/* (compatibility/au… |
 | [autoware_component_state_monitor/launch/component_state_monitor.contract.yaml:L126](../../autoware_component_state_monitor/launch/component_state_monitor.contract.yaml#L126) | `dangling-entity` | `topics./system/component_state_monitor/component/autonomous/system` | [AWF-SYS-043](system.md#awf-sys-043) | AWF-SYS-043: no node of Autoware 2.1.0 subscribes the autonomous/* availability flags; only autoware_state reads launch/* (compatibility/au… |
 | [autoware_component_state_monitor/launch/component_state_monitor.contract.yaml:L129](../../autoware_component_state_monitor/launch/component_state_monitor.contract.yaml#L129) | `dangling-entity` | `topics./system/component_state_monitor/component/autonomous/vehicle` | [AWF-SYS-043](system.md#awf-sys-043) | AWF-SYS-043: no node of Autoware 2.1.0 subscribes the autonomous/* availability flags; only autoware_state reads launch/* (compatibility/au… |
-| [autoware_control_launch/launch/command_gate.contract.yaml:L564](../../autoware_control_launch/launch/command_gate.contract.yaml#L564) | `dangling-entity` | `topics./control/vehicle_cmd_gate/is_stopped` | [AWF-CTL-046](control.md#awf-ctl-046) | AWF-CTL-046: the only subscriber of is_stopped is predicted_path_checker (predicted_path_checker_node.cpp:L41), launched only with launch_p… |
+| [autoware_control_launch/launch/command_gate.contract.yaml:L570](../../autoware_control_launch/launch/command_gate.contract.yaml#L570) | `dangling-entity` | `topics./control/vehicle_cmd_gate/is_stopped` | [AWF-CTL-046](control.md#awf-ctl-046) | AWF-CTL-046: the only subscriber of is_stopped is predicted_path_checker (predicted_path_checker_node.cpp:L41), launched only with launch_p… |
 | [autoware_control_launch/launch/external_command.contract.yaml:L12](../../autoware_control_launch/launch/external_command.contract.yaml#L12) | `outage-tightness` | `event_chains.operator_pedals_to_gate` | [GAP-CTL-010](control.md#gap-ctl-010) | GAP-CTL-010, missed by stock Autoware: the converter tolerates 1000 ms of silence on its pedals input (control_command_timeout, AWF-CTL-041… |
 | [autoware_default_adapi_universe/launch/default_adapi.contract.yaml:L1370](../../autoware_default_adapi_universe/launch/default_adapi.contract.yaml#L1370) | `dangling-entity` | `topics./planning/planning_factors/dynamic_obstacle_avoidance` | [AWF-PLN-036](planning.md#awf-pln-036) | AWF-PLN-036: the default preset does not load the dynamic_obstacle_avoidance module (default_preset.yaml:L17 launch_dynamic_obstacle_avoida… |
 | [autoware_default_adapi_universe/launch/default_adapi.contract.yaml:L1373](../../autoware_default_adapi_universe/launch/default_adapi.contract.yaml#L1373) | `dangling-entity` | `topics./planning/planning_factors/roundabout` | [AWF-PLN-036](planning.md#awf-pln-036) | AWF-PLN-036: the default preset does not load the roundabout module (default_preset.yaml:L64 launch_roundabout_module false), so nothing pu… |

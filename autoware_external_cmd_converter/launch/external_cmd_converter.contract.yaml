@@ -51,7 +51,14 @@ nodes:
       current_gate_mode: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }
     pub:
       # [AWF-CTL-038] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/src/node.cpp:L31 "cmd_pub_ = create_publisher<Control>("out/control_cmd", rclcpp::QoS{1});"
-      control_cmd: { qos: { reliability: reliable, durability: volatile, depth: 1 } }
+      control_cmd:
+        qos:
+          reliability: reliable
+          durability: volatile
+          depth: 1
+          # [GAP-CTL-023] what the converter can keep: it publishes once per pedals command,
+          #   which may be silent for control_command_timeout, plus the conversion
+          deadline: $(param control_command_timeout) s + 2ms
       diagnostics: {}
     paths:
       convert:

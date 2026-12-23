@@ -50,7 +50,13 @@ nodes:
         fault_reaction: { on: [omission, late], reaction: cmd_watchdog_stop, within: 100ms }
       # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L122 ""input/external/control_cmd", 1, std::bind(&VehicleCmdGate::onRemoteCtrlCmd, this, _1));"
       external_control_cmd:
-        qos: { reliability: reliable, durability: volatile, depth: 1 }
+        qos:
+          reliability: reliable
+          durability: volatile
+          depth: 1
+          # [GAP-CTL-010] the middleware notices a silent operator link: a requested deadline
+          #   equal to the outage bound, whose miss starts cmd_watchdog_stop (mechanism qos)
+          deadline: 1000ms - $(var hop_same_host) ms
         # [GAP-CTL-010] the converter's 1.0s timeout is a diagnostic only; a lost operator
         #   link leaves the vehicle on the last external command
         max_outage: 1000ms - $(var hop_same_host) ms

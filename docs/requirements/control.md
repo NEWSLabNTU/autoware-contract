@@ -512,8 +512,8 @@ system contract's; proposals for them are in the authoring report, not here.
 
 ### GAP-CTL-010 — gate rejects stale external commands (1 s)
 - **Class:** 2 (missing from AWF)
-- **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.sub.external_control_cmd.{max_outage,fault_reaction}
-- **Statement:** While in EXTERNAL, the gate shall stop (cmd_watchdog_stop) when the external control command is older than 1 s, starting the stop within 100 ms of detection.
+- **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.sub.external_control_cmd.{max_outage,qos.deadline,fault_reaction}; autoware_launch/launch/*.system.posix.yaml — realization.nodes./control/vehicle_cmd_gate.fault_reaction.external_control_cmd (mechanism qos)
+- **Statement:** While in EXTERNAL, the gate shall stop (cmd_watchdog_stop) when the external control command is older than 1 s, starting the stop within 100 ms of detection. The gate detects the silence with a requested QoS deadline of 1000 ms − hop_same_host (mechanism `qos`), so the deadline event starts the stop.
 - **Reason:** The converter's 1.0 s pedals timeout and 3.0 s heartbeat timeout are diagnostics only (AWF-CTL-041) and the gate's own external heartbeat check is disabled by default (autoware_launch@0.53.0:autoware_universe_launch/autoware_control_launch/launch/control.launch.xml:L14 "<arg name="check_external_emergency_heartbeat" default="false"/>"). A lost operator link leaves the vehicle executing the last command. 1 s re-uses AWF's own pedals timeout as the bound so the gate acts where the converter only reports.
 - **Inputs:** AWF-CTL-041
 - **Status:** proposed (a teleoperation HARA will likely ask for less, e.g. 200 ms)
@@ -624,6 +624,15 @@ system contract's; proposals for them are in the authoring report, not here.
 - **Autoware 2.1.0 meets it:** yes — control_checker.launch.xml L51 and L65 start AEB and collision_detector as standalone nodes; the controller and gate load into /control/control_container
 
 ## Class 3 — recommended
+
+### GAP-CTL-023 — converter offers the deadline it can keep
+- **Class:** 2 (missing from AWF)
+- **Applies to:** autoware_external_cmd_converter/launch/external_cmd_converter.contract.yaml — nodes.external_cmd_converter.pub.control_cmd.qos.deadline
+- **Statement:** The converter offers a QoS deadline of control_command_timeout + 2 ms on /external/selected/control_cmd (1002 ms at Autoware's default).
+- **Reason:** The gate's requested deadline (GAP-CTL-010) only works when the publisher offers one at most as long (play_launch qos-match, as GAP-CTL-008 for the controller). The converter publishes once per pedals command (AWF-CTL-038) and tolerates `control_command_timeout` of silence on that input (AWF-CTL-041), and the conversion takes up to 2 ms (GAP-CTL-019), so it can promise no less. This is longer than the 990 ms the gate requests: Autoware's chain does not hold GAP-CTL-010, as that entry already records, and the mismatch is left to fail rather than the offer shortened (docs/provenance.md).
+- **Inputs:** AWF-CTL-038, AWF-CTL-041, GAP-CTL-019, GAP-CTL-010
+- **Status:** adopted (derived; needs a code change: a deadline QoS on the publisher)
+- **Autoware 2.1.0 meets it:** no — control_cmd is published with rclcpp::QoS{1} and no deadline (node.cpp L31)
 
 ### REC-CTL-001 — monitors independent of the command path
 - **Class:** 3 (recommended)
