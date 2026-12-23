@@ -6,12 +6,6 @@ rlm: ">=0.3.48"
 
 nodes:
   logging_diag_graph:
-    params:
-      root_path: { type: string }
-      max_depth: { type: integer }
-      show_rate: { type: double }
-      enable_terminal_log: { type: bool }
-      ignore_dependent_error: { type: bool }
     # [REC-SYS-001] logging node no hazard reaches: schedule it below the MRM chain
     criticality: low
     sub:

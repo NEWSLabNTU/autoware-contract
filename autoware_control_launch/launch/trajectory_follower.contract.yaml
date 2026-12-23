@@ -20,10 +20,6 @@ links:
 nodes:
   controller_node_exe:
     if: $(var trajectory_follower_mode) == 'trajectory_follower_node'
-    params:
-      ctrl_period: { type: double }
-      timeout_thr_sec: { type: double }
-      cyclic_message_timeout_thr_sec: { type: double }
     sub:
       # [AWF-CTL-002] autoware_universe@0.53.2:control/autoware_trajectory_follower_node/include/autoware/trajectory_follower_node/controller_node.hpp:L82-L83 "InterProcessPollingSubscriber<autoware_planning_msgs::msg::Trajectory>"
       reference_trajectory:
@@ -146,8 +142,6 @@ nodes:
 
   lane_departure_checker_node:
     if: $(var launch_lane_departure_checker)
-    params:
-      update_rate: { type: double }
     sub:
       # [AWF-CTL-009] autoware_universe@0.53.2:control/autoware_lane_departure_checker/include/autoware/lane_departure_checker/lane_departure_checker_node.hpp:L63-L64 "create_polling_subscriber<nav_msgs::msg::Odometry>(this, "~/input/odometry");"
       odometry:

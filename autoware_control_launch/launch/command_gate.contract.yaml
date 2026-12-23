@@ -29,10 +29,6 @@ links:
 nodes:
   vehicle_cmd_gate:
     unless: $(var use_control_command_gate)
-    params:
-      update_rate: { type: double }
-      system_emergency_heartbeat_timeout: { type: double }
-      emergency_acceleration: { type: double }
     sub:
       # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L118 ""input/auto/control_cmd", 1, std::bind(&VehicleCmdGate::onAutoCtrlCmd, this, _1));"
       auto_control_cmd:
@@ -317,10 +313,6 @@ nodes:
 
   autoware_operation_mode_transition_manager:
     unless: $(var use_control_command_gate)
-    params:
-      frequency_hz: { type: double }
-      input_timeout: { type: double }
-      transition_timeout: { type: double }
     sub:
       # [AWF-CTL-023] autoware_universe@0.53.2:control/autoware_operation_mode_transition_manager/src/node.hpp:L58 "autoware_utils::InterProcessPollingSubscriber<Odometry> sub_kinematics_{this, "kinematics"};"
       kinematics:

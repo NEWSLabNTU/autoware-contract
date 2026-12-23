@@ -12,10 +12,6 @@ rlm: ">=0.3.48"
 
 nodes:
   processing_time_checker:
-    params:
-      update_rate: { type: double }
-      output_metrics: { type: bool }
-      processing_time_topic_name_list: { type: string_array }
     # [REC-SYS-001] informational node no hazard reaches: schedule it below the MRM chain
     criticality: low
     pub:

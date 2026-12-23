@@ -27,11 +27,6 @@ links:
 
 nodes:
   planning_validator:
-    params:
-      latency_checker.threshold: { type: double }
-      th_traffic_light_timeout: { type: double }
-      soft_stop_deceleration: { type: double }
-      soft_stop_jerk_lim: { type: double }
     sub:
       # [AWF-PLN-014] autoware_universe@0.53.2:planning/planning_validator/autoware_planning_validator/src/node.cpp:L36 ""~/input/trajectory", rclcpp::QoS{1},"
       trajectory:

@@ -9,11 +9,6 @@ use: { vehicle.braking: "^1" }
 
 nodes:
   mrm_comfortable_stop_operator:
-    params:
-      update_rate: { type: integer }
-      min_acceleration: { type: double }
-      max_jerk: { type: double }
-      min_jerk: { type: double }
     sub:
       # [AWF-SYS-042] autoware_universe@0.53.2:system/autoware_mrm_comfortable_stop_operator/src/mrm_comfortable_stop_operator_core.cpp:L64 "\"~/input/driving_mode_request\", 1,"
       driving_mode_request: { qos: { reliability: reliable, durability: volatile, depth: 1 } }

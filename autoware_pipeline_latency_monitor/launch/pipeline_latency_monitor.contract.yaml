@@ -9,11 +9,6 @@ rlm: ">=0.3.48"
 
 nodes:
   pipeline_latency_monitor:
-    params:
-      update_rate: { type: double }
-      latency_threshold_ms: { type: double }
-      window_size: { type: integer }
-      latency_offsets_ms: { type: double_array }
     # [AWF-SYS-030] autoware_universe@0.53.2:system/autoware_pipeline_latency_monitor/src/pipeline_latency_monitor_node.cpp:L117 "create_generic_subscription(topic, topic_type, rclcpp::QoS(1), callback));"
     sub:
       tracker_latency: { sampled: true, qos: { reliability: reliable, durability: volatile, depth: 1 } }

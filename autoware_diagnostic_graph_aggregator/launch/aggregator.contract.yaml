@@ -13,17 +13,6 @@ rlm: ">=0.3.48"
 
 nodes:
   aggregator_node:
-    params:
-      # [AWF-SYS-018] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/config/default.param.yaml:L5 "rate: 10.0"
-      rate: { type: double }
-      input_qos_depth: { type: integer }
-      graph_qos_depth: { type: integer }
-      initial_latch_suppression: { type: bool }
-      allow_override_for_debugging: { type: bool }
-      use_command_mode_mappings: { type: bool }
-      use_driving_mode_mappings: { type: bool }
-      graph_file: { type: string }
-      graph_vars: { type: string }
     sub:
       diagnostics:
         # [AWF-SYS-018] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/src/node/aggregator.cpp:L126-L128 "void AggregatorNode::on_diag(const DiagnosticArray & msg) { graph_->update(now(), msg);"
@@ -53,14 +42,6 @@ nodes:
         # [GAP-SYS-014] per-callback work budget (graph update over ~100 units), to be measured
         max_latency: 10ms
   converter_node:
-    params:
-      stop: { type: integer }
-      autonomous: { type: integer }
-      local: { type: integer }
-      remote: { type: integer }
-      emergency_stop: { type: integer }
-      comfortable_stop: { type: integer }
-      pull_over: { type: integer }
     sub:
       # [AWF-SYS-020] autoware_universe@0.53.2:system/autoware_diagnostic_graph_aggregator/src/node/converter.cpp:L35 "\"~/command_mode/availability\", 1,"
       command_mode_availability: { qos: { reliability: reliable, durability: volatile, depth: 1 } }

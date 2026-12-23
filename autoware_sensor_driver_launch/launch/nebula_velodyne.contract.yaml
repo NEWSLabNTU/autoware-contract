@@ -27,8 +27,6 @@ rlm: ">=0.3.55"
 
 nodes:
   velodyne_ros_wrapper_node:
-    params:
-      rotation_speed: { type: integer }
     pub:
       velodyne_points:
         # [AWF-SEN-009] nebula@v1.2.0:src/nebula_velodyne/nebula_velodyne/src/decoder_wrapper.cpp:L64-L66 "auto qos_profile = rmw_qos_profile_sensor_data;" "rclcpp::QoS(rclcpp::QoSInitialization(qos_profile.history, 10), qos_profile);"

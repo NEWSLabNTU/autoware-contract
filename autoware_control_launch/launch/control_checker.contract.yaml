@@ -59,8 +59,6 @@ nodes:
 
   autonomous_emergency_braking:
     if: $(var launch_autonomous_emergency_braking)
-    params:
-      aeb_hz: { type: double }
     sub:
       # [AWF-CTL-031] autoware_universe@0.53.2:control/autoware_autonomous_emergency_braking/include/autoware/autonomous_emergency_braking/node.hpp:L338-L339 "create_polling_subscriber<PointCloud2>(this, "~/input/pointcloud", autoware_utils::single_depth_sensor_qos());"
       pointcloud:

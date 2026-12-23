@@ -15,8 +15,6 @@ links:
 
 nodes:
   autoware_hazard_lights_selector:
-    params:
-      update_rate: { type: integer }
     sub:
       # [AWF-PLN-013] autoware_universe@0.53.2:planning/autoware_hazard_lights_selector/src/node.cpp:L40 ""input/planning/hazard_lights_command", 1,"
       planning_hazard_lights_command:

@@ -15,10 +15,6 @@ links:
 
 nodes:
   external_cmd_converter:
-    params:
-      timer_rate: { type: double }
-      control_command_timeout: { type: double }
-      emergency_stop_timeout: { type: double }
     sub:
       # [AWF-CTL-038] autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/src/node.cpp:L32-L33 "pedals_cmd_sub_ = create_subscription<PedalsCommand>("in/pedals_cmd", 1, std::bind(&ExternalCmdConverterNode::on_pedals_cmd, this, _1));"
       pedals_cmd:

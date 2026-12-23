@@ -13,10 +13,6 @@ use: { vehicle.braking: "^1" }
 
 nodes:
   mrm_emergency_stop_operator:
-    params:
-      update_rate: { type: integer }
-      target_acceleration: { type: double }
-      target_jerk: { type: double }
     sub:
       nominal_control_cmd:
         # [AWF-SYS-016] autoware_universe@0.53.2:system/autoware_mrm_emergency_stop_operator/src/mrm_emergency_stop_operator_core.cpp:L87-L89 "if (status_.state != MrmBehaviorStatus::OPERATING) {"

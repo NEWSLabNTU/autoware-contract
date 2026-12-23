@@ -26,18 +26,6 @@ links:
 
 nodes:
   mrm_handler:
-    params:
-      update_rate: { type: integer }
-      timeout_operation_mode_availability: { type: double }
-      timeout_call_mrm_behavior: { type: double }
-      timeout_cancel_mrm_behavior: { type: double }
-      use_emergency_holding: { type: bool }
-      timeout_emergency_recovery: { type: double }
-      use_parking_after_stopped: { type: bool }
-      use_pull_over: { type: bool }
-      use_comfortable_stop: { type: bool }
-      turning_hazard_on.emergency: { type: bool }
-      turning_indicator_on.emergency: { type: bool }
     # [AWF-SYS-014] autoware_universe@0.53.2:system/autoware_mrm_handler/src/mrm_handler/mrm_handler_core.cpp:L84-L86 "timer_ = autoware::agnocast_wrapper::create_timer("
     #   decide and publish are one timer callback, so they serialise; the OperateMrm
     #   responses are taken in their own callback groups (L72-L75), not by these paths

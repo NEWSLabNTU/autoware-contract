@@ -16,9 +16,6 @@ links:
 
 nodes:
   scenario_selector:
-    params:
-      update_rate: { type: double }
-      th_max_message_delay_sec: { type: double }
     sub:
       # [AWF-PLN-010] autoware_universe@0.53.2:planning/autoware_scenario_selector/src/node.cpp:L457 ""input/lane_driving/trajectory", rclcpp::QoS{1},"
       lane_driving_trajectory:

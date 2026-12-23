@@ -37,8 +37,6 @@ links:
 nodes:
   concatenate_data:
     if: $(var use_concat_filter)
-    params:
-      timeout_sec: { type: double }
     sub:
       right:
         # [AWF-SEN-014] autoware_universe@0.53.2:sensing/autoware_pointcloud_preprocessor/src/concatenate_data/concatenate_and_time_sync_node.cpp:L61 "topic, rclcpp::SensorDataQoS().keep_last(params_.maximum_queue_size), callback);"

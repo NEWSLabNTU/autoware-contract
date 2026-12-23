@@ -9,8 +9,6 @@ nodes:
   remaining_distance_time_calculator:
     # [REC-PLN-004] informational: scheduled below the trajectory chain and the validator
     criticality: low
-    params:
-      update_rate: { type: double }
     sub:
       # [AWF-PLN-025] autoware_universe@0.53.2:planning/autoware_remaining_distance_time_calculator/src/remaining_distance_time_calculator_node.cpp:L54 ""~/input/odometry", 1, std::bind(&RemainingDistanceTimeCalculatorNode::on_odometry, this, _1));"
       #   every callback only stores its message; the timer computes

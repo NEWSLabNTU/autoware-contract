@@ -102,8 +102,6 @@ nodes:
         max_latency: { duration: 30ms, source: requirement }
 
   motion_velocity_planner:
-    params:
-      max_vel: { type: double }
     sub:
       # [AWF-PLN-008] autoware_core@1.10.0:planning/motion_velocity_planner/autoware_motion_velocity_planner/src/node.cpp:L73 ""~/input/trajectory", 1, std::bind(&MotionVelocityPlannerNode::on_trajectory, this, _1),"
       trajectory:

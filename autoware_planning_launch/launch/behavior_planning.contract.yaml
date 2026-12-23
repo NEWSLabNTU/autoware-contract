@@ -55,9 +55,6 @@ links:
 
 nodes:
   behavior_path_planner:
-    params:
-      planning_hz: { type: double }
-      cyclic_timeout: { type: double }
     sub:
       # [AWF-PLN-002] autoware_universe@0.53.2:planning/behavior_path_planner/autoware_behavior_path_planner/include/autoware/behavior_path_planner/behavior_path_planner_node.hpp:L93 "route_subscriber_{this, "~/input/route", rclcpp::QoS{1}.transient_local()};"
       route:

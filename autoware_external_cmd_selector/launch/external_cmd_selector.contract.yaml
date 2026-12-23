@@ -8,8 +8,6 @@ rlm: ">=0.3.48"
 
 nodes:
   external_cmd_selector:
-    params:
-      update_rate: { type: double }
     sub:
       # [AWF-CTL-036] autoware_universe@0.53.2:control/autoware_external_cmd_selector/src/autoware_external_cmd_selector/external_cmd_selector_node.cpp:L58 ""~/input/local/pedals_cmd", 1,"
       local_pedals_cmd:

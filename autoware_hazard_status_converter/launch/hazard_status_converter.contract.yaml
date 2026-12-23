@@ -11,9 +11,6 @@ rlm: ">=0.3.50"
 
 nodes:
   hazard_status_converter:
-    params:
-      include_latent_fault_in_emergency: { type: bool }
-      use_external_emergency_holding: { type: bool }
     # [REC-SYS-001] informational node no hazard reaches: schedule it below the MRM chain
     criticality: low
     sub:

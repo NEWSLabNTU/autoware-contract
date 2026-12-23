@@ -36,8 +36,6 @@ rlm: ">=0.3.61"
 
 nodes:
   autoware_carla_interface:
-    params:
-      fixed_delta_seconds: { type: double }
     sub:
       # [AWF-VEH-029] autoware_universe@0.53.2:simulator/autoware_carla_interface/src/autoware_carla_interface/carla_ros.py:L311-L312 "self.sub_control = self.ros2_node.create_subscription(" "ActuationCommandStamped, \"/control/command/actuation_cmd\", self.control_callback, 1"
       #   (rclpy depth 1: reliable, volatile); the callback stores the CARLA control the next tick applies
