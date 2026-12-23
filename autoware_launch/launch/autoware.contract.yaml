@@ -93,6 +93,10 @@ event_chains:
     if: $(var launch_system) and $(var launch_control)
     trigger: { input: [/system/operation_mode/availability] }
     output: [/control/command/control_cmd]
+    # [GAP-SYS-013] the bound is the first stop command out (ruling 2026-12-24): a
+    #   later re-send of the same stop (the gate's external path, the planning caches)
+    #   reflects the MRM too, but only the first command bounds the stop
+    route: earliest
     # [GAP-SYS-013] 100 ms handler tick + 40 ms decide (GAP-SYS-007) + 33.3 ms operator tick
     #   + 5 ms operator + 2 ms gate = 180 ms, rounded up
     max_latency: { duration: 200ms, source: requirement }
@@ -100,6 +104,10 @@ event_chains:
     if: $(var launch_system) and $(var launch_planning)
     trigger: { input: [/system/operation_mode/availability] }
     output: [/planning/scenario_planning/max_velocity]
+    # [GAP-SYS-013] the bound is the first stop command out (ruling 2026-12-24): a
+    #   later re-send of the same stop (the gate's external path, the planning caches)
+    #   reflects the MRM too, but only the first command bounds the stop
+    route: earliest
     # [GAP-SYS-013] 100 ms handler tick + 40 ms decide + 5 ms operator + 55 ms selector
     #   callback (GAP-PLN-015) = 200 ms
     max_latency: { duration: 200ms, source: requirement }
@@ -107,6 +115,10 @@ event_chains:
     if: $(var launch_system) and $(var launch_control)
     trigger: { input: [/system/fail_safe/mrm_state] }
     output: [/control/command/control_cmd]
+    # [GAP-SYS-013] the bound is the first stop command out (ruling 2026-12-24): a
+    #   later re-send of the same stop (the gate's external path, the planning caches)
+    #   reflects the MRM too, but only the first command bounds the stop
+    route: earliest
     # [GAP-SYS-013] the gate's own stop waits for its next 10 Hz tick (AWF-SYS-033) and is
     #   published within that timer path's 100 ms deadline: 100 + 100 = 200 ms;
     #   [REC-SYS-005] it steps to -2.4 m/s^2 where the operator ramps to -2.5 m/s^2

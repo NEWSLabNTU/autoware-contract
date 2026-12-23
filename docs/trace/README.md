@@ -29,7 +29,7 @@ Links to contract lines go to this branch; links to upstream sources are permali
 | Vehicle interface | [vehicle.md](vehicle.md) | 32 | 11 | 3 | 46 | 0 | 0 |
 | **all** | | 273 | 132 | 48 | 453 | 2 | 0 |
 
-108 contract and platform files: 1779 tagged locations citing 1992 IDs in all, and 367 value lines covered by an ancestor's tag. The registers hold 1147 citations of a pinned source, 505 of them written as a shorthand, plus 12 discussion URLs.
+108 contract and platform files: 1782 tagged locations citing 1995 IDs in all, and 367 value lines covered by an ancestor's tag. The registers hold 1147 citations of a pinned source, 505 of them written as a shorthand, plus 12 discussion URLs.
 
 ## Requirements Autoware 2.1.0 does not meet (81)
 

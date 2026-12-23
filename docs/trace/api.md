@@ -542,7 +542,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/api.md#gap-a
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L162](../../autoware_launch/launch/autoware.contract.yaml#L162) — `event_chains.mrm_request_to_mrm_state`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l162))
+- [autoware_launch/launch/autoware.contract.yaml:L174](../../autoware_launch/launch/autoware.contract.yaml#L174) — `event_chains.mrm_request_to_mrm_state`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l174))
 
 **Issues:** [#121](https://github.com/NEWSLabNTU/autoware-contract/issues/121)
 
@@ -678,7 +678,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/api.md#gap-a
 **Implemented by:**
 
 - [autoware_default_adapi_universe/launch/default_adapi.contract.yaml:L1358](../../autoware_default_adapi_universe/launch/default_adapi.contract.yaml#L1358) — tag in a comment that attaches to no key ([reverse index](contracts/autoware_default_adapi_universe__default_adapi.contract.md#l1358))
-- [autoware_launch/launch/autoware.contract.yaml:L117](../../autoware_launch/launch/autoware.contract.yaml#L117) — `event_chains.operator_pedals_to_gate`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l117))
+- [autoware_launch/launch/autoware.contract.yaml:L129](../../autoware_launch/launch/autoware.contract.yaml#L129) — `event_chains.operator_pedals_to_gate`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l129))
 
 **Issues:** [#131](https://github.com/NEWSLabNTU/autoware-contract/issues/131)
 

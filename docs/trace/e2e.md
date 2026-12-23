@@ -40,8 +40,8 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/e2e.md
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L138](../../autoware_launch/launch/autoware.contract.yaml#L138) — `event_chains.lidar_to_objects`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l138))
-- [autoware_launch/launch/autoware.contract.yaml:L147](../../autoware_launch/launch/autoware.contract.yaml#L147) — `event_chains.objects_to_trajectory`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l147))
+- [autoware_launch/launch/autoware.contract.yaml:L150](../../autoware_launch/launch/autoware.contract.yaml#L150) — `event_chains.lidar_to_objects`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l150))
+- [autoware_launch/launch/autoware.contract.yaml:L159](../../autoware_launch/launch/autoware.contract.yaml#L159) — `event_chains.objects_to_trajectory`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l159))
 
 **Issues:** [#0](https://github.com/NEWSLabNTU/autoware-contract/issues/0), [#18](https://github.com/NEWSLabNTU/autoware-contract/issues/18), [#20](https://github.com/NEWSLabNTU/autoware-contract/issues/20), [#23](https://github.com/NEWSLabNTU/autoware-contract/issues/23)
 
@@ -57,7 +57,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/e2e.md
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L138](../../autoware_launch/launch/autoware.contract.yaml#L138) — `event_chains.lidar_to_objects`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l138))
+- [autoware_launch/launch/autoware.contract.yaml:L150](../../autoware_launch/launch/autoware.contract.yaml#L150) — `event_chains.lidar_to_objects`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l150))
 
 ### AWF-E2E-004
 
@@ -71,7 +71,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/e2e.md
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L147](../../autoware_launch/launch/autoware.contract.yaml#L147) — `event_chains.objects_to_trajectory`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l147))
+- [autoware_launch/launch/autoware.contract.yaml:L159](../../autoware_launch/launch/autoware.contract.yaml#L159) — `event_chains.objects_to_trajectory`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l159))
 - [autoware_planning_launch/launch/scenario_planning.contract.yaml:L28](../../autoware_planning_launch/launch/scenario_planning.contract.yaml#L28) — `nodes.velocity_smoother.sub.trajectory.max_outage` ([reverse index](contracts/autoware_planning_launch__scenario_planning.contract.md#l28))
 
 ### GAP-E2E-001
@@ -92,8 +92,8 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/e2e.md#gap-e
 - [autoware_launch/launch/autoware.contract.yaml:L47](../../autoware_launch/launch/autoware.contract.yaml#L47) — deviation `chain-latency` at `event_chains.lidar_to_control_cmd` ([reverse index](contracts/autoware_launch__autoware.contract.md#l47))
 - [autoware_launch/launch/autoware.contract.yaml:L61](../../autoware_launch/launch/autoware.contract.yaml#L61) — `args.obstacle_chain_margin_share` ([reverse index](contracts/autoware_launch__autoware.contract.md#l61))
 - [autoware_launch/launch/autoware.contract.yaml:L84](../../autoware_launch/launch/autoware.contract.yaml#L84) — `let.obstacle_budget` ([reverse index](contracts/autoware_launch__autoware.contract.md#l84))
-- [autoware_launch/launch/autoware.contract.yaml:L127](../../autoware_launch/launch/autoware.contract.yaml#L127) — `event_chains.lidar_to_control_cmd`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l127))
-- [autoware_launch/launch/autoware.contract.yaml:L134](../../autoware_launch/launch/autoware.contract.yaml#L134) — `event_chains.lidar_to_control_cmd.in_mode` ([reverse index](contracts/autoware_launch__autoware.contract.md#l134))
+- [autoware_launch/launch/autoware.contract.yaml:L139](../../autoware_launch/launch/autoware.contract.yaml#L139) — `event_chains.lidar_to_control_cmd`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l139))
+- [autoware_launch/launch/autoware.contract.yaml:L146](../../autoware_launch/launch/autoware.contract.yaml#L146) — `event_chains.lidar_to_control_cmd.in_mode` ([reverse index](contracts/autoware_launch__autoware.contract.md#l146))
 
 **Issues:** [#76](https://github.com/NEWSLabNTU/autoware-contract/issues/76), [#131](https://github.com/NEWSLabNTU/autoware-contract/issues/131), [#137](https://github.com/NEWSLabNTU/autoware-contract/issues/137)
 
@@ -111,7 +111,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/e2e.md#gap-e
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L138](../../autoware_launch/launch/autoware.contract.yaml#L138) — `event_chains.lidar_to_objects`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l138))
+- [autoware_launch/launch/autoware.contract.yaml:L150](../../autoware_launch/launch/autoware.contract.yaml#L150) — `event_chains.lidar_to_objects`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l150))
 
 **Issues:** [#13](https://github.com/NEWSLabNTU/autoware-contract/issues/13)
 
@@ -129,7 +129,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/e2e.md#gap-e
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L147](../../autoware_launch/launch/autoware.contract.yaml#L147) — `event_chains.objects_to_trajectory`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l147))
+- [autoware_launch/launch/autoware.contract.yaml:L159](../../autoware_launch/launch/autoware.contract.yaml#L159) — `event_chains.objects_to_trajectory`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l159))
 
 **Issues:** [#10](https://github.com/NEWSLabNTU/autoware-contract/issues/10), [#130](https://github.com/NEWSLabNTU/autoware-contract/issues/130), [#131](https://github.com/NEWSLabNTU/autoware-contract/issues/131)
 
@@ -147,7 +147,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/e2e.md#gap-e
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L153](../../autoware_launch/launch/autoware.contract.yaml#L153) — `event_chains.trajectory_to_control_cmd`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l153))
+- [autoware_launch/launch/autoware.contract.yaml:L165](../../autoware_launch/launch/autoware.contract.yaml#L165) — `event_chains.trajectory_to_control_cmd`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l165))
 
 **Issues:** [#131](https://github.com/NEWSLabNTU/autoware-contract/issues/131)
 
@@ -165,4 +165,4 @@ Class 3 (REC, recommended) · [register entry](../requirements/e2e.md#rec-e2e-00
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L127](../../autoware_launch/launch/autoware.contract.yaml#L127) — `event_chains.lidar_to_control_cmd`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l127))
+- [autoware_launch/launch/autoware.contract.yaml:L139](../../autoware_launch/launch/autoware.contract.yaml#L139) — `event_chains.lidar_to_control_cmd`, covers 1 nested value line ([reverse index](contracts/autoware_launch__autoware.contract.md#l139))
