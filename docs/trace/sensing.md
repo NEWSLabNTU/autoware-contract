@@ -325,7 +325,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/sensing.md#g
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L70](../../autoware_launch/launch/autoware.contract.yaml#L70) — `let.scan_period` ([reverse index](contracts/autoware_launch__autoware.contract.md#l70))
+- [autoware_launch/launch/autoware.contract.yaml:L74](../../autoware_launch/launch/autoware.contract.yaml#L74) — `let.scan_period` ([reverse index](contracts/autoware_launch__autoware.contract.md#l74))
 - [autoware_lidar_centerpoint/launch/lidar_centerpoint.contract.yaml:L31](../../autoware_lidar_centerpoint/launch/lidar_centerpoint.contract.yaml#L31) — `nodes.lidar_centerpoint.sub.pointcloud.min_rate` ([reverse index](contracts/autoware_lidar_centerpoint__lidar_centerpoint.contract.md#l31))
 - [autoware_perception_launch/launch/ground_segmentation_rule_based.contract.yaml:L32](../../autoware_perception_launch/launch/ground_segmentation_rule_based.contract.yaml#L32) — `nodes.crop_box_filter.sub.input.min_rate` ([reverse index](contracts/autoware_perception_launch__ground_segmentation_rule_based.contract.md#l32))
 - [autoware_probabilistic_occupancy_grid_map/launch/pointcloud_based_occupancy_grid_map.contract.yaml:L37](../../autoware_probabilistic_occupancy_grid_map/launch/pointcloud_based_occupancy_grid_map.contract.yaml#L37) — `nodes.occupancy_grid_map_node.sub.raw_pointcloud.min_rate` ([reverse index](contracts/autoware_probabilistic_occupancy_grid_map__pointcloud_based_occupancy_grid_map.contract.md#l37))
@@ -349,7 +349,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/sensing.md#g
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L74](../../autoware_launch/launch/autoware.contract.yaml#L74) — `let.cloud_age` ([reverse index](contracts/autoware_launch__autoware.contract.md#l74))
+- [autoware_launch/launch/autoware.contract.yaml:L78](../../autoware_launch/launch/autoware.contract.yaml#L78) — `let.cloud_age` ([reverse index](contracts/autoware_launch__autoware.contract.md#l78))
 - [autoware_lidar_centerpoint/launch/lidar_centerpoint.contract.yaml:L29](../../autoware_lidar_centerpoint/launch/lidar_centerpoint.contract.yaml#L29) — `nodes.lidar_centerpoint.sub.pointcloud.max_publish_age` ([reverse index](contracts/autoware_lidar_centerpoint__lidar_centerpoint.contract.md#l29))
 - [autoware_localization_launch/launch/util.contract.yaml:L27](../../autoware_localization_launch/launch/util.contract.yaml#L27) — `nodes.crop_box_filter_measurement_range.sub.input.max_publish_age` ([reverse index](contracts/autoware_localization_launch__util.contract.md#l27))
 - [autoware_perception_launch/launch/ground_segmentation_rule_based.contract.yaml:L30](../../autoware_perception_launch/launch/ground_segmentation_rule_based.contract.yaml#L30) — `nodes.crop_box_filter.sub.input.max_publish_age` ([reverse index](contracts/autoware_perception_launch__ground_segmentation_rule_based.contract.md#l30))

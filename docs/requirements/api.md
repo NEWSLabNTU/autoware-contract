@@ -262,7 +262,7 @@ per-hop delivery bound is the deployment's, per hop class (GAP-PLT-004; the samp
 
 ### GAP-API-008 — an operator command through the API reaches the gate input within 5 ms plus its linked hop
 - **Class:** 2 (missing from AWF)
-- **Applies to:** default_adapi.contract.yaml — event_chains.operator_pedals_to_gate.max_latency = 5 ms + hop_same_host (15 ms in the sample)
+- **Applies to:** autoware_launch/launch/autoware.contract.yaml — event_chains.operator_pedals_to_gate.max_latency = 5 ms + hop_same_host (15 ms in the sample)
 - **Statement:** A pedals command on /api/manual/<mode>/command/pedals reaches /external/selected/control_cmd within 5 ms + the same_host hop into the converter (15 ms at the sample deployment).
 - **Reason:** Remote and local manual driving close the loop through the operator; the external command unit has 4 ms of compute (GAP-CTL-019) from /external/<mode>/pedals_cmd. The API relay (1 ms) is added in front, and of the hops the chain crosses those that name a link come from the deployment (GAP-PLT-004, #131): only the same_host hop into the converter; the hop into the selector names none, as in GAP-CTL-019. The 10 ms first written held 1 ms per hop and rounding, with no source. A slower API path adds dead time the operator feels as lag. No tree judges this chain today (no diagnostic in any of the four checks).
 - **Inputs:** GAP-CTL-019, GAP-API-005

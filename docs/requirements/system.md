@@ -442,7 +442,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 ### GAP-SYS-013 — nominal level routes within 200 ms
 - **Class:** 2 (missing from AWF)
-- **Applies to:** tier4_system_launch/launch/system.contract.yaml — event_chains.*.max_latency
+- **Applies to:** autoware_launch/launch/autoware.contract.yaml — event_chains.system.*.max_latency (stated at the root since rlm K48/K49, #144)
 - **Statement:** Availability to gate output within 200 ms; availability to selected velocity limit within 200 ms; gate heartbeat stop within 200 ms of the timeout.
 - **Reason:** 100 ms handler tick + 40 ms decide (GAP-SYS-007) + 33.3 ms operator tick + 5 ms operator + 2 ms gate = 180 ms, rounded up to 200 ms. The gate's own stop waits one 100 ms tick and is then published by the onTimer path within its 100 ms deadline (GAP-CTL-011, GAP-CTL-020): 200 ms. The earlier 110 ms charged the tick only and assumed the stop is published at the tick instant; with the heartbeat check modelled as the timer path it is (rlm K34), the path's own deadline is charged too. These terms are AWF parameters but their sum is stated nowhere, so a parameter change moves it unseen.
 - **Inputs:** GAP-SYS-007, AWF-SYS-007, AWF-SYS-033, GAP-CTL-011, GAP-PLN-015
@@ -551,7 +551,7 @@ quoted below are Autoware's sample configuration (planning `max_vel` 4.17 m/s, A
 
 ### REC-SYS-005 — one emergency deceleration
 - **Class:** 3 (recommended)
-- **Applies to:** tier4_system_launch/launch/system.contract.yaml — event_chains.system.gate_heartbeat_stop
+- **Applies to:** autoware_launch/launch/autoware.contract.yaml — event_chains.system.gate_heartbeat_stop
 - **Statement:** Align the gate fallback (-2.4 m/s^2, step) with the operator (-2.5 m/s^2, -1.5 m/s^3 ramp).
 - **Reason:** Two profiles for one MRC need two settles and two stopping distances in the safety case.
 - **Inputs:** AWF-SYS-007, AWF-SYS-033

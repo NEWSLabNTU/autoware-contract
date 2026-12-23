@@ -687,7 +687,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/system
 **Implemented by:**
 
 - [autoware_control_launch/launch/command_gate.contract.yaml:L12](../../autoware_control_launch/launch/command_gate.contract.yaml#L12) — `let.odd_speed` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l12))
-- [autoware_launch/launch/autoware.contract.yaml:L63](../../autoware_launch/launch/autoware.contract.yaml#L63) — `let.odd_speed` ([reverse index](contracts/autoware_launch__autoware.contract.md#l63))
+- [autoware_launch/launch/autoware.contract.yaml:L67](../../autoware_launch/launch/autoware.contract.yaml#L67) — `let.odd_speed` ([reverse index](contracts/autoware_launch__autoware.contract.md#l67))
 - [autoware_map_launch/launch/pointcloud_map_loader.contract.yaml:L23](../../autoware_map_launch/launch/pointcloud_map_loader.contract.yaml#L23) — `let.odd_speed` ([reverse index](contracts/autoware_map_launch__pointcloud_map_loader.contract.md#l23))
 - [tier4_system_launch/launch/system.contract.yaml:L29](../../tier4_system_launch/launch/system.contract.yaml#L29) — `let.odd_speed` ([reverse index](contracts/tier4_system_launch__system.contract.md#l29))
 - [tier4_system_launch/launch/system.contract.yaml:L33](../../tier4_system_launch/launch/system.contract.yaml#L33) — `let.nominal_decel` ([reverse index](contracts/tier4_system_launch__system.contract.md#l33))
@@ -705,7 +705,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/system
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L65](../../autoware_launch/launch/autoware.contract.yaml#L65) — `let.stop_margin` ([reverse index](contracts/autoware_launch__autoware.contract.md#l65))
+- [autoware_launch/launch/autoware.contract.yaml:L69](../../autoware_launch/launch/autoware.contract.yaml#L69) — `let.stop_margin` ([reverse index](contracts/autoware_launch__autoware.contract.md#l69))
 - [tier4_system_launch/launch/system.contract.yaml:L31](../../tier4_system_launch/launch/system.contract.yaml#L31) — `let.stop_margin` ([reverse index](contracts/tier4_system_launch__system.contract.md#l31))
 
 ### AWF-SYS-039
@@ -1025,7 +1025,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/system.md#ga
 Class 2 (GAP, missing from AWF) · [register entry](../requirements/system.md#gap-sys-013--nominal-level-routes-within-200-ms) · [check status](status.md#gap-sys-013)
 
 - **Status:** proposed
-- **Applies to:** tier4_system_launch/launch/system.contract.yaml — event_chains.*.max_latency
+- **Applies to:** autoware_launch/launch/autoware.contract.yaml — event_chains.system.*.max_latency (stated at the root since rlm K48/K49, [#144](https://github.com/NEWSLabNTU/autoware-contract/issues/144))
 - **Statement:** Availability to gate output within 200 ms; availability to selected velocity limit within 200 ms; gate heartbeat stop within 200 ms of the timeout.
 - **Reason:** 100 ms handler tick + 40 ms decide ([GAP-SYS-007](system.md#gap-sys-007)) + 33.3 ms operator tick + 5 ms operator + 2 ms gate = 180 ms, rounded up to 200 ms. The gate's own stop waits one 100 ms tick and is then published by the onTimer path within its 100 ms deadline ([GAP-CTL-011](control.md#gap-ctl-011), [GAP-CTL-020](control.md#gap-ctl-020)): 200 ms. The earlier 110 ms charged the tick only and assumed the stop is published at the tick instant; with the heartbeat check modelled as the timer path it is (rlm K34), the path's own deadline is charged too. These terms are AWF parameters but their sum is stated nowhere, so a parameter change moves it unseen.
 - **Inputs:** [GAP-SYS-007](system.md#gap-sys-007), [AWF-SYS-007](system.md#awf-sys-007), [AWF-SYS-033](system.md#awf-sys-033), [GAP-CTL-011](control.md#gap-ctl-011), [GAP-PLN-015](planning.md#gap-pln-015)
@@ -1033,9 +1033,11 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/system.md#ga
 
 **Implemented by:**
 
-- [tier4_system_launch/launch/system.contract.yaml:L165](../../tier4_system_launch/launch/system.contract.yaml#L165) — `event_chains.system.emergency_stop.max_latency` ([reverse index](contracts/tier4_system_launch__system.contract.md#l165))
-- [tier4_system_launch/launch/system.contract.yaml:L171](../../tier4_system_launch/launch/system.contract.yaml#L171) — `event_chains.system.comfortable_stop.max_latency` ([reverse index](contracts/tier4_system_launch__system.contract.md#l171))
-- [tier4_system_launch/launch/system.contract.yaml:L178](../../tier4_system_launch/launch/system.contract.yaml#L178) — `event_chains.system.gate_heartbeat_stop.max_latency` ([reverse index](contracts/tier4_system_launch__system.contract.md#l178))
+- [autoware_launch/launch/autoware.contract.yaml:L98](../../autoware_launch/launch/autoware.contract.yaml#L98) — `event_chains.system.emergency_stop.max_latency` ([reverse index](contracts/autoware_launch__autoware.contract.md#l98))
+- [autoware_launch/launch/autoware.contract.yaml:L105](../../autoware_launch/launch/autoware.contract.yaml#L105) — `event_chains.system.comfortable_stop.max_latency` ([reverse index](contracts/autoware_launch__autoware.contract.md#l105))
+- [autoware_launch/launch/autoware.contract.yaml:L113](../../autoware_launch/launch/autoware.contract.yaml#L113) — `event_chains.system.gate_heartbeat_stop.max_latency` ([reverse index](contracts/autoware_launch__autoware.contract.md#l113))
+
+**Issues:** [#144](https://github.com/NEWSLabNTU/autoware-contract/issues/144)
 
 ### GAP-SYS-014
 
@@ -1131,7 +1133,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/system.md#ga
 
 **Implemented by:**
 
-- [tier4_system_launch/launch/system.contract.yaml:L183](../../tier4_system_launch/launch/system.contract.yaml#L183) — `independence` ([reverse index](contracts/tier4_system_launch__system.contract.md#l183))
+- [tier4_system_launch/launch/system.contract.yaml:L166](../../tier4_system_launch/launch/system.contract.yaml#L166) — `independence` ([reverse index](contracts/tier4_system_launch__system.contract.md#l166))
 
 ### GAP-SYS-018
 
@@ -1259,7 +1261,7 @@ Class 3 (REC, recommended) · [register entry](../requirements/system.md#rec-sys
 Class 3 (REC, recommended) · [register entry](../requirements/system.md#rec-sys-005--one-emergency-deceleration) · [check status](status.md#rec-sys-005)
 
 - **Status:** proposed
-- **Applies to:** tier4_system_launch/launch/system.contract.yaml — event_chains.system.gate_heartbeat_stop
+- **Applies to:** autoware_launch/launch/autoware.contract.yaml — event_chains.system.gate_heartbeat_stop
 - **Statement:** Align the gate fallback (-2.4 m/s^2, step) with the operator (-2.5 m/s^2, -1.5 m/s^3 ramp).
 - **Reason:** Two profiles for one MRC need two settles and two stopping distances in the safety case.
 - **Inputs:** [AWF-SYS-007](system.md#awf-sys-007), [AWF-SYS-033](system.md#awf-sys-033)
@@ -1267,7 +1269,7 @@ Class 3 (REC, recommended) · [register entry](../requirements/system.md#rec-sys
 
 **Implemented by:**
 
-- [tier4_system_launch/launch/system.contract.yaml:L178](../../tier4_system_launch/launch/system.contract.yaml#L178) — `event_chains.system.gate_heartbeat_stop.max_latency` ([reverse index](contracts/tier4_system_launch__system.contract.md#l178))
+- [autoware_launch/launch/autoware.contract.yaml:L113](../../autoware_launch/launch/autoware.contract.yaml#L113) — `event_chains.system.gate_heartbeat_stop.max_latency` ([reverse index](contracts/autoware_launch__autoware.contract.md#l113))
 
 ### REC-SYS-006
 
