@@ -109,8 +109,9 @@ event_chains:
     #   reflects the MRM too, but only the first command bounds the stop
     route: earliest
     # [GAP-SYS-013] 100 ms handler tick + 40 ms decide + 5 ms operator + 55 ms selector
-    #   callback (GAP-PLN-015) = 200 ms
-    max_latency: { duration: 200ms, source: requirement }
+    #   callback (GAP-PLN-015) = 200 ms, + the same_host hop into the selector, the one hop
+    #   of the route that names a link (GAP-PLT-004; 210 ms in the sample)
+    max_latency: 200ms + $(var hop_same_host) ms
   system.gate_heartbeat_stop:
     if: $(var launch_system) and $(var launch_control)
     trigger: { input: [/system/fail_safe/mrm_state] }

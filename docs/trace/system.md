@@ -1027,9 +1027,9 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/system.md#ga
 
 - **Status:** proposed
 - **Applies to:** autoware_launch/launch/autoware.contract.yaml — event_chains.system.*.max_latency (stated at the root since rlm K48/K49, [#144](https://github.com/NEWSLabNTU/autoware-contract/issues/144))
-- **Statement:** Availability to gate output within 200 ms; availability to selected velocity limit within 200 ms; gate heartbeat stop within 200 ms of the timeout.
-- **Reason:** 100 ms handler tick + 40 ms decide ([GAP-SYS-007](system.md#gap-sys-007)) + 33.3 ms operator tick + 5 ms operator + 2 ms gate = 180 ms, rounded up to 200 ms. The gate's own stop waits one 100 ms tick and is then published by the onTimer path within its 100 ms deadline ([GAP-CTL-011](control.md#gap-ctl-011), [GAP-CTL-020](control.md#gap-ctl-020)): 200 ms. The earlier 110 ms charged the tick only and assumed the stop is published at the tick instant; with the heartbeat check modelled as the timer path it is (rlm K34), the path's own deadline is charged too. These terms are AWF parameters but their sum is stated nowhere, so a parameter change moves it unseen.
-- **Inputs:** [GAP-SYS-007](system.md#gap-sys-007), [AWF-SYS-007](system.md#awf-sys-007), [AWF-SYS-033](system.md#awf-sys-033), [GAP-CTL-011](control.md#gap-ctl-011), [GAP-PLN-015](planning.md#gap-pln-015)
+- **Statement:** Availability to gate output within 200 ms; availability to selected velocity limit within 200 ms + hop_same_host (the deployment's same_host hop into the selector, [GAP-PLT-004](platform.md#gap-plt-004); 210 ms in the sample); gate heartbeat stop within 200 ms of the timeout.
+- **Reason:** 100 ms handler tick + 40 ms decide ([GAP-SYS-007](system.md#gap-sys-007)) + 33.3 ms operator tick + 5 ms operator + 2 ms gate = 180 ms, rounded up to 200 ms. The gate's own stop waits one 100 ms tick and is then published by the onTimer path within its 100 ms deadline ([GAP-CTL-011](control.md#gap-ctl-011), [GAP-CTL-020](control.md#gap-ctl-020)): 200 ms. The earlier 110 ms charged the tick only and assumed the stop is published at the tick instant; with the heartbeat check modelled as the timer path it is (rlm K34), the path's own deadline is charged too. These terms are AWF parameters but their sum is stated nowhere, so a parameter change moves it unseen. The velocity-limit route (handler tick 100 ms + decide 40 ms + comfortable-stop operator 5 ms + selector callback 55 ms, [GAP-PLN-015](planning.md#gap-pln-015), = 200 ms) crosses one same_host hop, into the selector, which the sum left out; since [#131](https://github.com/NEWSLabNTU/autoware-contract/issues/131) a chain budget adds the hops of its route that name a link, so its bound is 200 ms + hop_same_host. Found when play_launch's route search crossed the operate call (rlm K51, play_launch [#191](https://github.com/NEWSLabNTU/autoware-contract/issues/191)): the route then ran 210 ms in the sample against 200 ms.
+- **Inputs:** [GAP-SYS-007](system.md#gap-sys-007), [AWF-SYS-007](system.md#awf-sys-007), [AWF-SYS-033](system.md#awf-sys-033), [GAP-CTL-011](control.md#gap-ctl-011), [GAP-PLN-015](planning.md#gap-pln-015), [GAP-PLT-004](platform.md#gap-plt-004)
 - **Ruling (2026-12-24, #144):** the bound is the first command that reflects the MRM (`route: earliest`). In gate mode EXTERNAL the gate also re-sends the emergency command on the next operator command (vehicle_cmd_gate.cpp L594-L598, up to the external command's 990 ms outage), and the operation-mode change reaches the velocity limit through planning's caches; those later reflections are not this requirement.
 - **Autoware 2.1.0 meets it:** unknown — measure (the terms are parameters: handler 10 Hz, operator 30 Hz, gate forwards in its callback, gate timer 10 Hz). The velocity-limit route is decide (100 ms tick + 40 ms) + operate 5 ms + selector 55 ms ([GAP-PLN-015](planning.md#gap-pln-015)) = 200 ms. The selector used to carry [GAP-PLN-002](planning.md#gap-pln-002)'s 100 ms, which put this route at 245 ms (`chain-latency` on system.comfortable_stop); the code shows the selector is event-driven with a small callback and not on the 10 Hz path, so [GAP-PLN-002](planning.md#gap-pln-002) was the misapplied one and [GAP-PLN-015](planning.md#gap-pln-015) replaces it there (2026-12-20).
 
@@ -1038,11 +1038,11 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/system.md#ga
 - [autoware_launch/launch/autoware.contract.yaml:L99](../../autoware_launch/launch/autoware.contract.yaml#L99) — `event_chains.system.emergency_stop.route` ([reverse index](contracts/autoware_launch__autoware.contract.md#l99))
 - [autoware_launch/launch/autoware.contract.yaml:L102](../../autoware_launch/launch/autoware.contract.yaml#L102) — `event_chains.system.emergency_stop.max_latency` ([reverse index](contracts/autoware_launch__autoware.contract.md#l102))
 - [autoware_launch/launch/autoware.contract.yaml:L110](../../autoware_launch/launch/autoware.contract.yaml#L110) — `event_chains.system.comfortable_stop.route` ([reverse index](contracts/autoware_launch__autoware.contract.md#l110))
-- [autoware_launch/launch/autoware.contract.yaml:L113](../../autoware_launch/launch/autoware.contract.yaml#L113) — `event_chains.system.comfortable_stop.max_latency` ([reverse index](contracts/autoware_launch__autoware.contract.md#l113))
-- [autoware_launch/launch/autoware.contract.yaml:L121](../../autoware_launch/launch/autoware.contract.yaml#L121) — `event_chains.system.gate_heartbeat_stop.route` ([reverse index](contracts/autoware_launch__autoware.contract.md#l121))
-- [autoware_launch/launch/autoware.contract.yaml:L125](../../autoware_launch/launch/autoware.contract.yaml#L125) — `event_chains.system.gate_heartbeat_stop.max_latency` ([reverse index](contracts/autoware_launch__autoware.contract.md#l125))
+- [autoware_launch/launch/autoware.contract.yaml:L114](../../autoware_launch/launch/autoware.contract.yaml#L114) — `event_chains.system.comfortable_stop.max_latency` ([reverse index](contracts/autoware_launch__autoware.contract.md#l114))
+- [autoware_launch/launch/autoware.contract.yaml:L122](../../autoware_launch/launch/autoware.contract.yaml#L122) — `event_chains.system.gate_heartbeat_stop.route` ([reverse index](contracts/autoware_launch__autoware.contract.md#l122))
+- [autoware_launch/launch/autoware.contract.yaml:L126](../../autoware_launch/launch/autoware.contract.yaml#L126) — `event_chains.system.gate_heartbeat_stop.max_latency` ([reverse index](contracts/autoware_launch__autoware.contract.md#l126))
 
-**Issues:** [#144](https://github.com/NEWSLabNTU/autoware-contract/issues/144)
+**Issues:** [#131](https://github.com/NEWSLabNTU/autoware-contract/issues/131), [#144](https://github.com/NEWSLabNTU/autoware-contract/issues/144), [#191](https://github.com/NEWSLabNTU/autoware-contract/issues/191)
 
 ### GAP-SYS-014
 
@@ -1274,7 +1274,7 @@ Class 3 (REC, recommended) · [register entry](../requirements/system.md#rec-sys
 
 **Implemented by:**
 
-- [autoware_launch/launch/autoware.contract.yaml:L125](../../autoware_launch/launch/autoware.contract.yaml#L125) — `event_chains.system.gate_heartbeat_stop.max_latency` ([reverse index](contracts/autoware_launch__autoware.contract.md#l125))
+- [autoware_launch/launch/autoware.contract.yaml:L126](../../autoware_launch/launch/autoware.contract.yaml#L126) — `event_chains.system.gate_heartbeat_stop.max_latency` ([reverse index](contracts/autoware_launch__autoware.contract.md#l126))
 
 ### REC-SYS-006
 
