@@ -89,8 +89,8 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/system
 **Implemented by:**
 
 - [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L39](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L39) — `nodes.mrm_handler.sub.operation_mode_availability.sampled` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l39))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L132](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L132) — `nodes.mrm_handler.paths.decide`, covers 1 nested value line ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l132))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L140](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L140) — `nodes.mrm_handler.paths.publish.trigger` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l140))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L134](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L134) — `nodes.mrm_handler.paths.decide`, covers 1 nested value line ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l134))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L142](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L142) — `nodes.mrm_handler.paths.publish.trigger` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l142))
 
 ### AWF-SYS-002
 
@@ -123,11 +123,11 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/system
 
 **Implemented by:**
 
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L114](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L114) — `nodes.mrm_handler.cli.pull_over_operate.timeout` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l114))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L116](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L116) — `nodes.mrm_handler.cli.pull_over_operate.on_timeout` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l116))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L120](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L120) — `nodes.mrm_handler.cli.comfortable_stop_operate.timeout` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l120))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L122](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L122) — `nodes.mrm_handler.cli.comfortable_stop_operate.on_timeout` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l122))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L126](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L126) — `nodes.mrm_handler.cli.emergency_stop_operate.timeout` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l126))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L116](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L116) — `nodes.mrm_handler.cli.pull_over_operate.timeout` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l116))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L118](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L118) — `nodes.mrm_handler.cli.pull_over_operate.on_timeout` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l118))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L122](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L122) — `nodes.mrm_handler.cli.comfortable_stop_operate.timeout` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l122))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L124](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L124) — `nodes.mrm_handler.cli.comfortable_stop_operate.on_timeout` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l124))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L128](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L128) — `nodes.mrm_handler.cli.emergency_stop_operate.timeout` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l128))
 
 ### AWF-SYS-004
 
@@ -255,12 +255,12 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/system
 **Implemented by:**
 
 - [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L51](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L51) — `nodes.mrm_handler.sub.odometry`, covers 1 nested value line ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l51))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L67](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L67) — `nodes.mrm_handler.sub.control_mode` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l67))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L69](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L69) — `nodes.mrm_handler.sub.pull_over_status` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l69))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L72](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L72) — `nodes.mrm_handler.sub.comfortable_stop_status.sampled` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l72))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L83](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L83) — `nodes.mrm_handler.sub.emergency_stop_status.sampled` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l83))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L97](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L97) — `nodes.mrm_handler.sub.operation_mode_state.sampled` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l97))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L102](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L102) — `nodes.mrm_handler.sub.gear` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l102))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L68](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L68) — `nodes.mrm_handler.sub.control_mode` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l68))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L70](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L70) — `nodes.mrm_handler.sub.pull_over_status` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l70))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L73](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L73) — `nodes.mrm_handler.sub.comfortable_stop_status.sampled` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l73))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L84](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L84) — `nodes.mrm_handler.sub.emergency_stop_status.sampled` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l84))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L99](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L99) — `nodes.mrm_handler.sub.operation_mode_state.sampled` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l99))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L104](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L104) — `nodes.mrm_handler.sub.gear` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l104))
 
 ### AWF-SYS-013
 
@@ -274,7 +274,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/system
 
 **Implemented by:**
 
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L138](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L138) — `nodes.mrm_handler.paths.publish` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l138))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L140](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L140) — `nodes.mrm_handler.paths.publish` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l140))
 
 ### AWF-SYS-014
 
@@ -658,7 +658,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/system
 
 **Implemented by:**
 
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L108](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L108) — `nodes.mrm_handler.pub.mrm_state` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l108))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L110](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L110) — `nodes.mrm_handler.pub.mrm_state` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l110))
 
 ### AWF-SYS-036
 
@@ -672,7 +672,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/system
 
 **Implemented by:**
 
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L100](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L100) — `nodes.mrm_handler.sub.operation_mode_state.qos` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l100))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L102](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L102) — `nodes.mrm_handler.sub.operation_mode_state.qos` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l102))
 
 ### AWF-SYS-037
 
@@ -783,8 +783,8 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/system
 
 **Implemented by:**
 
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L204](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L204) — deviation `dangling-entity` at `topics./system/emergency_holding` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l204))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L204](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L204) — `deviations[0].rule` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l204))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L206](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L206) — deviation `dangling-entity` at `topics./system/emergency_holding` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l206))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L206](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L206) — `deviations[0].rule` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l206))
 
 ### AWF-SYS-045
 
@@ -930,7 +930,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/system.md#ga
 **Implemented by:**
 
 - [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L49](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L49) — `nodes.mrm_handler.sub.operation_mode_availability.fault_reaction` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l49))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L136](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L136) — `nodes.mrm_handler.paths.decide.max_latency` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l136))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L138](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L138) — `nodes.mrm_handler.paths.decide.max_latency` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l138))
 
 ### GAP-SYS-008
 
@@ -1059,7 +1059,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/system.md#ga
 - [autoware_mrm_comfortable_stop_operator/launch/mrm_comfortable_stop_operator.contract.yaml:L33](../../autoware_mrm_comfortable_stop_operator/launch/mrm_comfortable_stop_operator.contract.yaml#L33) — `nodes.mrm_comfortable_stop_operator.paths.operate.max_latency` ([reverse index](contracts/autoware_mrm_comfortable_stop_operator__mrm_comfortable_stop_operator.contract.md#l33))
 - [autoware_mrm_comfortable_stop_operator/launch/mrm_comfortable_stop_operator.contract.yaml:L46](../../autoware_mrm_comfortable_stop_operator/launch/mrm_comfortable_stop_operator.contract.yaml#L46) — `nodes.mrm_comfortable_stop_operator.paths.on_timer.max_latency` ([reverse index](contracts/autoware_mrm_comfortable_stop_operator__mrm_comfortable_stop_operator.contract.md#l46))
 - [autoware_mrm_emergency_stop_operator/launch/mrm_emergency_stop_operator.contract.yaml:L39](../../autoware_mrm_emergency_stop_operator/launch/mrm_emergency_stop_operator.contract.yaml#L39) — `nodes.mrm_emergency_stop_operator.paths.on_timer.max_latency` ([reverse index](contracts/autoware_mrm_emergency_stop_operator__mrm_emergency_stop_operator.contract.md#l39))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L143](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L143) — `nodes.mrm_handler.paths.publish.max_latency` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l143))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L145](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L145) — `nodes.mrm_handler.paths.publish.max_latency` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l145))
 - [autoware_pipeline_latency_monitor/launch/pipeline_latency_monitor.contract.yaml:L28](../../autoware_pipeline_latency_monitor/launch/pipeline_latency_monitor.contract.yaml#L28) — `nodes.pipeline_latency_monitor.paths.on_timer.max_latency` ([reverse index](contracts/autoware_pipeline_latency_monitor__pipeline_latency_monitor.contract.md#l28))
 - [autoware_processing_time_checker/launch/processing_time_checker.contract.yaml:L26](../../autoware_processing_time_checker/launch/processing_time_checker.contract.yaml#L26) — `nodes.processing_time_checker.paths.on_timer.max_latency` ([reverse index](contracts/autoware_processing_time_checker__processing_time_checker.contract.md#l26))
 - [autoware_system_monitor/launch/system_monitor.contract.yaml:L26](../../autoware_system_monitor/launch/system_monitor.contract.yaml#L26) — `nodes.cpu_monitor.paths.collect.max_latency` ([reverse index](contracts/autoware_system_monitor__system_monitor.contract.md#l26))
@@ -1085,9 +1085,9 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/system.md#ga
 
 **Implemented by:**
 
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L128](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L128) — `nodes.mrm_handler.paths` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l128))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L202](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L202) — `deviations` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l202))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L207](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L207) — deviation `call-unbounded-mrc` at `nodes.mrm_handler.cli.emergency_stop_operate` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l207))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L130](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L130) — `nodes.mrm_handler.paths` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l130))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L204](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L204) — `deviations` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l204))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L209](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L209) — deviation `call-unbounded-mrc` at `nodes.mrm_handler.cli.emergency_stop_operate` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l209))
 
 **Issues:** [#39](https://github.com/NEWSLabNTU/autoware-contract/issues/39)
 
@@ -1097,23 +1097,23 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/system.md#ga
 Class 2 (GAP, missing from AWF) · [register entry](../requirements/system.md#gap-sys-016--age-limits-on-the-handlers-polled-inputs) · [check status](status.md#gap-sys-016)
 
 - **Status:** proposed (not evaluated by the code today)
-- **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — nodes.mrm_handler.sub.{odometry,emergency_stop_status}.{max_latency = 100 ms, max_outage = 1 / update_rate (100 ms in the sample; [#161](https://github.com/NEWSLabNTU/autoware-contract/issues/161))}, sub.comfortable_stop_status.max_outage = 300 ms − hop_same_host, and max_publish_age = 11 ms + hop_same_host, 5 ms, 5 ms (hop_same_host the deployment's `$(var hop_same_host)`, [GAP-PLT-004](platform.md#gap-plt-004); 290 and 21 ms in the sample)
+- **Applies to:** autoware_mrm_handler/launch/mrm_handler.contract.yaml — nodes.mrm_handler.sub.{odometry,emergency_stop_status}.{max_latency = 100 ms, max_outage = 1 / update_rate + timer_release_jitter (the deployment's allowance, [GAP-PLT-009](platform.md#gap-plt-009); 110 ms in the sample; [#161](https://github.com/NEWSLabNTU/autoware-contract/issues/161))}, sub.comfortable_stop_status.max_outage = 300 ms − hop_same_host, and max_publish_age = 11 ms + hop_same_host, 5 ms, 5 ms (hop_same_host the deployment's `$(var hop_same_host)`, [GAP-PLT-004](platform.md#gap-plt-004); 290 and 21 ms in the sample)
 - **Statement:** Odometry was published at most 100 ms earlier, the operator statuses at most 3 of their periods (300 ms, 100 ms) earlier, when read (max_latency + max_outage); their publish ages are 21 ms (the kinematic state: [GAP-LOC-001](localization.md#gap-loc-001) 10 ms tick + one same_host hop + [GAP-LOC-011](localization.md#gap-loc-011) 1 ms) and 5 ms (each operator stamps on its timer and publishes within its 5 ms callback budget, [GAP-SYS-014](system.md#gap-sys-014)).
 - **Reason:** Polling returns the cached message forever ([AWF-SYS-012](system.md#awf-sys-012)) and no stamp is checked (mrm_handler_core.cpp:L548-L589): a dead operator reads AVAILABLE, and frozen odometry blocks or fakes MRM_SUCCEEDED.
-- **Ruling (2026-12-24, #161):** odometry and the emergency-stop status are polled once per decide tick, so their 100 ms is the age at the take (`max_latency`), and the outage is one polling period, 1 / update_rate. Stated before as `max_outage` 100 ms − hop, below the polling period (run M6: about ten outages a second).
-- **Inputs:** [AWF-SYS-012](system.md#awf-sys-012), [GAP-SYS-014](system.md#gap-sys-014), [GAP-LOC-001](localization.md#gap-loc-001), [GAP-LOC-011](localization.md#gap-loc-011), [GAP-PLT-004](platform.md#gap-plt-004)
+- **Ruling (2026-12-24, #161):** odometry and the emergency-stop status are polled once per decide tick, so their 100 ms is the age at the take (`max_latency`), and the outage is one polling period, 1 / update_rate. Stated before as `max_outage` 100 ms − hop, below the polling period (run M6: about ten outages a second). Amended (2026-12-24, [#161](https://github.com/NEWSLabNTU/autoware-contract/issues/161)): one period plus the deployment's release-jitter allowance, `timer_release_jitter` ([GAP-PLT-009](platform.md#gap-plt-009)); with one period alone, every late poll was an outage (run M8: about 3 400 on each input in 12 min).
+- **Inputs:** [AWF-SYS-012](system.md#awf-sys-012), [GAP-SYS-014](system.md#gap-sys-014), [GAP-LOC-001](localization.md#gap-loc-001), [GAP-LOC-011](localization.md#gap-loc-011), [GAP-PLT-004](platform.md#gap-plt-004), [GAP-PLT-009](platform.md#gap-plt-009)
 - **Autoware 2.1.0 meets it:** no — isStopped / isComfortableStopStatusAvailable / isEmergencyStopStatusAvailable read polling take_data() and never check the stamp; add the age checks
 
 **Implemented by:**
 
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L55](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L55) — `nodes.mrm_handler.sub.odometry.max_outage` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l55))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L61](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L61) — `nodes.mrm_handler.sub.odometry.max_latency` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l61))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L65](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L65) — `nodes.mrm_handler.sub.odometry.max_publish_age` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l65))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L74](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L74) — `nodes.mrm_handler.sub.comfortable_stop_status.max_outage` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l74))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L80](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L80) — `nodes.mrm_handler.sub.comfortable_stop_status.max_publish_age` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l80))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L86](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L86) — `nodes.mrm_handler.sub.emergency_stop_status.max_outage` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l86))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L91](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L91) — `nodes.mrm_handler.sub.emergency_stop_status.max_latency` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l91))
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L94](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L94) — `nodes.mrm_handler.sub.emergency_stop_status.max_publish_age` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l94))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L56](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L56) — `nodes.mrm_handler.sub.odometry.max_outage` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l56))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L62](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L62) — `nodes.mrm_handler.sub.odometry.max_latency` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l62))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L66](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L66) — `nodes.mrm_handler.sub.odometry.max_publish_age` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l66))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L75](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L75) — `nodes.mrm_handler.sub.comfortable_stop_status.max_outage` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l75))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L81](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L81) — `nodes.mrm_handler.sub.comfortable_stop_status.max_publish_age` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l81))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L88](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L88) — `nodes.mrm_handler.sub.emergency_stop_status.max_outage` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l88))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L93](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L93) — `nodes.mrm_handler.sub.emergency_stop_status.max_latency` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l93))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L96](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L96) — `nodes.mrm_handler.sub.emergency_stop_status.max_publish_age` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l96))
 
 **Issues:** [#161](https://github.com/NEWSLabNTU/autoware-contract/issues/161)
 
@@ -1251,7 +1251,7 @@ Class 3 (REC, recommended) · [register entry](../requirements/system.md#rec-sys
 
 **Implemented by:**
 
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L100](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L100) — `nodes.mrm_handler.sub.operation_mode_state.qos` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l100))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L102](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L102) — `nodes.mrm_handler.sub.operation_mode_state.qos` ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l102))
 
 ### REC-SYS-005
 
@@ -1283,7 +1283,7 @@ Class 3 (REC, recommended) · [register entry](../requirements/system.md#rec-sys
 
 **Implemented by:**
 
-- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L132](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L132) — `nodes.mrm_handler.paths.decide`, covers 1 nested value line ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l132))
+- [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L134](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L134) — `nodes.mrm_handler.paths.decide`, covers 1 nested value line ([reverse index](contracts/autoware_mrm_handler__mrm_handler.contract.md#l134))
 
 ### REC-SYS-007
 

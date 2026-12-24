@@ -82,6 +82,16 @@ proposes RT executors only in discussions), so every entry is class 2 or 3.
 - **Status:** proposed (#27)
 - **Autoware 2.1.0 meets it:** n/a (deployment choice)
 
+### GAP-PLT-009 — a take's release jitter is a deployment input
+- **Class:** 2 (missing from AWF)
+- **Applies to:** behavior_planning.contract.yaml, motion_planning.contract.yaml, scenario_planning.contract.yaml, planning_validator.contract.yaml — the planners' sub.{odometry,acceleration}.max_outage; autoware_mrm_handler/launch/mrm_handler.contract.yaml — sub.{odometry,emergency_stop_status}.max_outage; each `1 s / <polling rate> + $(var timer_release_jitter) ms` (110 ms in the sample)
+- **Statement:** A node that polls a cache takes it once per cycle, and a take may be released up to the deployment's `timer_release_jitter` after its nominal instant. A polled input's outage bound is one polling period plus that allowance.
+- **Reason:** Autoware documents no bound on a timer's or a cycle's release jitter (autoware-documentation@e4a457b mentions no jitter at all), and no standard gives one: the lateness depends on the host, the executor, the scheduling and the load, which the deployment chooses (the principle of 2026-12-19, #130, as for the hops, GAP-PLT-004). With one period and no allowance, every late poll was an outage: run M8 (2026-12-24) saw about 3 400 on each of the 14 polled inputs in 12 min, most 102–103 ms against 100 ms. rlm's `outage-within-take-jitter` (rlm #120, after v0.3.66) warns where a stated outage is under the period plus the target's measured jitter.
+- **Ruling (2026-12-24, #161):** the polled inputs' outage is one polling period plus a jitter allowance, the deployment's `timer_release_jitter`.
+- **Inputs:** GAP-PLN-005, GAP-SYS-016, GAP-PLT-004
+- **Status:** proposed (the value is the launch argument `timer_release_jitter`; the sample passes 10 ms, unsourced. Measured: run M1's `measured.timers` in planning_simulator.system.posix.yaml, and run M8 on the reference host, where play_launch measure gives release jitters of 6 to 900 ms on the periodic timers, mrm_handler's 272 ms; the measurement is a fact of the host and is not the bound)
+- **Autoware 2.1.0 meets it:** no on the reference host as measured (run M8: release jitter far over 10 ms, no RT scheduling applied, interception on)
+
 ## Class 3 — recommended
 
 ### REC-PLT-001 — isolate CPUs for the control and MRM chain

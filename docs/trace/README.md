@@ -23,15 +23,15 @@ Links to contract lines go to this branch; links to upstream sources are permali
 | Map | [map.md](map.md) | 11 | 5 | 4 | 20 | 0 | 0 |
 | Perception | [perception.md](perception.md) | 22 | 13 | 6 | 41 | 0 | 0 |
 | Planning | [planning.md](planning.md) | 38 | 15 | 6 | 59 | 0 | 0 |
-| Platform | [platform.md](platform.md) | 0 | 8 | 4 | 12 | 0 | 0 |
+| Platform | [platform.md](platform.md) | 0 | 9 | 4 | 13 | 0 | 0 |
 | Sensing | [sensing.md](sensing.md) | 13 | 8 | 3 | 24 | 0 | 0 |
 | System / diagnostics / MRM | [system.md](system.md) | 43 | 20 | 8 | 71 | 1 | 0 |
 | Vehicle interface | [vehicle.md](vehicle.md) | 32 | 11 | 3 | 46 | 0 | 0 |
-| **all** | | 273 | 131 | 48 | 452 | 2 | 0 |
+| **all** | | 273 | 132 | 48 | 453 | 2 | 0 |
 
-108 contract and platform files: 1778 tagged locations citing 1977 IDs in all, and 367 value lines covered by an ancestor's tag. The registers hold 1147 citations of a pinned source, 505 of them written as a shorthand, plus 12 discussion URLs.
+108 contract and platform files: 1778 tagged locations citing 1991 IDs in all, and 367 value lines covered by an ancestor's tag. The registers hold 1147 citations of a pinned source, 505 of them written as a shorthand, plus 12 discussion URLs.
 
-## Requirements Autoware 2.1.0 does not meet (80)
+## Requirements Autoware 2.1.0 does not meet (81)
 
 The contract states these anyway (docs/provenance.md); a stock build fails them.
 
@@ -88,6 +88,7 @@ The contract states these anyway (docs/provenance.md); a stock build fails them.
 | [REC-PLN-003](planning.md#rec-pln-003) | hazard lights selector ignores old commands | no age check (node.cpp L61, L77) |
 | [REC-PLN-006](planning.md#rec-pln-006) | measure input age from header.stamp | autoware_utils polling_subscriber.hpp L253 records the source timestamp |
 | [GAP-PLT-004](platform.md#gap-plt-004) | per-hop transport is a deployment input, stated per hop cla… | on the reference host as measured (run M1: same_host 411.60 ms > 10 ms, with no RT scheduling applied, interception and event recording on, on a shared host that stalled the whole stack about 0.3 s a… |
+| [GAP-PLT-009](platform.md#gap-plt-009) | a take's release jitter is a deployment input | on the reference host as measured (run M8: release jitter far over 10 ms, no RT scheduling applied, interception on) |
 | [GAP-SEN-010](sensing.md#gap-sen-010) | a missing LiDAR is a graph fault within 300 ms | link the concatenation diagnostic and a 0.3 s monitor of the concatenated cloud into the graph (deployment graph and parameter change), and have the concatenation report a missing input from a timer… |
 | [REC-SEN-002](sensing.md#rec-sen-002) | shorten the concatenation timeout to the LiDAR spread | a parameter change in the kit |
 | [REC-SEN-003](sensing.md#rec-sen-003) | feed the Velodyne monitor and a blockage diagnostic into th… | graph and launch change |
@@ -163,8 +164,8 @@ Warnings deliberately kept; each reason starts with the ID of the register entry
 | [autoware_launch/launch/logging_simulator.contract.yaml:L38](../../autoware_launch/launch/logging_simulator.contract.yaml#L38) | `dangling-entity` | `topics./control/command/hazard_lights_cmd` | [AWF-VEH-028](vehicle.md#awf-veh-028) | AWF-VEH-028: no vehicle interface in replay; the replayed vehicle takes no command |
 | [autoware_launch/launch/logging_simulator.contract.yaml:L41](../../autoware_launch/launch/logging_simulator.contract.yaml#L41) | `dangling-entity` | `topics./control/command/emergency_cmd` | [AWF-VEH-028](vehicle.md#awf-veh-028) | AWF-VEH-028: no vehicle interface in replay; the replayed vehicle takes no command |
 | [autoware_map_launch/launch/pointcloud_map_loader.contract.yaml:L77](../../autoware_map_launch/launch/pointcloud_map_loader.contract.yaml#L77) | `dangling-entity` | `topics./map/pointcloud_map_metadata` | [AWF-MAP-010](map.md#awf-map-010) | AWF-MAP-010: the only subscriber, elevation_map_loader, subscribes input/pointcloud_map_metadata only with use_sequential_load (elevation_m… |
-| [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L204](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L204) | `dangling-entity` | `topics./system/emergency_holding` | [AWF-SYS-044](system.md#awf-sys-044) | AWF-SYS-044: hazard_status_converter creates its subscription only with use_external_emergency_holding, false in the package file the launc… |
-| [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L207](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L207) | `call-unbounded-mrc` | `nodes.mrm_handler.cli.emergency_stop_operate` | [GAP-SYS-015](system.md#gap-sys-015) | GAP-SYS-015: Autoware 2.1.0 has no fallback when the emergency-stop operator does not answer (MRM_FAILED, mrm_handler_core.cpp:L231-L232);… |
+| [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L206](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L206) | `dangling-entity` | `topics./system/emergency_holding` | [AWF-SYS-044](system.md#awf-sys-044) | AWF-SYS-044: hazard_status_converter creates its subscription only with use_external_emergency_holding, false in the package file the launc… |
+| [autoware_mrm_handler/launch/mrm_handler.contract.yaml:L209](../../autoware_mrm_handler/launch/mrm_handler.contract.yaml#L209) | `call-unbounded-mrc` | `nodes.mrm_handler.cli.emergency_stop_operate` | [GAP-SYS-015](system.md#gap-sys-015) | GAP-SYS-015: Autoware 2.1.0 has no fallback when the emergency-stop operator does not answer (MRM_FAILED, mrm_handler_core.cpp:L231-L232);… |
 | [autoware_perception_launch/launch/traffic_light_detector_rough.contract.yaml:L22](../../autoware_perception_launch/launch/traffic_light_detector_rough.contract.yaml#L22) | `dangling-entity` | `topics./perception/traffic_light_recognition/traffic_light/detection/expect/rois` | [AWF-PER-021](perception.md#awf-per-021) | AWF-PER-021: the map-based detector always publishes its expected ROIs (traffic_light_map_based_detector_node.cpp L57-L58, L88); on the rou… |
 | [autoware_planning_launch/launch/planning.contract.yaml:L28](../../autoware_planning_launch/launch/planning.contract.yaml#L28) | `chain-sampling-feasibility` | `event_chains.obstacle_pointcloud_to_trajectory` | [GAP-PLN-004](planning.md#gap-pln-004) | GAP-PLN-004, missed by the stock configuration: AWF-PLN-017 latency_checker.threshold 1.0 s (autoware_launch@0.53.0 latency_checker.param.y… |
 | [autoware_planning_launch/launch/planning.contract.yaml:L31](../../autoware_planning_launch/launch/planning.contract.yaml#L31) | `chain-latency` | `event_chains.obstacle_pointcloud_to_trajectory` | [GAP-PLN-004](planning.md#gap-pln-004) | GAP-PLN-004, missed by the stock configuration: 1010 ms (1000 ms validator wait from AWF-PLN-017's 1.0 s threshold + 10 ms) against 290 ms;… |

@@ -45,8 +45,9 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] a poll that finds no fresh sample is an outage: the planner takes this
         #   cache once per planning cycle, 1 / planning_hz (behavior_path_planner's rate, which
-        #   every planner downstream runs at), so no shorter bound can be met (#161)
-        max_outage: 1 s / $(param /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner planning_hz)
+        #   every planner downstream runs at), so no shorter bound can be met (#161);
+        #   [GAP-PLT-009] plus the release jitter the deployment allows a take, timer_release_jitter
+        max_outage: 1 s / $(param /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner planning_hz) + $(var timer_release_jitter) ms
         link: same_host
         # [GAP-PLN-005] the smoother only checks that odometry was ever received
         # [GAP-PLN-005] at the take the sample was published at most 100 ms earlier: the age at
@@ -84,8 +85,9 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] a poll that finds no fresh sample is an outage: the planner takes this
         #   cache once per planning cycle, 1 / planning_hz (behavior_path_planner's rate, which
-        #   every planner downstream runs at), so no shorter bound can be met (#161)
-        max_outage: 1 s / $(param /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner planning_hz)
+        #   every planner downstream runs at), so no shorter bound can be met (#161);
+        #   [GAP-PLT-009] plus the release jitter the deployment allows a take, timer_release_jitter
+        max_outage: 1 s / $(param /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner planning_hz) + $(var timer_release_jitter) ms
         link: same_host
         # [GAP-PLN-005] at the take the sample was published at most 100 ms earlier: the age at
         #   use, the cache's dwell included (rlm sub.max_latency, publish to take; #161)
@@ -150,8 +152,9 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] a poll that finds no fresh sample is an outage: the planner takes this
         #   cache once per planning cycle, 1 / planning_hz (behavior_path_planner's rate, which
-        #   every planner downstream runs at), so no shorter bound can be met (#161)
-        max_outage: 1 s / $(param /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner planning_hz)
+        #   every planner downstream runs at), so no shorter bound can be met (#161);
+        #   [GAP-PLT-009] plus the release jitter the deployment allows a take, timer_release_jitter
+        max_outage: 1 s / $(param /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner planning_hz) + $(var timer_release_jitter) ms
         link: same_host
         # [GAP-PLN-005] at the take the sample was published at most 100 ms earlier: the age at
         #   use, the cache's dwell included (rlm sub.max_latency, publish to take; #161)
@@ -166,8 +169,9 @@ nodes:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
         # [GAP-PLN-005] a poll that finds no fresh sample is an outage: the planner takes this
         #   cache once per planning cycle, 1 / planning_hz (behavior_path_planner's rate, which
-        #   every planner downstream runs at), so no shorter bound can be met (#161)
-        max_outage: 1 s / $(param /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner planning_hz)
+        #   every planner downstream runs at), so no shorter bound can be met (#161);
+        #   [GAP-PLT-009] plus the release jitter the deployment allows a take, timer_release_jitter
+        max_outage: 1 s / $(param /planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner planning_hz) + $(var timer_release_jitter) ms
         link: same_host
         # [GAP-PLN-005] at the take the sample was published at most 100 ms earlier: the age at
         #   use, the cache's dwell included (rlm sub.max_latency, publish to take; #161)

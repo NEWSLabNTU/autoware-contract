@@ -11,7 +11,7 @@ map_path := env("AUTOWARE_MAP_PATH", "/opt/autoware/2.1.0/share/autoware_maps/sa
 # AUTOWARE_DATA_PATH=.stub_data (never stub into a real model directory).
 data_path := env("AUTOWARE_DATA_PATH", env("HOME") / "autoware_data")
 # The sample deployment's own choices (docs/odd.md); a deployment passes its own.
-deployment := env("AUTOWARE_DEPLOYMENT_ARGS", "obstacle_chain_margin_share:=0.5 hop_same_process:=10 hop_same_host:=10 lidar_scan_period:=100")
+deployment := env("AUTOWARE_DEPLOYMENT_ARGS", "obstacle_chain_margin_share:=0.5 hop_same_process:=10 hop_same_host:=10 lidar_scan_period:=100 timer_release_jitter:=10")
 vehicle := "vehicle_model:=sample_vehicle sensor_model:=sample_sensor_kit data_path:=" + data_path + " " + deployment
 
 # Provenance lint: every value tagged, every tag registered; the trace report is current
