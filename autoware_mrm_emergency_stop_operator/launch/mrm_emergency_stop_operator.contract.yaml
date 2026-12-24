@@ -8,7 +8,7 @@
 # checker's sampling hop). While not OPERATING the timer re-publishes the last
 # nominal /control/command/control_cmd (L85-L91, L192): see GAP-SYS-017 and the
 # register's defects section.
-rlm: ">=0.3.48"
+rlm: ">=0.3.67"
 use: { vehicle.braking: "^1" }
 
 nodes:
@@ -34,6 +34,10 @@ nodes:
       on_timer:
         # [AWF-SYS-007] autoware_launch@0.53.0:autoware_launch/config/system/mrm_emergency_stop_operator/mrm_emergency_stop_operator.param.yaml:L16 "update_rate: 30"
         trigger: { timer: { rate: $(param update_rate) Hz } }
+        # [AWF-SYS-015] the timer acts on the latched OperateMrm request (mrm_emergency_stop_operator_core.cpp:L93-L104
+        #   sets the state, L185-L193 publishes) and on the cached nominal command (AWF-SYS-016): a route
+        #   through the request is one polled hop (rlm K51, v0.3.67)
+        reads: [operate, nominal_control_cmd]
         output: [control_cmd, status, driving_mode_active, mrm_state]
         # [GAP-SYS-014] per-callback work budget, to be confirmed by play_launch measure
         max_latency: 5ms
