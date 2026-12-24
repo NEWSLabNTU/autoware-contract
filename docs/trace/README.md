@@ -88,7 +88,7 @@ The contract states these anyway (docs/provenance.md); a stock build fails them.
 | [REC-PLN-003](planning.md#rec-pln-003) | hazard lights selector ignores old commands | no age check (node.cpp L61, L77) |
 | [REC-PLN-006](planning.md#rec-pln-006) | measure input age from header.stamp | autoware_utils polling_subscriber.hpp L253 records the source timestamp |
 | [GAP-PLT-004](platform.md#gap-plt-004) | per-hop transport is a deployment input, stated per hop cla… | on the reference host as measured (run M1: same_host 411.60 ms > 10 ms, with no RT scheduling applied, interception and event recording on, on a shared host that stalled the whole stack about 0.3 s a… |
-| [GAP-PLT-009](platform.md#gap-plt-009) | a take's release jitter is a deployment input | on the reference host as measured (run M8: release jitter far over 10 ms, no RT scheduling applied, interception on) |
+| [GAP-PLT-009](platform.md#gap-plt-009) | a polled input's take jitter is a deployment input | on the reference host as measured (run M8: gaps far over 10 ms, no RT scheduling applied, interception on) |
 | [GAP-SEN-010](sensing.md#gap-sen-010) | a missing LiDAR is a graph fault within 300 ms | link the concatenation diagnostic and a 0.3 s monitor of the concatenated cloud into the graph (deployment graph and parameter change), and have the concatenation report a missing input from a timer… |
 | [REC-SEN-002](sensing.md#rec-sen-002) | shorten the concatenation timeout to the LiDAR spread | a parameter change in the kit |
 | [REC-SEN-003](sensing.md#rec-sen-003) | feed the Velodyne monitor and a blockage diagnostic into th… | graph and launch change |

@@ -87,25 +87,29 @@ A deployment that moves nodes to another host, or runs composables isolated
 (REC-PLT-002), changes the class of the hops it moves and renames the
 subscribers' `link:` to match.
 
-## Timer release jitter
+## Take jitter of polled inputs
 
-A polled input is taken once per cycle of the node that reads it, so a poll
-that finds no fresh sample is an outage of one cycle. A take is released late
-when something else holds the thread, and Autoware documents no bound on how
-late: the lateness depends on the host, its scheduling and its load, which the
-deployment chooses. The polled inputs' `max_outage` is therefore one period
-plus the deployment's allowance (GAP-PLT-009, ruling of 2026-12-24 on #161).
-Two places carry it, as for the hops:
+A polled input is taken at nominal instants t_k = t_0 + k·P, P the period of
+the node that reads it. The take jitter J is the latest a take may start
+after its nominal instant, J = max_k (start_k − t_k): two takes are then at
+most P + J apart, so a polled input's outage bound is P + J (GAP-PLT-009,
+ruling of 2026-12-24 on #161). For a timer reader J is the timer's release
+jitter; for a reader triggered by an input that arrives once per cycle (the
+planners after behavior_path_planner) it is that input's arrival jitter.
+Autoware documents no bound on either: lateness depends on the host, its
+scheduling and its load, which the deployment chooses. Two places carry it,
+as for the hops:
 
-- the design bound, the launch argument `timer_release_jitter` in ms (no
-  default), which the planners' and mrm_handler's polled odometry,
-  acceleration and emergency-stop status read as
-  `1 s / <rate> + $(var timer_release_jitter) ms`. The sample passes
-  `timer_release_jitter:=10`, with no source;
+- the design bound, the launch argument `take_jitter` in ms (no default),
+  which the planners' and mrm_handler's polled odometry, acceleration and
+  emergency-stop status read as `1 s / <rate> + $(var take_jitter) ms`.
+  The sample passes `take_jitter:=10`, with no source;
 - the measurement, `measured.timers.<node>/<path>: { jitter, n, run }`, in
-  the platform file, from `play_launch measure`. planning_simulator's
-  platform file carries run M1's; on that host a timer's release jitter
-  reached hundreds of milliseconds, far over the sample's 10 ms.
+  the platform file, from `play_launch measure`. It is today each timer's
+  largest gap between publishes less its period, which adds the callback's
+  run-time spread and so overstates J. planning_simulator's platform file
+  carries run M1's; on that host it reached hundreds of milliseconds, far
+  over the sample's 10 ms.
 
 ## Sensor-kit facts read by nodes without the driver
 
