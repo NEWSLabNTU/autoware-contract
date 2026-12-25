@@ -504,7 +504,7 @@ system contract's; proposals for them are in the authoring report, not here.
 ### GAP-CTL-009 — gate watchdog stop path
 - **Class:** 2 (missing from AWF)
 - **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop
-- **Statement:** On a deadline/liveliness event (GAP-CTL-007) or a stale external command (GAP-CTL-010), in the modes where those entries apply, the gate publishes its emergency stop (AWF-CTL-020) and hazard lights from the event callback within 2 ms, and repeats it on every further event until commands resume.
+- **Statement:** On a missed QoS deadline of the auto command (GAP-CTL-007) or of the external command (GAP-CTL-010), in the modes where those entries apply, the gate publishes its emergency stop (AWF-CTL-020) and hazard lights from the deadline event's callback within 2 ms, and repeats it on every further event until commands resume. The stop is released by the event, never by a take of either input (contract: `trigger: { event: { deadline_missed: [auto_control_cmd, external_control_cmd] } }`, ros-contract K54, #162).
 - **Reason:** An event-callback reaction avoids the up-to-100 ms wait for the gate timer that the existing MRM heartbeat path pays (GAP-CTL-011). Same 2 ms budget as forwarding (GAP-CTL-002). Today the gate stop is a single publish per call; without the repeat, the vehicle-side 100 ms watchdog (GAP-VEH-001) sees silence after one stop command.
 - **Inputs:** GAP-CTL-002, GAP-CTL-007, GAP-CTL-010, AWF-CTL-020
 - **Status:** adopted (design; needs a code change)

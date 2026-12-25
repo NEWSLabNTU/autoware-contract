@@ -1111,7 +1111,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 
 - **Status:** adopted (design; needs a code change)
 - **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop
-- **Statement:** On a deadline/liveliness event ([GAP-CTL-007](control.md#gap-ctl-007)) or a stale external command ([GAP-CTL-010](control.md#gap-ctl-010)), in the modes where those entries apply, the gate publishes its emergency stop ([AWF-CTL-020](control.md#awf-ctl-020)) and hazard lights from the event callback within 2 ms, and repeats it on every further event until commands resume.
+- **Statement:** On a missed QoS deadline of the auto command ([GAP-CTL-007](control.md#gap-ctl-007)) or of the external command ([GAP-CTL-010](control.md#gap-ctl-010)), in the modes where those entries apply, the gate publishes its emergency stop ([AWF-CTL-020](control.md#awf-ctl-020)) and hazard lights from the deadline event's callback within 2 ms, and repeats it on every further event until commands resume. The stop is released by the event, never by a take of either input (contract: `trigger: { event: { deadline_missed: [auto_control_cmd, external_control_cmd] } }`, ros-contract K54, [#162](https://github.com/NEWSLabNTU/autoware-contract/issues/162)).
 - **Reason:** An event-callback reaction avoids the up-to-100 ms wait for the gate timer that the existing MRM heartbeat path pays ([GAP-CTL-011](control.md#gap-ctl-011)). Same 2 ms budget as forwarding ([GAP-CTL-002](control.md#gap-ctl-002)). Today the gate stop is a single publish per call; without the repeat, the vehicle-side 100 ms watchdog ([GAP-VEH-001](vehicle.md#gap-veh-001)) sees silence after one stop command.
 - **Inputs:** [GAP-CTL-002](control.md#gap-ctl-002), [GAP-CTL-007](control.md#gap-ctl-007), [GAP-CTL-010](control.md#gap-ctl-010), [AWF-CTL-020](control.md#awf-ctl-020)
 - **Autoware 2.1.0 meets it:** no — the gate has no watchdog-event callback; publishEmergencyStopControlCommands is only called from onTimer on the MRM heartbeat timeout (vehicle_cmd_gate.cpp L458-L467), one publish per call; the callback must repeat it on every event until commands resume
@@ -1119,6 +1119,8 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 **Implemented by:**
 
 - [autoware_control_launch/launch/command_gate.contract.yaml:L240](../../autoware_control_launch/launch/command_gate.contract.yaml#L240) — `nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop`, covers 1 nested value line ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l240))
+
+**Issues:** [#162](https://github.com/NEWSLabNTU/autoware-contract/issues/162)
 
 ### GAP-CTL-010
 
