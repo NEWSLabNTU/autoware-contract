@@ -4,7 +4,7 @@
 # (a multi-threaded executor: the two nodes run in parallel, each node's callbacks
 # serialize), and the standalone shift decider.
 # Provenance tags: docs/provenance.md; register: docs/requirements/control.md.
-rlm: ">=0.3.59"
+rlm: ">=0.3.68"
 
 let:
   # [AWF-SYS-037] autoware_launch@0.53.0:autoware_universe_launch/autoware_planning_config/config/scenario_planning/common/common.param.yaml:L16 "max_vel: 4.17           # max velocity limit [m/s]"
@@ -199,7 +199,10 @@ nodes:
       forward_auto:
         trigger: { input: [auto_control_cmd] }
         # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L370 "if (current_gate_mode_.data == GateMode::AUTO) {"
-        reads: [gate_mode, mrm_state, external_emergency_stop_heartbeat, engage, operation_mode, kinematics, acceleration, steering]
+        # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L595-L597 "if (use_emergency_handling_ && is_system_emergency_) { ... filtered_control = emergency_commands_.control;"
+        #   mrm_state only picks which command goes out: in an emergency stop the cached
+        #   emergency_control_cmd replaces this input, so no route passes through mrm_state (rlm K56)
+        reads: [gate_mode, { ep: mrm_state, selects: [emergency_control_cmd] }, external_emergency_stop_heartbeat, engage, operation_mode, kinematics, acceleration, steering]
         output: [control_cmd, vehicle_cmd_emergency]
         # [GAP-CTL-002] gate share of AWF's 10ms bound (AWF-CTL-029)
         max_latency: { duration: 2ms, source: requirement }
@@ -213,7 +216,10 @@ nodes:
         #   control_cmd only with the next operator command, up to external_control_cmd's
         #   990 ms outage. In AUTO this path publishes nothing (in_mode below), so the chains
         #   judged in AUTO (odometry_to_command, lidar_to_control_cmd) do not route through it
-        reads: [gate_mode, mrm_state, external_emergency_stop_heartbeat, engage, operation_mode, kinematics, acceleration, steering]
+        # [AWF-CTL-015] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L595-L597 "if (use_emergency_handling_ && is_system_emergency_) { ... filtered_control = emergency_commands_.control;"
+        #   mrm_state only picks which command goes out: in an emergency stop the cached
+        #   emergency_control_cmd replaces this input, so no route passes through mrm_state (rlm K56)
+        reads: [gate_mode, { ep: mrm_state, selects: [emergency_control_cmd] }, external_emergency_stop_heartbeat, engage, operation_mode, kinematics, acceleration, steering]
         output: [control_cmd, vehicle_cmd_emergency]
         # [GAP-CTL-002]
         max_latency: { duration: 2ms, source: requirement }
