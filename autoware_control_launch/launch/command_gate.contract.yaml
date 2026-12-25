@@ -59,8 +59,9 @@ nodes:
         link: same_host
         # [GAP-PLT-004] one same_host hop, publish to take, within the link's bound; the outage is the rest of the former age bound
         max_latency: $(var hop_same_host) ms
-        # [GAP-CTL-010] the gate itself must stop on a stale external command
-        fault_reaction: { on: [omission, late], reaction: cmd_watchdog_stop, within: 100ms }
+        # [GAP-CTL-010] the gate itself must stop on a silent operator link (omission); a
+        #   late command still arrives and is forwarded, and the requirement asks no stop for it
+        fault_reaction: { on: [omission], reaction: cmd_watchdog_stop, within: 100ms }
       # [AWF-CTL-014] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L126 ""input/emergency/control_cmd", 1, std::bind(&VehicleCmdGate::onEmergencyCtrlCmd, this, _1));"
       emergency_control_cmd:
         qos: { reliability: reliable, durability: volatile, depth: 1 }
@@ -233,10 +234,11 @@ nodes:
         output: [control_cmd, vehicle_cmd_emergency]
         # [GAP-CTL-002]
         max_latency: { duration: 2ms, source: requirement }
-      # [GAP-CTL-009] new: the deadline/liveliness event of the command input publishes the
-      #   gate's emergency stop at once (no wait for the 10 Hz timer)
+      # [GAP-CTL-009] new: the missed QoS deadline of the command input publishes the
+      #   gate's emergency stop at once (no wait for the 10 Hz timer). The release is the
+      #   deadline event's callback, never a take (rlm K54)
       cmd_watchdog_stop:
-        trigger: { input: [auto_control_cmd, external_control_cmd] }
+        trigger: { event: { deadline_missed: [auto_control_cmd, external_control_cmd] } }
         output: [control_cmd, vehicle_cmd_emergency, hazard_lights_cmd]
         max_latency: { duration: 2ms, source: requirement }
         # [AWF-CTL-020] autoware_universe@0.53.2:control/autoware_vehicle_cmd_gate/src/vehicle_cmd_gate.cpp:L781-L782 "cmd.longitudinal.velocity = 0.0; cmd.longitudinal.acceleration = emergency_acceleration_;"

@@ -262,7 +262,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L315](../../autoware_control_launch/launch/command_gate.contract.yaml#L315) — `nodes.autoware_shift_decider.paths.decide.trigger` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l315))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L317](../../autoware_control_launch/launch/command_gate.contract.yaml#L317) — `nodes.autoware_shift_decider.paths.decide.trigger` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l317))
 
 ### AWF-CTL-012
 
@@ -278,9 +278,9 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L293](../../autoware_control_launch/launch/command_gate.contract.yaml#L293) — `nodes.autoware_shift_decider.sub.control_cmd`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l293))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L306](../../autoware_control_launch/launch/command_gate.contract.yaml#L306) — `nodes.autoware_shift_decider.sub.state` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l306))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L308](../../autoware_control_launch/launch/command_gate.contract.yaml#L308) — `nodes.autoware_shift_decider.sub.current_gear` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l308))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L295](../../autoware_control_launch/launch/command_gate.contract.yaml#L295) — `nodes.autoware_shift_decider.sub.control_cmd`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l295))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L308](../../autoware_control_launch/launch/command_gate.contract.yaml#L308) — `nodes.autoware_shift_decider.sub.state` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l308))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L310](../../autoware_control_launch/launch/command_gate.contract.yaml#L310) — `nodes.autoware_shift_decider.sub.current_gear` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l310))
 
 ### AWF-CTL-013
 
@@ -295,7 +295,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L311](../../autoware_control_launch/launch/command_gate.contract.yaml#L311) — `nodes.autoware_shift_decider.pub.gear_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l311))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L313](../../autoware_control_launch/launch/command_gate.contract.yaml#L313) — `nodes.autoware_shift_decider.pub.gear_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l313))
 
 ### AWF-CTL-014
 
@@ -314,10 +314,10 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 - [autoware_control_launch/launch/command_gate.contract.yaml:L34](../../autoware_control_launch/launch/command_gate.contract.yaml#L34) — `nodes.vehicle_cmd_gate.sub.auto_control_cmd`, covers 3 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l34))
 - [autoware_control_launch/launch/command_gate.contract.yaml:L48](../../autoware_control_launch/launch/command_gate.contract.yaml#L48) — `nodes.vehicle_cmd_gate.sub.external_control_cmd`, covers 3 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l48))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L65](../../autoware_control_launch/launch/command_gate.contract.yaml#L65) — `nodes.vehicle_cmd_gate.sub.emergency_control_cmd`, covers 1 nested value line ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l65))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L199](../../autoware_control_launch/launch/command_gate.contract.yaml#L199) — `nodes.vehicle_cmd_gate.paths.forward_auto` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l199))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L212](../../autoware_control_launch/launch/command_gate.contract.yaml#L212) — `nodes.vehicle_cmd_gate.paths.forward_external` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l212))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L229](../../autoware_control_launch/launch/command_gate.contract.yaml#L229) — `nodes.vehicle_cmd_gate.paths.forward_emergency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l229))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L66](../../autoware_control_launch/launch/command_gate.contract.yaml#L66) — `nodes.vehicle_cmd_gate.sub.emergency_control_cmd`, covers 1 nested value line ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l66))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L200](../../autoware_control_launch/launch/command_gate.contract.yaml#L200) — `nodes.vehicle_cmd_gate.paths.forward_auto` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l200))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L213](../../autoware_control_launch/launch/command_gate.contract.yaml#L213) — `nodes.vehicle_cmd_gate.paths.forward_external` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l213))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L230](../../autoware_control_launch/launch/command_gate.contract.yaml#L230) — `nodes.vehicle_cmd_gate.paths.forward_emergency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l230))
 
 ### AWF-CTL-015
 
@@ -334,23 +334,23 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L71](../../autoware_control_launch/launch/command_gate.contract.yaml#L71) — `nodes.vehicle_cmd_gate.sub.mrm_state`, covers 1 nested value line ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l71))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L74](../../autoware_control_launch/launch/command_gate.contract.yaml#L74) — `nodes.vehicle_cmd_gate.sub.mrm_state.sampled` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l74))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L92](../../autoware_control_launch/launch/command_gate.contract.yaml#L92) — `nodes.vehicle_cmd_gate.sub.kinematics`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l92))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L98](../../autoware_control_launch/launch/command_gate.contract.yaml#L98) — `nodes.vehicle_cmd_gate.sub.acceleration`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l98))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L104](../../autoware_control_launch/launch/command_gate.contract.yaml#L104) — `nodes.vehicle_cmd_gate.sub.steering`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l104))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L116](../../autoware_control_launch/launch/command_gate.contract.yaml#L116) — `nodes.vehicle_cmd_gate.sub.operation_mode`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l116))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L120](../../autoware_control_launch/launch/command_gate.contract.yaml#L120) — `nodes.vehicle_cmd_gate.sub.gate_mode`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l120))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L124](../../autoware_control_launch/launch/command_gate.contract.yaml#L124) — `nodes.vehicle_cmd_gate.sub.engage`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l124))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L128](../../autoware_control_launch/launch/command_gate.contract.yaml#L128) — `nodes.vehicle_cmd_gate.sub.external_emergency_stop_heartbeat`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l128))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L199](../../autoware_control_launch/launch/command_gate.contract.yaml#L199) — `nodes.vehicle_cmd_gate.paths.forward_auto` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l199))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L205](../../autoware_control_launch/launch/command_gate.contract.yaml#L205) — `nodes.vehicle_cmd_gate.paths.forward_auto.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l205))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L210](../../autoware_control_launch/launch/command_gate.contract.yaml#L210) — `nodes.vehicle_cmd_gate.paths.forward_auto.in_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l210))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L222](../../autoware_control_launch/launch/command_gate.contract.yaml#L222) — `nodes.vehicle_cmd_gate.paths.forward_external.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l222))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L227](../../autoware_control_launch/launch/command_gate.contract.yaml#L227) — `nodes.vehicle_cmd_gate.paths.forward_external.in_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l227))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L259](../../autoware_control_launch/launch/command_gate.contract.yaml#L259) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l259))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L276](../../autoware_control_launch/launch/command_gate.contract.yaml#L276) — `nodes.vehicle_cmd_gate.paths.command_timer.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l276))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L285](../../autoware_control_launch/launch/command_gate.contract.yaml#L285) — `nodes.vehicle_cmd_gate.paths.status.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l285))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L72](../../autoware_control_launch/launch/command_gate.contract.yaml#L72) — `nodes.vehicle_cmd_gate.sub.mrm_state`, covers 1 nested value line ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l72))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L75](../../autoware_control_launch/launch/command_gate.contract.yaml#L75) — `nodes.vehicle_cmd_gate.sub.mrm_state.sampled` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l75))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L93](../../autoware_control_launch/launch/command_gate.contract.yaml#L93) — `nodes.vehicle_cmd_gate.sub.kinematics`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l93))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L99](../../autoware_control_launch/launch/command_gate.contract.yaml#L99) — `nodes.vehicle_cmd_gate.sub.acceleration`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l99))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L105](../../autoware_control_launch/launch/command_gate.contract.yaml#L105) — `nodes.vehicle_cmd_gate.sub.steering`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l105))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L117](../../autoware_control_launch/launch/command_gate.contract.yaml#L117) — `nodes.vehicle_cmd_gate.sub.operation_mode`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l117))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L121](../../autoware_control_launch/launch/command_gate.contract.yaml#L121) — `nodes.vehicle_cmd_gate.sub.gate_mode`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l121))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L125](../../autoware_control_launch/launch/command_gate.contract.yaml#L125) — `nodes.vehicle_cmd_gate.sub.engage`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l125))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L129](../../autoware_control_launch/launch/command_gate.contract.yaml#L129) — `nodes.vehicle_cmd_gate.sub.external_emergency_stop_heartbeat`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l129))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L200](../../autoware_control_launch/launch/command_gate.contract.yaml#L200) — `nodes.vehicle_cmd_gate.paths.forward_auto` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l200))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L206](../../autoware_control_launch/launch/command_gate.contract.yaml#L206) — `nodes.vehicle_cmd_gate.paths.forward_auto.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l206))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L211](../../autoware_control_launch/launch/command_gate.contract.yaml#L211) — `nodes.vehicle_cmd_gate.paths.forward_auto.in_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l211))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L223](../../autoware_control_launch/launch/command_gate.contract.yaml#L223) — `nodes.vehicle_cmd_gate.paths.forward_external.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l223))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L228](../../autoware_control_launch/launch/command_gate.contract.yaml#L228) — `nodes.vehicle_cmd_gate.paths.forward_external.in_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l228))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L261](../../autoware_control_launch/launch/command_gate.contract.yaml#L261) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l261))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L278](../../autoware_control_launch/launch/command_gate.contract.yaml#L278) — `nodes.vehicle_cmd_gate.paths.command_timer.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l278))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L287](../../autoware_control_launch/launch/command_gate.contract.yaml#L287) — `nodes.vehicle_cmd_gate.paths.status.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l287))
 
 ### AWF-CTL-016
 
@@ -366,15 +366,15 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L151](../../autoware_control_launch/launch/command_gate.contract.yaml#L151) — `nodes.vehicle_cmd_gate.pub.control_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l151))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L153](../../autoware_control_launch/launch/command_gate.contract.yaml#L153) — `nodes.vehicle_cmd_gate.pub.vehicle_cmd_emergency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l153))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L155](../../autoware_control_launch/launch/command_gate.contract.yaml#L155) — `nodes.vehicle_cmd_gate.pub.gear_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l155))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L157](../../autoware_control_launch/launch/command_gate.contract.yaml#L157) — `nodes.vehicle_cmd_gate.pub.turn_indicators_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l157))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L159](../../autoware_control_launch/launch/command_gate.contract.yaml#L159) — `nodes.vehicle_cmd_gate.pub.hazard_lights_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l159))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L161](../../autoware_control_launch/launch/command_gate.contract.yaml#L161) — `nodes.vehicle_cmd_gate.pub.current_gate_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l161))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L163](../../autoware_control_launch/launch/command_gate.contract.yaml#L163) — `nodes.vehicle_cmd_gate.pub.engage_status` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l163))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L165](../../autoware_control_launch/launch/command_gate.contract.yaml#L165) — `nodes.vehicle_cmd_gate.pub.external_emergency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l165))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L167](../../autoware_control_launch/launch/command_gate.contract.yaml#L167) — `nodes.vehicle_cmd_gate.pub.gate_operation_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l167))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L152](../../autoware_control_launch/launch/command_gate.contract.yaml#L152) — `nodes.vehicle_cmd_gate.pub.control_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l152))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L154](../../autoware_control_launch/launch/command_gate.contract.yaml#L154) — `nodes.vehicle_cmd_gate.pub.vehicle_cmd_emergency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l154))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L156](../../autoware_control_launch/launch/command_gate.contract.yaml#L156) — `nodes.vehicle_cmd_gate.pub.gear_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l156))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L158](../../autoware_control_launch/launch/command_gate.contract.yaml#L158) — `nodes.vehicle_cmd_gate.pub.turn_indicators_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l158))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L160](../../autoware_control_launch/launch/command_gate.contract.yaml#L160) — `nodes.vehicle_cmd_gate.pub.hazard_lights_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l160))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L162](../../autoware_control_launch/launch/command_gate.contract.yaml#L162) — `nodes.vehicle_cmd_gate.pub.current_gate_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l162))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L164](../../autoware_control_launch/launch/command_gate.contract.yaml#L164) — `nodes.vehicle_cmd_gate.pub.engage_status` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l164))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L166](../../autoware_control_launch/launch/command_gate.contract.yaml#L166) — `nodes.vehicle_cmd_gate.pub.external_emergency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l166))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L168](../../autoware_control_launch/launch/command_gate.contract.yaml#L168) — `nodes.vehicle_cmd_gate.pub.gate_operation_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l168))
 
 ### AWF-CTL-017
 
@@ -390,9 +390,9 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L255](../../autoware_control_launch/launch/command_gate.contract.yaml#L255) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.trigger` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l255))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L271](../../autoware_control_launch/launch/command_gate.contract.yaml#L271) — `nodes.vehicle_cmd_gate.paths.command_timer.trigger` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l271))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L282](../../autoware_control_launch/launch/command_gate.contract.yaml#L282) — `nodes.vehicle_cmd_gate.paths.status.trigger` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l282))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L257](../../autoware_control_launch/launch/command_gate.contract.yaml#L257) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.trigger` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l257))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L273](../../autoware_control_launch/launch/command_gate.contract.yaml#L273) — `nodes.vehicle_cmd_gate.paths.command_timer.trigger` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l273))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L284](../../autoware_control_launch/launch/command_gate.contract.yaml#L284) — `nodes.vehicle_cmd_gate.paths.status.trigger` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l284))
 
 ### AWF-CTL-018
 
@@ -408,16 +408,16 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L132](../../autoware_control_launch/launch/command_gate.contract.yaml#L132) — `nodes.vehicle_cmd_gate.sub.auto_turn_indicators_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l132))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L134](../../autoware_control_launch/launch/command_gate.contract.yaml#L134) — `nodes.vehicle_cmd_gate.sub.auto_hazard_lights_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l134))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L136](../../autoware_control_launch/launch/command_gate.contract.yaml#L136) — `nodes.vehicle_cmd_gate.sub.auto_gear_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l136))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L138](../../autoware_control_launch/launch/command_gate.contract.yaml#L138) — `nodes.vehicle_cmd_gate.sub.external_turn_indicators_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l138))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L140](../../autoware_control_launch/launch/command_gate.contract.yaml#L140) — `nodes.vehicle_cmd_gate.sub.external_hazard_lights_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l140))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L142](../../autoware_control_launch/launch/command_gate.contract.yaml#L142) — `nodes.vehicle_cmd_gate.sub.external_gear_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l142))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L144](../../autoware_control_launch/launch/command_gate.contract.yaml#L144) — `nodes.vehicle_cmd_gate.sub.emergency_turn_indicators_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l144))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L146](../../autoware_control_launch/launch/command_gate.contract.yaml#L146) — `nodes.vehicle_cmd_gate.sub.emergency_hazard_lights_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l146))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L148](../../autoware_control_launch/launch/command_gate.contract.yaml#L148) — `nodes.vehicle_cmd_gate.sub.emergency_gear_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l148))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L276](../../autoware_control_launch/launch/command_gate.contract.yaml#L276) — `nodes.vehicle_cmd_gate.paths.command_timer.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l276))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L133](../../autoware_control_launch/launch/command_gate.contract.yaml#L133) — `nodes.vehicle_cmd_gate.sub.auto_turn_indicators_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l133))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L135](../../autoware_control_launch/launch/command_gate.contract.yaml#L135) — `nodes.vehicle_cmd_gate.sub.auto_hazard_lights_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l135))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L137](../../autoware_control_launch/launch/command_gate.contract.yaml#L137) — `nodes.vehicle_cmd_gate.sub.auto_gear_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l137))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L139](../../autoware_control_launch/launch/command_gate.contract.yaml#L139) — `nodes.vehicle_cmd_gate.sub.external_turn_indicators_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l139))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L141](../../autoware_control_launch/launch/command_gate.contract.yaml#L141) — `nodes.vehicle_cmd_gate.sub.external_hazard_lights_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l141))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L143](../../autoware_control_launch/launch/command_gate.contract.yaml#L143) — `nodes.vehicle_cmd_gate.sub.external_gear_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l143))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L145](../../autoware_control_launch/launch/command_gate.contract.yaml#L145) — `nodes.vehicle_cmd_gate.sub.emergency_turn_indicators_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l145))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L147](../../autoware_control_launch/launch/command_gate.contract.yaml#L147) — `nodes.vehicle_cmd_gate.sub.emergency_hazard_lights_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l147))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L149](../../autoware_control_launch/launch/command_gate.contract.yaml#L149) — `nodes.vehicle_cmd_gate.sub.emergency_gear_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l149))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L278](../../autoware_control_launch/launch/command_gate.contract.yaml#L278) — `nodes.vehicle_cmd_gate.paths.command_timer.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l278))
 
 ### AWF-CTL-019
 
@@ -435,10 +435,10 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L77](../../autoware_control_launch/launch/command_gate.contract.yaml#L77) — `nodes.vehicle_cmd_gate.sub.mrm_state.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l77))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L83](../../autoware_control_launch/launch/command_gate.contract.yaml#L83) — `nodes.vehicle_cmd_gate.sub.mrm_state.fault_reaction` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l83))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L253](../../autoware_control_launch/launch/command_gate.contract.yaml#L253) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l253))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L259](../../autoware_control_launch/launch/command_gate.contract.yaml#L259) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l259))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L78](../../autoware_control_launch/launch/command_gate.contract.yaml#L78) — `nodes.vehicle_cmd_gate.sub.mrm_state.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l78))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L84](../../autoware_control_launch/launch/command_gate.contract.yaml#L84) — `nodes.vehicle_cmd_gate.sub.mrm_state.fault_reaction` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l84))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L255](../../autoware_control_launch/launch/command_gate.contract.yaml#L255) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l255))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L261](../../autoware_control_launch/launch/command_gate.contract.yaml#L261) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l261))
 - [autoware_launch/launch/autoware.system.posix.yaml:L64](../../autoware_launch/launch/autoware.system.posix.yaml#L64) — `realization.nodes./control/vehicle_cmd_gate.fault_reaction.mrm_state` ([reverse index](contracts/autoware_launch__autoware.system.posix.md#l64))
 - [autoware_launch/launch/e2e_simulator.system.posix.yaml:L67](../../autoware_launch/launch/e2e_simulator.system.posix.yaml#L67) — `realization.nodes./control/vehicle_cmd_gate.fault_reaction.mrm_state` ([reverse index](contracts/autoware_launch__e2e_simulator.system.posix.md#l67))
 - [autoware_launch/launch/logging_simulator.system.posix.yaml:L67](../../autoware_launch/launch/logging_simulator.system.posix.yaml#L67) — `realization.nodes./control/vehicle_cmd_gate.fault_reaction.mrm_state` ([reverse index](contracts/autoware_launch__logging_simulator.system.posix.md#l67))
@@ -460,8 +460,8 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 **Implemented by:**
 
 - [autoware_control_launch/launch/command_gate.contract.yaml:L14](../../autoware_control_launch/launch/command_gate.contract.yaml#L14) — `let.gate_decel` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l14))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L243](../../autoware_control_launch/launch/command_gate.contract.yaml#L243) — `nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop.safe_state` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l243))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L264](../../autoware_control_launch/launch/command_gate.contract.yaml#L264) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.safe_state` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l264))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L245](../../autoware_control_launch/launch/command_gate.contract.yaml#L245) — `nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop.safe_state` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l245))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L266](../../autoware_control_launch/launch/command_gate.contract.yaml#L266) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.safe_state` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l266))
 
 ### AWF-CTL-021
 
@@ -493,7 +493,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L403](../../autoware_control_launch/launch/command_gate.contract.yaml#L403) — `nodes.autoware_operation_mode_transition_manager.paths.update.trigger` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l403))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L405](../../autoware_control_launch/launch/command_gate.contract.yaml#L405) — `nodes.autoware_operation_mode_transition_manager.paths.update.trigger` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l405))
 
 ### AWF-CTL-023
 
@@ -508,12 +508,12 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L324](../../autoware_control_launch/launch/command_gate.contract.yaml#L324) — `nodes.autoware_operation_mode_transition_manager.sub.kinematics`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l324))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L336](../../autoware_control_launch/launch/command_gate.contract.yaml#L336) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l336))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L351](../../autoware_control_launch/launch/command_gate.contract.yaml#L351) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory_follower_control_cmd`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l351))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L363](../../autoware_control_launch/launch/command_gate.contract.yaml#L363) — `nodes.autoware_operation_mode_transition_manager.sub.control_cmd`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l363))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L372](../../autoware_control_launch/launch/command_gate.contract.yaml#L372) — `nodes.autoware_operation_mode_transition_manager.sub.gate_operation_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l372))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L374](../../autoware_control_launch/launch/command_gate.contract.yaml#L374) — `nodes.autoware_operation_mode_transition_manager.sub.control_mode_report` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l374))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L326](../../autoware_control_launch/launch/command_gate.contract.yaml#L326) — `nodes.autoware_operation_mode_transition_manager.sub.kinematics`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l326))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L338](../../autoware_control_launch/launch/command_gate.contract.yaml#L338) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l338))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L353](../../autoware_control_launch/launch/command_gate.contract.yaml#L353) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory_follower_control_cmd`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l353))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L365](../../autoware_control_launch/launch/command_gate.contract.yaml#L365) — `nodes.autoware_operation_mode_transition_manager.sub.control_cmd`, covers 2 nested value lines ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l365))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L374](../../autoware_control_launch/launch/command_gate.contract.yaml#L374) — `nodes.autoware_operation_mode_transition_manager.sub.gate_operation_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l374))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L376](../../autoware_control_launch/launch/command_gate.contract.yaml#L376) — `nodes.autoware_operation_mode_transition_manager.sub.control_mode_report` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l376))
 
 ### AWF-CTL-024
 
@@ -529,13 +529,13 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L328](../../autoware_control_launch/launch/command_gate.contract.yaml#L328) — `nodes.autoware_operation_mode_transition_manager.sub.kinematics.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l328))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L334](../../autoware_control_launch/launch/command_gate.contract.yaml#L334) — `nodes.autoware_operation_mode_transition_manager.sub.kinematics.max_publish_age` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l334))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L340](../../autoware_control_launch/launch/command_gate.contract.yaml#L340) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l340))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L349](../../autoware_control_launch/launch/command_gate.contract.yaml#L349) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory.max_publish_age` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l349))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L355](../../autoware_control_launch/launch/command_gate.contract.yaml#L355) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory_follower_control_cmd.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l355))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L361](../../autoware_control_launch/launch/command_gate.contract.yaml#L361) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory_follower_control_cmd.max_publish_age` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l361))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L367](../../autoware_control_launch/launch/command_gate.contract.yaml#L367) — `nodes.autoware_operation_mode_transition_manager.sub.control_cmd.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l367))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L330](../../autoware_control_launch/launch/command_gate.contract.yaml#L330) — `nodes.autoware_operation_mode_transition_manager.sub.kinematics.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l330))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L336](../../autoware_control_launch/launch/command_gate.contract.yaml#L336) — `nodes.autoware_operation_mode_transition_manager.sub.kinematics.max_publish_age` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l336))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L342](../../autoware_control_launch/launch/command_gate.contract.yaml#L342) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l342))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L351](../../autoware_control_launch/launch/command_gate.contract.yaml#L351) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory.max_publish_age` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l351))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L357](../../autoware_control_launch/launch/command_gate.contract.yaml#L357) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory_follower_control_cmd.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l357))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L363](../../autoware_control_launch/launch/command_gate.contract.yaml#L363) — `nodes.autoware_operation_mode_transition_manager.sub.trajectory_follower_control_cmd.max_publish_age` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l363))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L369](../../autoware_control_launch/launch/command_gate.contract.yaml#L369) — `nodes.autoware_operation_mode_transition_manager.sub.control_cmd.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l369))
 
 **Issues:** [#131](https://github.com/NEWSLabNTU/autoware-contract/issues/131), [#133](https://github.com/NEWSLabNTU/autoware-contract/issues/133)
 
@@ -552,7 +552,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L383](../../autoware_control_launch/launch/command_gate.contract.yaml#L383) — `nodes.autoware_operation_mode_transition_manager.pub.operation_mode_state` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l383))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L385](../../autoware_control_launch/launch/command_gate.contract.yaml#L385) — `nodes.autoware_operation_mode_transition_manager.pub.operation_mode_state` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l385))
 
 ### AWF-CTL-026
 
@@ -569,8 +569,8 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L394](../../autoware_control_launch/launch/command_gate.contract.yaml#L394) — `nodes.autoware_operation_mode_transition_manager.cli.control_mode_request.call` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l394))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L396](../../autoware_control_launch/launch/command_gate.contract.yaml#L396) — `nodes.autoware_operation_mode_transition_manager.cli.control_mode_request.timeout` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l396))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L396](../../autoware_control_launch/launch/command_gate.contract.yaml#L396) — `nodes.autoware_operation_mode_transition_manager.cli.control_mode_request.call` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l396))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L398](../../autoware_control_launch/launch/command_gate.contract.yaml#L398) — `nodes.autoware_operation_mode_transition_manager.cli.control_mode_request.timeout` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l398))
 
 ### AWF-CTL-027
 
@@ -585,12 +585,12 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L376](../../autoware_control_launch/launch/command_gate.contract.yaml#L376) — `nodes.autoware_operation_mode_transition_manager.sub.compat_engage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l376))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L378](../../autoware_control_launch/launch/command_gate.contract.yaml#L378) — `nodes.autoware_operation_mode_transition_manager.sub.compat_gate_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l378))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L380](../../autoware_control_launch/launch/command_gate.contract.yaml#L380) — `nodes.autoware_operation_mode_transition_manager.sub.compat_selector_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l380))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L385](../../autoware_control_launch/launch/command_gate.contract.yaml#L385) — `nodes.autoware_operation_mode_transition_manager.pub.autoware_engage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l385))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L387](../../autoware_control_launch/launch/command_gate.contract.yaml#L387) — `nodes.autoware_operation_mode_transition_manager.pub.gate_mode_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l387))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L399](../../autoware_control_launch/launch/command_gate.contract.yaml#L399) — `nodes.autoware_operation_mode_transition_manager.cli.select_external_command.call` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l399))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L378](../../autoware_control_launch/launch/command_gate.contract.yaml#L378) — `nodes.autoware_operation_mode_transition_manager.sub.compat_engage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l378))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L380](../../autoware_control_launch/launch/command_gate.contract.yaml#L380) — `nodes.autoware_operation_mode_transition_manager.sub.compat_gate_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l380))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L382](../../autoware_control_launch/launch/command_gate.contract.yaml#L382) — `nodes.autoware_operation_mode_transition_manager.sub.compat_selector_mode` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l382))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L387](../../autoware_control_launch/launch/command_gate.contract.yaml#L387) — `nodes.autoware_operation_mode_transition_manager.pub.autoware_engage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l387))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L389](../../autoware_control_launch/launch/command_gate.contract.yaml#L389) — `nodes.autoware_operation_mode_transition_manager.pub.gate_mode_cmd` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l389))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L401](../../autoware_control_launch/launch/command_gate.contract.yaml#L401) — `nodes.autoware_operation_mode_transition_manager.cli.select_external_command.call` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l401))
 
 ### AWF-CTL-028
 
@@ -880,7 +880,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L476](../../autoware_control_launch/launch/command_gate.contract.yaml#L476) — `topics.command/control_cmd.qos` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l476))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L478](../../autoware_control_launch/launch/command_gate.contract.yaml#L478) — `topics.command/control_cmd.qos` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l478))
 
 ### AWF-CTL-043
 
@@ -898,7 +898,7 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L183](../../autoware_control_launch/launch/command_gate.contract.yaml#L183) — `nodes.vehicle_cmd_gate.concurrency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l183))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L184](../../autoware_control_launch/launch/command_gate.contract.yaml#L184) — `nodes.vehicle_cmd_gate.concurrency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l184))
 - [autoware_control_launch/launch/trajectory_follower.contract.yaml:L104](../../autoware_control_launch/launch/trajectory_follower.contract.yaml#L104) — `nodes.controller_node_exe.concurrency` ([reverse index](contracts/autoware_control_launch__trajectory_follower.contract.md#l104))
 
 ### AWF-CTL-044
@@ -914,9 +914,9 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L169](../../autoware_control_launch/launch/command_gate.contract.yaml#L169) — `nodes.vehicle_cmd_gate.pub.is_paused` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l169))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L171](../../autoware_control_launch/launch/command_gate.contract.yaml#L171) — `nodes.vehicle_cmd_gate.pub.is_start_requested` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l171))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L173](../../autoware_control_launch/launch/command_gate.contract.yaml#L173) — `nodes.vehicle_cmd_gate.pub.is_stopped` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l173))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L170](../../autoware_control_launch/launch/command_gate.contract.yaml#L170) — `nodes.vehicle_cmd_gate.pub.is_paused` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l170))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L172](../../autoware_control_launch/launch/command_gate.contract.yaml#L172) — `nodes.vehicle_cmd_gate.pub.is_start_requested` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l172))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L174](../../autoware_control_launch/launch/command_gate.contract.yaml#L174) — `nodes.vehicle_cmd_gate.pub.is_stopped` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l174))
 
 ### AWF-CTL-045
 
@@ -931,8 +931,8 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L249](../../autoware_control_launch/launch/command_gate.contract.yaml#L249) — `nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop.safe_state.settle` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l249))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L268](../../autoware_control_launch/launch/command_gate.contract.yaml#L268) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.safe_state.settle` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l268))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L251](../../autoware_control_launch/launch/command_gate.contract.yaml#L251) — `nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop.safe_state.settle` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l251))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L270](../../autoware_control_launch/launch/command_gate.contract.yaml#L270) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.safe_state.settle` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l270))
 - [autoware_control_launch/launch/trajectory_follower.contract.yaml:L141](../../autoware_control_launch/launch/trajectory_follower.contract.yaml#L141) — `nodes.controller_node_exe.paths.odometry_fault_stop.safe_state.settle` ([reverse index](contracts/autoware_control_launch__trajectory_follower.contract.md#l141))
 
 **Issues:** [#25](https://github.com/NEWSLabNTU/autoware-contract/issues/25)
@@ -953,8 +953,8 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/contro
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L567](../../autoware_control_launch/launch/command_gate.contract.yaml#L567) — `deviations` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l567))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L568](../../autoware_control_launch/launch/command_gate.contract.yaml#L568) — deviation `dangling-entity` at `topics./control/vehicle_cmd_gate/is_stopped` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l568))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L569](../../autoware_control_launch/launch/command_gate.contract.yaml#L569) — `deviations` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l569))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L570](../../autoware_control_launch/launch/command_gate.contract.yaml#L570) — deviation `dangling-entity` at `topics./control/vehicle_cmd_gate/is_stopped` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l570))
 
 ### GAP-CTL-001
 
@@ -986,9 +986,9 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L208](../../autoware_control_launch/launch/command_gate.contract.yaml#L208) — `nodes.vehicle_cmd_gate.paths.forward_auto.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l208))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L225](../../autoware_control_launch/launch/command_gate.contract.yaml#L225) — `nodes.vehicle_cmd_gate.paths.forward_external.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l225))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L235](../../autoware_control_launch/launch/command_gate.contract.yaml#L235) — `nodes.vehicle_cmd_gate.paths.forward_emergency.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l235))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L209](../../autoware_control_launch/launch/command_gate.contract.yaml#L209) — `nodes.vehicle_cmd_gate.paths.forward_auto.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l209))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L226](../../autoware_control_launch/launch/command_gate.contract.yaml#L226) — `nodes.vehicle_cmd_gate.paths.forward_external.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l226))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L236](../../autoware_control_launch/launch/command_gate.contract.yaml#L236) — `nodes.vehicle_cmd_gate.paths.forward_emergency.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l236))
 
 ### GAP-CTL-003
 
@@ -1060,7 +1060,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L109](../../autoware_control_launch/launch/command_gate.contract.yaml#L109) — `nodes.vehicle_cmd_gate.sub.steering.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l109))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L110](../../autoware_control_launch/launch/command_gate.contract.yaml#L110) — `nodes.vehicle_cmd_gate.sub.steering.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l110))
 - [autoware_control_launch/launch/trajectory_follower.contract.yaml:L68](../../autoware_control_launch/launch/trajectory_follower.contract.yaml#L68) — `nodes.controller_node_exe.sub.current_steering.max_outage` ([reverse index](contracts/autoware_control_launch__trajectory_follower.contract.md#l68))
 
 ### GAP-CTL-007
@@ -1118,7 +1118,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L238](../../autoware_control_launch/launch/command_gate.contract.yaml#L238) — `nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop`, covers 1 nested value line ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l238))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L240](../../autoware_control_launch/launch/command_gate.contract.yaml#L240) — `nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop`, covers 1 nested value line ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l240))
 
 ### GAP-CTL-010
 
@@ -1128,7 +1128,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 - **Status:** proposed (a teleoperation HARA will likely ask for less, e.g. 200 ms)
 - **Applies to:** autoware_control_launch/launch/command_gate.contract.yaml — nodes.vehicle_cmd_gate.sub.external_control_cmd.{max_outage,qos.deadline,fault_reaction}; autoware_launch/launch/*.system.posix.yaml — realization.nodes./control/vehicle_cmd_gate.fault_reaction.external_control_cmd (mechanism qos)
 - **Statement:** While in EXTERNAL, the gate shall stop (cmd_watchdog_stop) when the external control command is older than 1 s, starting the stop within 100 ms of detection. The gate detects the silence with a requested QoS deadline of 1000 ms − hop_same_host (mechanism `qos`), so the deadline event starts the stop.
-- **Reason:** The converter's 1.0 s pedals timeout and 3.0 s heartbeat timeout are diagnostics only ([AWF-CTL-041](control.md#awf-ctl-041)) and the gate's own external heartbeat check is disabled by default ([autoware_launch@0.53.0:autoware_universe_launch/autoware_control_launch/launch/control.launch.xml:L14](https://github.com/autowarefoundation/autoware_launch/blob/0.53.0/autoware_universe_launch/autoware_control_launch/launch/control.launch.xml#L14) "&lt;arg name="check_external_emergency_heartbeat" default="false"/>"). A lost operator link leaves the vehicle executing the last command. 1 s re-uses AWF's own pedals timeout as the bound so the gate acts where the converter only reports.
+- **Reason:** The converter's 1.0 s pedals timeout and 3.0 s heartbeat timeout are diagnostics only ([AWF-CTL-041](control.md#awf-ctl-041)) and the gate's own external heartbeat check is disabled by default ([autoware_launch@0.53.0:autoware_universe_launch/autoware_control_launch/launch/control.launch.xml:L14](https://github.com/autowarefoundation/autoware_launch/blob/0.53.0/autoware_universe_launch/autoware_control_launch/launch/control.launch.xml#L14) "&lt;arg name="check_external_emergency_heartbeat" default="false"/>"). A lost operator link leaves the vehicle executing the last command. 1 s re-uses AWF's own pedals timeout as the bound so the gate acts where the converter only reports. The fault reaction covers omission only (`on: [omission]`): the entry asks for a stop on a silent link, not on one late command, which still arrives and is forwarded. A deadline-triggered stop cannot serve `late` (a command that arrives resets the deadline), so stating it would charge the 990 ms deadline against the 100 ms bound for a reaction the requirement never asked for ([#162](https://github.com/NEWSLabNTU/autoware-contract/issues/162)).
 - **Inputs:** [AWF-CTL-041](control.md#awf-ctl-041)
 - **Autoware 2.1.0 meets it:** no — onRemoteCtrlCmd forwards with no age check (vehicle_cmd_gate.cpp L374-L380); the external heartbeat check is off by default and the converter timeout is a diagnostic only. Autoware's own bound does not hold it either: the converter tolerates 1000 ms of silence on its pedals input (control_command_timeout, [AWF-CTL-041](control.md#awf-ctl-041), measured by arrival at the converter, [autoware_universe@0.53.2:vehicle/autoware_external_cmd_converter/src/node.cpp:L90](https://github.com/autowarefoundation/autoware_universe/blob/0.53.2/vehicle/autoware_external_cmd_converter/src/node.cpp#L90) "latest_cmd_received_time_ = std::make_shared&lt;rclcpp::Time>(this->now());"), and the command still crosses the conversion (2 ms, [GAP-CTL-019](control.md#gap-ctl-019)) and one same_host hop before the gate: 1000 + 2 + hop_same_host = 1012 ms at the sample deployment, against this entry's 1000 ms − hop_same_host = 990 ms outage at the gate. The checker charges the converter's largest path (the 100 ms diagnostic timer), 1110 ms. Kept as an `outage-tightness` deviation on operator_pedals_to_gate (external_command.contract.yaml); finding [#134](https://github.com/NEWSLabNTU/autoware-contract/issues/134). Not relaxed: the 1 s is AWF's own bound, and it must hold where the command is executed.
 
@@ -1136,14 +1136,14 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 
 - [autoware_control_launch/launch/command_gate.contract.yaml:L55](../../autoware_control_launch/launch/command_gate.contract.yaml#L55) — `nodes.vehicle_cmd_gate.sub.external_control_cmd.qos.deadline` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l55))
 - [autoware_control_launch/launch/command_gate.contract.yaml:L58](../../autoware_control_launch/launch/command_gate.contract.yaml#L58) — `nodes.vehicle_cmd_gate.sub.external_control_cmd.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l58))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L63](../../autoware_control_launch/launch/command_gate.contract.yaml#L63) — `nodes.vehicle_cmd_gate.sub.external_control_cmd.fault_reaction` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l63))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L64](../../autoware_control_launch/launch/command_gate.contract.yaml#L64) — `nodes.vehicle_cmd_gate.sub.external_control_cmd.fault_reaction` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l64))
 - [autoware_control_launch/launch/external_command.contract.yaml:L12](../../autoware_control_launch/launch/external_command.contract.yaml#L12) — deviation `outage-tightness` at `event_chains.operator_pedals_to_gate` ([reverse index](contracts/autoware_control_launch__external_command.contract.md#l12))
 - [autoware_launch/launch/autoware.system.posix.yaml:L71](../../autoware_launch/launch/autoware.system.posix.yaml#L71) — `realization.nodes./control/vehicle_cmd_gate.fault_reaction.external_control_cmd` ([reverse index](contracts/autoware_launch__autoware.system.posix.md#l71))
 - [autoware_launch/launch/e2e_simulator.system.posix.yaml:L74](../../autoware_launch/launch/e2e_simulator.system.posix.yaml#L74) — `realization.nodes./control/vehicle_cmd_gate.fault_reaction.external_control_cmd` ([reverse index](contracts/autoware_launch__e2e_simulator.system.posix.md#l74))
 - [autoware_launch/launch/logging_simulator.system.posix.yaml:L74](../../autoware_launch/launch/logging_simulator.system.posix.yaml#L74) — `realization.nodes./control/vehicle_cmd_gate.fault_reaction.external_control_cmd` ([reverse index](contracts/autoware_launch__logging_simulator.system.posix.md#l74))
 - [autoware_launch/launch/planning_simulator.system.posix.yaml:L198](../../autoware_launch/launch/planning_simulator.system.posix.yaml#L198) — `realization.nodes./control/vehicle_cmd_gate.fault_reaction.external_control_cmd` ([reverse index](contracts/autoware_launch__planning_simulator.system.posix.md#l198))
 
-**Issues:** [#134](https://github.com/NEWSLabNTU/autoware-contract/issues/134)
+**Issues:** [#134](https://github.com/NEWSLabNTU/autoware-contract/issues/134), [#162](https://github.com/NEWSLabNTU/autoware-contract/issues/162)
 
 ### GAP-CTL-011
 
@@ -1159,7 +1159,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L88](../../autoware_control_launch/launch/command_gate.contract.yaml#L88) — `nodes.vehicle_cmd_gate.sub.mrm_state.fault_reaction.within` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l88))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L89](../../autoware_control_launch/launch/command_gate.contract.yaml#L89) — `nodes.vehicle_cmd_gate.sub.mrm_state.fault_reaction.within` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l89))
 
 ### GAP-CTL-012
 
@@ -1175,8 +1175,8 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L249](../../autoware_control_launch/launch/command_gate.contract.yaml#L249) — `nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop.safe_state.settle` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l249))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L268](../../autoware_control_launch/launch/command_gate.contract.yaml#L268) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.safe_state.settle` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l268))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L251](../../autoware_control_launch/launch/command_gate.contract.yaml#L251) — `nodes.vehicle_cmd_gate.paths.cmd_watchdog_stop.safe_state.settle` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l251))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L270](../../autoware_control_launch/launch/command_gate.contract.yaml#L270) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.safe_state.settle` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l270))
 
 ### GAP-CTL-013
 
@@ -1192,11 +1192,11 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L69](../../autoware_control_launch/launch/command_gate.contract.yaml#L69) — `nodes.vehicle_cmd_gate.sub.emergency_control_cmd.arrival_curve` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l69))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L90](../../autoware_control_launch/launch/command_gate.contract.yaml#L90) — `nodes.vehicle_cmd_gate.sub.mrm_state.arrival_curve` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l90))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L96](../../autoware_control_launch/launch/command_gate.contract.yaml#L96) — `nodes.vehicle_cmd_gate.sub.kinematics.arrival_curve` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l96))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L102](../../autoware_control_launch/launch/command_gate.contract.yaml#L102) — `nodes.vehicle_cmd_gate.sub.acceleration.arrival_curve` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l102))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L114](../../autoware_control_launch/launch/command_gate.contract.yaml#L114) — `nodes.vehicle_cmd_gate.sub.steering.arrival_curve` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l114))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L70](../../autoware_control_launch/launch/command_gate.contract.yaml#L70) — `nodes.vehicle_cmd_gate.sub.emergency_control_cmd.arrival_curve` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l70))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L91](../../autoware_control_launch/launch/command_gate.contract.yaml#L91) — `nodes.vehicle_cmd_gate.sub.mrm_state.arrival_curve` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l91))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L97](../../autoware_control_launch/launch/command_gate.contract.yaml#L97) — `nodes.vehicle_cmd_gate.sub.kinematics.arrival_curve` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l97))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L103](../../autoware_control_launch/launch/command_gate.contract.yaml#L103) — `nodes.vehicle_cmd_gate.sub.acceleration.arrival_curve` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l103))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L115](../../autoware_control_launch/launch/command_gate.contract.yaml#L115) — `nodes.vehicle_cmd_gate.sub.steering.arrival_curve` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l115))
 
 ### GAP-CTL-014
 
@@ -1299,7 +1299,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L222](../../autoware_control_launch/launch/command_gate.contract.yaml#L222) — `nodes.vehicle_cmd_gate.paths.forward_external.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l222))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L223](../../autoware_control_launch/launch/command_gate.contract.yaml#L223) — `nodes.vehicle_cmd_gate.paths.forward_external.reads` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l223))
 - [autoware_control_launch/launch/control.contract.yaml:L17](../../autoware_control_launch/launch/control.contract.yaml#L17) — `event_chains.trajectory_to_command`, covers 1 nested value line ([reverse index](contracts/autoware_control_launch__control.contract.md#l17))
 - [autoware_control_launch/launch/control.contract.yaml:L22](../../autoware_control_launch/launch/control.contract.yaml#L22) — `event_chains.odometry_to_command`, covers 1 nested value line ([reverse index](contracts/autoware_control_launch__control.contract.md#l22))
 - [autoware_control_launch/launch/control.contract.yaml:L28](../../autoware_control_launch/launch/control.contract.yaml#L28) — `event_chains.odometry_to_command.in_mode` ([reverse index](contracts/autoware_control_launch__control.contract.md#l28))
@@ -1320,8 +1320,8 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 
 **Implemented by:**
 
-- [autoware_control_launch/launch/command_gate.contract.yaml:L298](../../autoware_control_launch/launch/command_gate.contract.yaml#L298) — `nodes.autoware_shift_decider.sub.control_cmd.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l298))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L304](../../autoware_control_launch/launch/command_gate.contract.yaml#L304) — `nodes.autoware_shift_decider.sub.control_cmd.max_publish_age` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l304))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L300](../../autoware_control_launch/launch/command_gate.contract.yaml#L300) — `nodes.autoware_shift_decider.sub.control_cmd.max_outage` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l300))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L306](../../autoware_control_launch/launch/command_gate.contract.yaml#L306) — `nodes.autoware_shift_decider.sub.control_cmd.max_publish_age` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l306))
 
 ### GAP-CTL-019
 
@@ -1361,11 +1361,11 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/control.md#g
 **Implemented by:**
 
 - [autoware_control_evaluator/launch/control_evaluator.contract.yaml:L34](../../autoware_control_evaluator/launch/control_evaluator.contract.yaml#L34) — `nodes.control_evaluator.paths.evaluate.max_latency` ([reverse index](contracts/autoware_control_evaluator__control_evaluator.contract.md#l34))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L262](../../autoware_control_launch/launch/command_gate.contract.yaml#L262) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l262))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L279](../../autoware_control_launch/launch/command_gate.contract.yaml#L279) — `nodes.vehicle_cmd_gate.paths.command_timer.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l279))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L288](../../autoware_control_launch/launch/command_gate.contract.yaml#L288) — `nodes.vehicle_cmd_gate.paths.status.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l288))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L318](../../autoware_control_launch/launch/command_gate.contract.yaml#L318) — `nodes.autoware_shift_decider.paths.decide.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l318))
-- [autoware_control_launch/launch/command_gate.contract.yaml:L406](../../autoware_control_launch/launch/command_gate.contract.yaml#L406) — `nodes.autoware_operation_mode_transition_manager.paths.update.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l406))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L264](../../autoware_control_launch/launch/command_gate.contract.yaml#L264) — `nodes.vehicle_cmd_gate.paths.heartbeat_stop.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l264))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L281](../../autoware_control_launch/launch/command_gate.contract.yaml#L281) — `nodes.vehicle_cmd_gate.paths.command_timer.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l281))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L290](../../autoware_control_launch/launch/command_gate.contract.yaml#L290) — `nodes.vehicle_cmd_gate.paths.status.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l290))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L320](../../autoware_control_launch/launch/command_gate.contract.yaml#L320) — `nodes.autoware_shift_decider.paths.decide.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l320))
+- [autoware_control_launch/launch/command_gate.contract.yaml:L408](../../autoware_control_launch/launch/command_gate.contract.yaml#L408) — `nodes.autoware_operation_mode_transition_manager.paths.update.max_latency` ([reverse index](contracts/autoware_control_launch__command_gate.contract.md#l408))
 - [autoware_control_launch/launch/control_checker.contract.yaml:L115](../../autoware_control_launch/launch/control_checker.contract.yaml#L115) — `nodes.autonomous_emergency_braking.paths.check.max_latency` ([reverse index](contracts/autoware_control_launch__control_checker.contract.md#l115))
 - [autoware_control_launch/launch/control_checker.contract.yaml:L146](../../autoware_control_launch/launch/control_checker.contract.yaml#L146) — `nodes.collision_detector.paths.check.max_latency` ([reverse index](contracts/autoware_control_launch__control_checker.contract.md#l146))
 - [autoware_control_launch/launch/trajectory_follower.contract.yaml:L191](../../autoware_control_launch/launch/trajectory_follower.contract.yaml#L191) — `nodes.lane_departure_checker_node.paths.check.max_latency` ([reverse index](contracts/autoware_control_launch__trajectory_follower.contract.md#l191))
