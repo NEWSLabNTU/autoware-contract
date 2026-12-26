@@ -539,9 +539,9 @@ Class 1 (AWF, documented by Autoware) · [register entry](../requirements/vehicl
 **Implemented by:**
 
 - [autoware_launch/launch/e2e_simulator.contract.yaml:L8](../../autoware_launch/launch/e2e_simulator.contract.yaml#L8) — tag in a comment that attaches to no key ([reverse index](contracts/autoware_launch__e2e_simulator.contract.md#l8))
-- [autoware_launch/launch/e2e_simulator.contract.yaml:L26](../../autoware_launch/launch/e2e_simulator.contract.yaml#L26) — `topics./control/command/control_cmd` ([reverse index](contracts/autoware_launch__e2e_simulator.contract.md#l26))
-- [autoware_launch/launch/e2e_simulator.contract.yaml:L49](../../autoware_launch/launch/e2e_simulator.contract.yaml#L49) — `topics./vehicle/status/velocity_status` ([reverse index](contracts/autoware_launch__e2e_simulator.contract.md#l49))
-- [autoware_launch/launch/e2e_simulator.contract.yaml:L78](../../autoware_launch/launch/e2e_simulator.contract.yaml#L78) — `services./control/control_mode_request` ([reverse index](contracts/autoware_launch__e2e_simulator.contract.md#l78))
+- [autoware_launch/launch/e2e_simulator.contract.yaml:L31](../../autoware_launch/launch/e2e_simulator.contract.yaml#L31) — `topics./control/command/control_cmd` ([reverse index](contracts/autoware_launch__e2e_simulator.contract.md#l31))
+- [autoware_launch/launch/e2e_simulator.contract.yaml:L54](../../autoware_launch/launch/e2e_simulator.contract.yaml#L54) — `topics./vehicle/status/velocity_status` ([reverse index](contracts/autoware_launch__e2e_simulator.contract.md#l54))
+- [autoware_launch/launch/e2e_simulator.contract.yaml:L83](../../autoware_launch/launch/e2e_simulator.contract.yaml#L83) — `services./control/control_mode_request` ([reverse index](contracts/autoware_launch__e2e_simulator.contract.md#l83))
 - [autoware_launch/launch/logging_simulator.contract.yaml:L8](../../autoware_launch/launch/logging_simulator.contract.yaml#L8) — tag in a comment that attaches to no key ([reverse index](contracts/autoware_launch__logging_simulator.contract.md#l8))
 - [autoware_launch/launch/logging_simulator.contract.yaml:L20](../../autoware_launch/launch/logging_simulator.contract.yaml#L20) — tag in a comment that attaches to no key ([reverse index](contracts/autoware_launch__logging_simulator.contract.md#l20))
 - [autoware_launch/launch/logging_simulator.contract.yaml:L35](../../autoware_launch/launch/logging_simulator.contract.yaml#L35) — deviation `dangling-entity` at `topics./control/command/turn_indicators_cmd` ([reverse index](contracts/autoware_launch__logging_simulator.contract.md#l35))
@@ -788,7 +788,7 @@ Class 2 (GAP, missing from AWF) · [register entry](../requirements/vehicle.md#g
 
 **Implemented by:**
 
-- [autoware_launch/launch/e2e_simulator.contract.yaml:L78](../../autoware_launch/launch/e2e_simulator.contract.yaml#L78) — `services./control/control_mode_request` ([reverse index](contracts/autoware_launch__e2e_simulator.contract.md#l78))
+- [autoware_launch/launch/e2e_simulator.contract.yaml:L83](../../autoware_launch/launch/e2e_simulator.contract.yaml#L83) — `services./control/control_mode_request` ([reverse index](contracts/autoware_launch__e2e_simulator.contract.md#l83))
 - [autoware_launch/launch/logging_simulator.contract.yaml:L69](../../autoware_launch/launch/logging_simulator.contract.yaml#L69) — `services./control/control_mode_request` ([reverse index](contracts/autoware_launch__logging_simulator.contract.md#l69))
 - [sample_vehicle_launch/launch/vehicle_interface.contract.yaml:L32](../../sample_vehicle_launch/launch/vehicle_interface.contract.yaml#L32) — tag in the file's header comment ([reverse index](contracts/sample_vehicle_launch__vehicle_interface.contract.md#l32))
 

@@ -20,6 +20,11 @@
 # Register: docs/requirements/vehicle.md (VEH).
 rlm: ">=0.3.59"
 
+# The launch arguments the CARLA conditions below read (e2e_simulator.launch.xml L9-L10).
+args:
+  simulator_type: {}
+  launch_simulator_interface: { type: bool }
+
 topics:
   # ---- commands: Autoware -> simulator -----------------------------------
   # [AWF-VEH-028]
